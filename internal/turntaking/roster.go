@@ -6,7 +6,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Launch returns the Staffing identity of the team’s current run.
+// Launch returns the Staffing identity of the team instance’s current run.
 func (t *Instance) Launch() staffing.LaunchRef { return t.launch }
 
 // Members returns a copy of the current participants.
@@ -22,7 +22,7 @@ func (t *Instance) NamedMember(label string) *Member {
 	return nil
 }
 
-// SetParticipations reconciles Staffing's registrations with the current team.
+// SetParticipations reconciles Staffing's registrations with the current team instance.
 // Invocation replacement preserves handoffs owned by the member.
 func (t *Instance) SetParticipations(participations []staffing.Participation, at time.Time) bool {
 	changed := false

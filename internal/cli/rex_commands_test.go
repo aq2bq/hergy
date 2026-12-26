@@ -206,7 +206,7 @@ func TestRexStatusNamesTheBrokenTemplate(t *testing.T) {
 	text := readFile(t, path)
 	prefix, description, found := strings.Cut(text, "description:")
 	if !found {
-		t.Fatal("starter definition does not contain a description")
+		t.Fatal("starter template does not contain a description")
 	}
 	_, next, _ := strings.Cut(description, "\n")
 	writeFile(t, path, prefix+next)

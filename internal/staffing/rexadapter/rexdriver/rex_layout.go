@@ -259,7 +259,7 @@ func (r *Rex) closeAttemptResult(a staffingfile.RexAttempt) (staffing.PaneCloseR
 		return staffing.CloseRefused, err
 	}
 	// Once the block is gone, a cleanup error cannot roll a replacement
-	// back to it. Team and worker down also clean their recorded attempts.
+	// back to it. Team instance and worker down also clean their recorded attempts.
 	_ = forgetRexAttempt(a)
 	return staffing.Closed, nil
 }

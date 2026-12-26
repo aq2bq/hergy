@@ -92,7 +92,7 @@ func TestListedRolesLeavesOutUnreadableDocuments(t *testing.T) {
 func TestListedRowsAreTheRowsTheListsDraw(t *testing.T) {
 	global := t.TempDir()
 	local := t.TempDir()
-	// Teams: one in each layer, one of them without a readable team.yaml.
+	// Team templates: one in each layer, one of them without a readable team.yaml.
 	writeFile(t, filepath.Join(local, "teams", "core", "team.yaml"), "version: 1\n")
 	writeFile(t, filepath.Join(local, "teams", "broken", "team.yaml"), "not: [a team")
 	writeFile(t, filepath.Join(global, "teams", "shared", "team.yaml"), "version: 1\n")
@@ -204,10 +204,10 @@ func TestCountsFollowVersions(t *testing.T) {
 		t.Fatalf("unchanged count read %d settings files", opened+hits)
 	}
 
-	// A residual folder becomes a team row without changing teams/ itself.
+	// A residual folder becomes a team template row without changing teams/ itself.
 	writeFile(t, filepath.Join(empty, "notes.md"), "still here")
 	read(2, 1, 1)
-	// A definition inside the same folder then contributes a named-only role.
+	// A template inside the same folder then contributes a named-only role.
 	writeFile(t, filepath.Join(empty, "team.yaml"), "members:\n  - role: helper\n")
 	read(2, 2, 1)
 	// A global role of the same name moves that named-only row out of the project.

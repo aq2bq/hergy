@@ -16,24 +16,24 @@ import (
 
 func TestRestoreReadsOnlyTheModelField(t *testing.T) {
 	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	team := turntaking.NewInstance("one")
+	teamInstance := turntaking.NewInstance("one")
 	dev := staffing.MemberRef{Launch: "one", Name: "dev"}
 	lead := staffing.MemberRef{Launch: "one", Name: "lead"}
 	devAgent := staffing.AgentRef{Member: dev, ID: "dev-1", Pane: "dev-pane"}
-	team.SetParticipations([]staffing.Participation{
+	teamInstance.SetParticipations([]staffing.Participation{
 		{Label: "dev", Member: dev, Agent: devAgent},
 		{Label: "lead", Member: lead, Agent: staffing.AgentRef{Member: lead}},
 	}, at)
-	tell := team.RecordLegacyTell("lead", "dev", "body", at, recovery.RecipientDisposition{})
+	tell := teamInstance.RecordLegacyTell("lead", "dev", "body", at, recovery.RecipientDisposition{})
 	if tell == nil {
 		t.Fatal("fixture did not create handoff")
 	}
-	team.ReadPanes(turntaking.PaneReadings{
+	teamInstance.ReadPanes(turntaking.PaneReadings{
 		Before: []turntaking.PaneReading{{Agent: devAgent, Readiness: turntaking.Idle}},
 		Now:    []turntaking.PaneReading{{Agent: devAgent, Readiness: turntaking.Working}}, At: at.Add(time.Second),
 	})
 	path := filepath.Join(t.TempDir(), "turns.json")
-	if err := Write(path, "demo", team); err != nil {
+	if err := Write(path, "demo", teamInstance); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)

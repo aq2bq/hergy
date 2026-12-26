@@ -16,14 +16,14 @@ type InstanceTab struct {
 	// opened has no label.
 	Panes []domainname.Seen
 	// PaneDirs is where the panes stand, one directory per named pane. It is
-	// used for leftover worktree reporting, never for team identity.
+	// used for leftover worktree reporting, never for team instance identity.
 	PaneDirs []domainplace.Seen
 }
 
 // CollectInstanceTabs pairs Rex's tabs with the names of the live agents and of the named
 // panes in each, which is what tells hergy's own tabs apart: hergy names a
 // member's agent and pane "<team>-<member>". A pane that is there without its
-// agent still says the tab is the team's (d-da92).
+// agent still says the tab is the team instance's (d-da92).
 func CollectInstanceTabs(tabs []Tab, agents []Agent, panes []Pane) []InstanceTab {
 	inTab := map[string][]domainname.Seen{}
 	for _, agent := range agents {

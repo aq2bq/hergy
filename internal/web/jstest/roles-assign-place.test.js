@@ -1,5 +1,5 @@
 // ROLES-P6, the assign tab saves in the place its card stands in (r-f8b9): a
-// definition that is only in the global layer is saved in the global file, with
+// template that is only in the global layer is saved in the global file, with
 // that file's hash, and the card says グローバル so a person knows the change
 // reaches every project. The answer is the test's, so the body the press sends is
 // what is read.
@@ -50,7 +50,7 @@ test('the assign card stands in the global place, says so, and saves there', asy
   const card = document.querySelector('.team[data-t="shared"]');
   expect(card).not.toBe(null);
   // The card names the place in the same word the team template screen uses,
-  // and says what a change to a global definition reaches.
+  // and says what a change to a global template reaches.
   expect(card.querySelector('.pill.on').textContent).toBe('グローバル');
   const note = card.querySelector('[data-role=place-note]');
   expect(note).not.toBe(null);

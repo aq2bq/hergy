@@ -20,11 +20,11 @@ func TestPromptExecutableFallsBackWhenThePathCannotBeRead(t *testing.T) {
 }
 
 func TestPromptRunNameRetainsAnExplicitName(t *testing.T) {
-	template, err := domainname.ParseTemplateName("definition")
+	template, err := domainname.ParseTemplateName("template")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := PromptRunName(template, ""); got != "definition" {
+	if got := PromptRunName(template, ""); got != "template" {
 		t.Errorf("default run name = %q", got)
 	}
 	if got := PromptRunName(template, "run"); got != "run" {

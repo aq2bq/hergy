@@ -33,7 +33,7 @@ test('a template heading, with a blank line under it, stands inside its section 
     return undefined;
   });
   await promptClock();
- await import('../src/teams/main'); await settle();
+ await import('../src/templates/main'); await settle();
   click(document.querySelector('.tdef[data-name="core"] .cv-n.member[data-cv-n="lead"]')); await settle();
   click(document.querySelector('.tdef[data-name="core"] [data-cv-side="prompt"]')); await settle();
   click(document.querySelector('.cv-prompt button')); await settle(); await settle();

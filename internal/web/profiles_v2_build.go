@@ -142,7 +142,7 @@ func p2Panels(projectEntry profilecheck.Entry, hasProject bool, sharedEntry prof
 }
 
 // p2Readers is how many people read one name in each file: the project's own
-// definitions read the project's file, and the definitions outside the project
+// templates read the project's file, and the templates outside the project
 // read it too only when the project's file does not hold the name (R1).
 func p2Readers(users []p2UserChip, hasProject bool) (project, shared int) {
 	for _, chip := range users {
@@ -253,18 +253,18 @@ func clamp(value, low, high int) int {
 	return value
 }
 
-// p2AssignData builds the assign tab: the kind bar and one card per definition.
+// p2AssignData builds the assign tab: the kind bar and one card per template.
 func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Template, q url.Values) p2Data {
 	view := &p2Assign{Empty: len(defs) == 0}
 	counts := map[string]int{}
 	for _, def := range defs {
-		team := s.p2Team(def, project, shared)
-		for _, row := range team.Rows {
+		teamTemplate := s.p2Team(def, project, shared)
+		for _, row := range teamTemplate.Rows {
 			if row.KindOf != "" {
 				counts[row.KindOf]++
 			}
 		}
-		view.Teams = append(view.Teams, team)
+		view.Teams = append(view.Teams, teamTemplate)
 	}
 	kindHi := q.Get("kind")
 	for _, kind := range p2KindList(counts) {
@@ -327,15 +327,15 @@ func p2FillRow(row *p2ARow, label string, options []p2Option, kinds map[string]s
 	}
 }
 
-// p2Option is one name a definition resolves, with its kind.
+// p2Option is one name a template resolves, with its kind.
 type p2Option struct {
 	Name string
 	Kind string
 }
 
-// p2Resolved is the profiles one definition reads, in the order a name is
+// p2Resolved is the profiles one template reads, in the order a name is
 // written (the project's file first, then the shared one), and their kinds. A
-// definition outside the project reads the shared file alone.
+// template outside the project reads the shared file alone.
 func p2Resolved(def p2Template, project, shared p2File) ([]p2Option, map[string]string) {
 	layers := [][]profilecheck.Entry{nil, shared.entries}
 	if def.local {

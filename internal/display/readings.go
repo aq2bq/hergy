@@ -66,21 +66,21 @@ type HQGlobal struct {
 }
 
 // HQRef is one project as a group names it, and as the workspace and launch
-// answers name the project a team belongs to.
+// answers name the project a team instance belongs to.
 type HQRef struct {
 	Path    domainplace.Project `json:"path"`
 	Name    string              `json:"name"`
 	Display string              `json:"display"`
 }
 
-// HQRunning is GET /api/hq/running: the running teams of the listed projects,
+// HQRunning is GET /api/hq/running: the running team instances of the listed projects,
 // read from the same activity reading the activity screen uses.
 type HQRunning struct {
 	Rex       ActivityNote        `json:"rex"`
 	Instances []HQRunningInstance `json:"teams"`
 }
 
-// HQRunningInstance is one running team with the project and workspace it runs in.
+// HQRunningInstance is one running team instance with the project and workspace it runs in.
 type HQRunningInstance struct {
 	Instance     domainname.InstanceRef `json:"team"`
 	Template     string                 `json:"definition"`
@@ -95,11 +95,11 @@ type HQRunningInstance struct {
 	Workers      []HQWorker             `json:"workers"`
 	Waiting      []string               `json:"waiting"`
 	ReplyTargets []ActivityReplyTarget  `json:"reply_targets,omitempty"`
-	// NotUp is the members the definition has that no agent of the team is live
+	// NotUp is the members the template has that no agent of the team instance is live
 	// for, by short name: the ones a screen offers 起動 for (r-5d1a).
 	NotUp []string `json:"not_up"`
-	// Error is why the definition cannot be built, in the words hergy status uses
-	// (2.2). A definition that does not build has no member to offer 起動 for, so
+	// Error is why the template cannot be built, in the words hergy status uses
+	// (2.2). A template that does not build has no member to offer 起動 for, so
 	// a screen shows this sentence instead of leaving the column silent (r-fc16).
 	Error string `json:"error,omitempty"`
 }
@@ -127,7 +127,7 @@ type HQWorkspaces struct {
 
 // HQLaunchOptions is GET /api/hq/launch/options: everything the start sheet
 // draws, with the workspace order of spec 5 章 and the name hygy suggests when
-// the definition's name is taken.
+// the template's name is taken.
 type HQLaunchOptions struct {
 	Template         string                `json:"definition"`
 	Description      string                `json:"description"`
@@ -142,7 +142,7 @@ type HQLaunchOptions struct {
 	Workspaces       []HQWorkspaceChoice   `json:"workspaces"`
 }
 
-// HQLaunchProject is one project a global definition can be started in. A
+// HQLaunchProject is one project a global template can be started in. A
 // project that defines the same name itself cannot be chosen (spec 5 章).
 type HQLaunchProject struct {
 	Path      domainplace.Project `json:"path"`
@@ -151,7 +151,7 @@ type HQLaunchProject struct {
 	Reason    string              `json:"reason"`
 }
 
-// HQClash is a running team already using the definition's name.
+// HQClash is a running team instance already using the template's name.
 type HQClash struct {
 	Instance string              `json:"team"`
 	Project  domainplace.Project `json:"project"`
@@ -194,15 +194,15 @@ type HQDown struct {
 	Leftovers HQLeftovers `json:"leftovers"`
 }
 
-// HQLeftovers is what a stopped team left in git: the worktrees that came while
+// HQLeftovers is what a stopped team instance left in git: the worktrees that came while
 // it ran (other than the project's own root), and the project's stash count.
 type HQLeftovers struct {
 	Worktrees []HQWorktree `json:"worktrees"`
 	Stashes   int          `json:"stashes"`
 }
 
-// HQWorktree is one worktree of the stopped team's project that came while the
-// team ran, with what removing it would lose.
+// HQWorktree is one worktree of the stopped team instance's project that came while the
+// team instance ran, with what removing it would lose.
 type HQWorktree struct {
 	Path   domainplace.Project `json:"path"`
 	Branch string              `json:"branch"`
@@ -227,16 +227,16 @@ type ActivityList struct {
 	Rex     ActivityNote   `json:"rex"`
 }
 
-// ActivityItem is one running team tile in the list.
+// ActivityItem is one running team instance tile in the list.
 type ActivityItem struct {
 	Name    string          `json:"name"`
 	Summary ActivitySummary `json:"summary"`
-	// Error is why this team's definition cannot be read, as hergy status
+	// Error is why this team instance's template cannot be read, as hergy status
 	// writes it (2.2). Empty when it reads.
 	Error string `json:"error"`
-	// Place is where the team's launch definition was read: project or global.
+	// Place is where the team instance's launch template was read: project or global.
 	Place string `json:"place"`
-	// Project is the listed project the team belongs to, and ProjectName is
+	// Project is the listed project the team instance belongs to, and ProjectName is
 	// what a person reads beside it (d-73fc). Workspace is the Rex workspace
 	// its tab stands in.
 	Project     domainplace.Project `json:"project"`
@@ -250,21 +250,21 @@ type ActivitySpace struct {
 	Label string `json:"label"`
 }
 
-// ActivitySummary is the tile's definition, state and how long that state has
+// ActivitySummary is the tile's template, state and how long that state has
 // lasted.
 type ActivitySummary struct {
-	// Definition is the team template the team was booted from, which the row
-	// writes under the team's name when the two differ (2.2).
+	// Template is the team template the team instance was booted from, which the row
+	// writes under the team instance's name when the two differ (2.2).
 	Template string `json:"definition"`
-	// State is the vocabulary ID for the team state.
+	// State is the vocabulary ID for the team instance state.
 	State string `json:"state"`
 	// BoardRank is Turn-taking's ordering priority for the activity cards.
 	BoardRank int `json:"board_rank"`
 	// Since is how long the tile has been in this state, and when it began. It is
-	// left out for a working team and for one with no live agent (2.2).
+	// left out for a working team instance and for one with no live agent (2.2).
 	Since *ActivitySince `json:"since,omitempty"`
 	// Turn is who holds the turn, as hergy's watcher keeps it (r-bc26). It is
-	// left out for a team the watcher has not seen.
+	// left out for a team instance the watcher has not seen.
 	Turn      *ActivityTurn `json:"turn,omitempty"`
 	StallHint bool          `json:"stall_hint,omitempty"`
 }
@@ -294,13 +294,13 @@ type ActivityNote struct {
 	Text string `json:"text"`
 }
 
-// ActivityDoc is GET /api/activity/{team}'s members and workers for its tile.
+// ActivityDoc is GET /api/activity/{team instance}'s members and workers for its tile.
 type ActivityDoc struct {
-	// Nodes are the definition's members with their live state, the one waiting
+	// Nodes are the template's members with their live state, the one waiting
 	// for the human first and, within one state, the one that stopped last
 	// first.
 	Nodes []ActivityNode `json:"nodes"`
-	// Hired are the team's workers, in the same order.
+	// Hired are the team instance's workers, in the same order.
 	Hired []ActivityNode `json:"hired"`
 	// Question is the confirmation line from the main member's pane the waiting row shows.
 	// Empty when the member has no pane or no readable text.
@@ -323,7 +323,7 @@ type ActivityReplyTarget struct {
 type ActivityNode struct {
 	// Question is this member’s question or recognized approval block, not terminal history.
 	Question string `json:"question,omitempty"`
-	// Name is the member's short name, and a worker's name with the team's own
+	// Name is the member's short name, and a worker's name with the team instance's own
 	// prefix taken off ("deps" for the agent "core-deps", X1).
 	Name string `json:"name"`
 	// Agent is the agent's name as Rex knows it, for the row's own mark of

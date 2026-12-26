@@ -61,7 +61,7 @@ test('a reading that comes later draws the 動き column again, and the band hol
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   const A = await import('../src/lib/hq');
   await settle();
 
@@ -79,7 +79,7 @@ test('a reading that comes later draws the 動き column again, and the band hol
   expect(cell().querySelector('.hq-on').textContent).toContain('動いている');
   expect(cell().querySelector('[data-hq=stop]').textContent).toBe('終了する');
 
-  // The band's number is the projects reading's own: seven definitions, where
+  // The band's number is the projects reading's own: seven templates, where
   // the screen's list holds the one row.
   expect(document.querySelector('.screens .scr[data-screen=teams] .n').textContent).toBe('7');
 });

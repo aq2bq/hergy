@@ -7,12 +7,12 @@ import (
 )
 
 func TestRexWorkspaceRequiresCompleteSession(t *testing.T) {
-	store, team := At(t.TempDir()), testName(t, "demo")
+	store, teamInstance := At(t.TempDir()), testName(t, "demo")
 	launch := testLaunch(t)
-	if _, err := store.Begin(team, launch); err != nil {
+	if _, err := store.Begin(teamInstance, launch); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := os.ReadFile(store.Path(team))
+	raw, err := os.ReadFile(store.Path(teamInstance))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,14 +21,14 @@ func TestRexWorkspaceRequiresCompleteSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	data.Workspace.ID = "block:01a27827-3a33-7c5c-b1d2-efc82d98023c"
-	if err := store.write(team, data); err != nil {
+	if err := store.write(teamInstance, data); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := store.Read(team); err == nil {
+	if _, _, err := store.Read(teamInstance); err == nil {
 		t.Fatal("read accepted a block as a Rex session")
 	}
 	launch.Workspace = data.Workspace
-	if _, err := store.Begin(team, launch); err == nil {
+	if _, err := store.Begin(teamInstance, launch); err == nil {
 		t.Fatal("new run accepted a block as a Rex session")
 	}
 }

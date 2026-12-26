@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-xr52m5hk.js";
+} from "../chunk/nav-7m3chgns.js";
 import {
   S,
   R,
@@ -26,8 +26,8 @@ import {
   call2,
   read2,
   problemText2
-} from "../chunk/nav-9h2qsf9e.js";
-import"../chunk/nav-mw8xkdfk.js";
+} from "../chunk/nav-bbw1tvbh.js";
+import"../chunk/nav-95tqqrdh.js";
 import {
   bandActivity2,
   setRunning2,
@@ -40,7 +40,7 @@ import {
   openSheet,
   memberStateWord,
   instanceStateWord
-} from "../chunk/nav-hzkfsyt8.js";
+} from "../chunk/nav-jq36m75n.js";
 import {
   rowAddress,
   token2,
@@ -50,14 +50,14 @@ import {
   instanceStatusReadFailure,
   launchWaitingLabel,
   stopInstanceLabel
-} from "../chunk/nav-rptt8n1v.js";
+} from "../chunk/nav-ekwx5p3a.js";
 import {
   InstanceFigure2,
   exports_hq
-} from "../chunk/nav-615sbcvz.js";
+} from "../chunk/nav-606ca3yb.js";
 import {
   resource
-} from "../chunk/nav-1yheef89.js";
+} from "../chunk/nav-0ne5smmv.js";
 
 // activity/state.ts
 var POLL = 1e4;
@@ -372,7 +372,7 @@ function Tile({ instance: t }) {
   }) : "";
   const broken = t.error ? /* @__PURE__ */ u("p", {
     class: "hq-why",
-    "data-role": "definition-error",
+    "data-role": "template-error",
     children: t.error
   }) : "";
   const templateHref = `/teams?open=${encodeURIComponent(token2(t.templateName, t.place === "global" ? "global" : t.project))}`;

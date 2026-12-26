@@ -36,7 +36,7 @@ func TestEditorNamesChooseFreeSuffixesAndRespectLimits(t *testing.T) {
 		t.Fatal("a duplicate reused the suffix for a first creation")
 	}
 	if original := strings.Repeat("a", 25); names.DuplicateTemplateName(original) != original {
-		t.Fatal("definition duplicate exceeded the length limit")
+		t.Fatal("template duplicate exceeded the length limit")
 	}
 	if original := strings.Repeat("a", 28); names.DuplicateMemberName("demo", original) != "" {
 		t.Fatal("member duplicate exceeded the composed pane name limit")

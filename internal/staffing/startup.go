@@ -6,7 +6,7 @@ import "time"
 // when an older process rewrites the registration.
 type StartupResult string
 
-// Outcomes of an up that leaves a team tab.
+// Outcomes of an up that leaves a team instance tab.
 const (
 	StartupComplete  StartupResult = "complete"
 	StartupPartial   StartupResult = "partial"
@@ -18,7 +18,7 @@ func (l *Launch) RecordStartup(result StartupResult) {
 	l.registration.Startup = result
 }
 
-// Reserved reports that up has reserved the team name and has yet to publish
+// Reserved reports that up has reserved the team instance name and has yet to publish
 // the launch.
 func (l *Launch) Reserved() bool { return l != nil && l.registration.Reserved }
 

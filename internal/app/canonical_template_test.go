@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/statefile/launchlog"
 )
 
-// Decision 5: new display/records use one canonical definition path. Old lines
+// Decision 5: new display/records use one canonical template path. Old lines
 // keep their spelling and are compared through their canonical identity.
 func TestCanonicalTemplatePathKeepsOldRecordsAndNormalizesNewOnes(t *testing.T) {
 	f := newFixture(t)
@@ -31,7 +31,7 @@ func TestCanonicalTemplatePathKeepsOldRecordsAndNormalizesNewOnes(t *testing.T) 
 		t.Fatal(err)
 	}
 	if r.Instance.Template.TeamYAML.String() != canonical {
-		t.Fatalf("definition path=%s", r.Instance.Template.TeamYAML)
+		t.Fatalf("template path=%s", r.Instance.Template.TeamYAML)
 	}
 	log, err := launchlog.Open()
 	if err != nil {

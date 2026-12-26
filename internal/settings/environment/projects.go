@@ -11,7 +11,7 @@ import (
 )
 
 // This file is the projects config.yaml lists, as a command reads and writes
-// them. The list says which projects hergy serve shows (d-73fc): a team started
+// them. The list says which projects hergy serve shows (d-73fc): a team template started
 // in a project the list leaves out runs, and no screen shows it.
 
 // AddedProject is what listing one project did: the entry as config.yaml holds

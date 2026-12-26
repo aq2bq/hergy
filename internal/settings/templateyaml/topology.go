@@ -12,7 +12,7 @@ import (
 
 // MergeTopology carries one run's figure edits forward when its source changes.
 // Match rows by their graph identity, never by YAML line or array position.
-// Only the three graph sequences can override the current definition.
+// Only the three graph sequences can override the current template.
 func MergeTopology(base, edited, current string) (string, error) {
 	if base == current {
 		return edited, nil
@@ -90,7 +90,7 @@ func readTopologyRows(seq *yaml.Node, section string) (topologyRows, error) {
 }
 
 func topologyConflict(id string) error {
-	return fmt.Errorf("%s: %s", id, i18n.T("web.prompt.definition_changed"))
+	return fmt.Errorf("%s: %s", id, i18n.T("web.prompt.template_changed"))
 }
 
 func mergeRows(base, edited, current topologyRows) ([]*yaml.Node, error) {

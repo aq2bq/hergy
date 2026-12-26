@@ -19,8 +19,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// This file stops a team from the screens: the same result as hergy down, in the
-// project the team belongs to, leaving the workspace open (d-73fc). It closes what
+// This file stops a team instance from the screens: the same result as hergy down, in the
+// project the team instance belongs to, leaving the workspace open (d-73fc). It closes what
 // hergy made even when no agent is running there (d-da92).
 
 // Down handles POST /api/hq/stop.
@@ -60,7 +60,7 @@ func (h *hqRead) stopInput(env environment.Env, target DownTarget) DownInput {
 		CancelPendingStart: h.launches.CancelInstance, Locks: h.locks}
 }
 
-// findRunning is one running team the headquarters shows, by name.
+// findRunning is one running team instance the headquarters shows, by name.
 func (h *hqRead) findRunning(read session, name string) (RunningInstance, bool) {
 	for _, one := range h.act.teamsOf(read) {
 		if one.Name.String() == name {
@@ -84,7 +84,7 @@ func (h *hqRead) stopTargets(env environment.Env, one RunningInstance, read sess
 	return stopTarget{members: plan.MemberLabels, workers: seenStrings(plan.Workers)}
 }
 
-// hqLeftoversOf is what a stopped team left in git, as the stop sheet reads it.
+// hqLeftoversOf is what a stopped team instance left in git, as the stop sheet reads it.
 func hqLeftoversOf(left worktree.Leftovers) display.HQLeftovers {
 	out := display.HQLeftovers{Worktrees: []display.HQWorktree{}, Stashes: left.Stashes}
 	for _, one := range left.Worktrees {

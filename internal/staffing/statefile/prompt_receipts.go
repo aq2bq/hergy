@@ -19,7 +19,7 @@ func (launch LaunchInputs) MatchesTemplate(template string, project, path domain
 		launch.TeamYAML.Compare(path) == domainplace.Same
 }
 
-// ReceiptFor reads a member's confirmed prompt for the exact registered definition.
+// ReceiptFor reads a member's confirmed prompt for the exact registered template.
 func (state Reading) ReceiptFor(project, target domainplace.Project, template, member string) (Receipt, bool) {
 	if !state.Launch().MatchesTemplate(template, project, target) {
 		return Receipt{}, false

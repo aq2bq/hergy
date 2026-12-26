@@ -3,7 +3,7 @@ package app
 import (
 	"strings"
 	"testing" // recordTeamLaunch writes one launch record for a team, so a --dry command that
-	// no longer reads herdr can find the definition from this project's record.
+	// no longer reads herdr can find the template from this project's record.
 )
 
 func TestDryCommandsPlanWithoutHerdr(t *testing.T) {

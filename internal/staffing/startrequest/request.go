@@ -1,4 +1,4 @@
-// Package startrequest holds the start selection shared by the parser and team operation.
+// Package startrequest holds the start selection shared by the parser and team instance operation.
 package startrequest
 
 import (
@@ -6,7 +6,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/place"
 )
 
-// Request describes which team to start and how to start its members.
+// Request describes which team instance to start and how to start its members.
 type Request struct {
 	Template         name.TemplateName
 	Name             string

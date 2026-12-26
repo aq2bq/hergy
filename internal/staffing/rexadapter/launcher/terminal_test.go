@@ -17,12 +17,12 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 	if err := i18n.Init(); err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseInstanceName("demo")
+	teamInstance, _ := name.ParseInstanceName("demo")
 	node, _ := name.ParseMemberName("lead")
-	member, _ := team.Member(node)
+	member, _ := teamInstance.Member(node)
 	start := staffing.MemberStart{Name: member, Short: node.Short(), Prompt: "Read the plan."}
 	driver := &questionTerminal{states: []string{"blocked", "idle", "idle"}}
-	l := On([]staffing.MemberStart{start}, team.Observation(), place.Project{}, driver, 100)
+	l := On([]staffing.MemberStart{start}, teamInstance.Observation(), place.Project{}, driver, 100)
 	l.place(member.String(), "fixture-pane")
 	var waits []time.Duration
 	l.WithWaitClock(nil, func(wait time.Duration) {
@@ -32,7 +32,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 		waits = append(waits, wait)
 	})
 
-	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: team.String(), Up: "hergy up demo"}, team.String()); err != nil {
+	if err := l.start(&start, staffing.StartupContinuation{Operation: staffing.StartupUp, Instance: teamInstance.String(), Up: "hergy up demo"}, teamInstance.String()); err != nil {
 		t.Fatal(err)
 	}
 	if driver.prompt != i18n.AgentText(start.Prompt) || !l.Received(member.String()) {

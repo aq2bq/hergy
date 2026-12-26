@@ -37,7 +37,7 @@ type DisplayReading struct {
 	OutsideHeld bool
 }
 
-// DisplayReading reads the holder and its handoff from the team's ordered log.
+// DisplayReading reads the holder and its handoff from the team instance's ordered log.
 func (t *Instance) DisplayReading() DisplayReading {
 	display := t.DisplayTurn()
 	holder, from := display.labels()
@@ -47,7 +47,7 @@ func (t *Instance) DisplayReading() DisplayReading {
 		Asked: asked, Waits: t.Awaiting(), OutsideHeld: holder == "human"}
 }
 
-// OutsideHolding reports whether the reading records a turn held outside the team.
+// OutsideHolding reports whether the reading records a turn held outside the team instance.
 func (r *DisplayReading) OutsideHolding() bool {
 	return r != nil && r.OutsideHeld
 }

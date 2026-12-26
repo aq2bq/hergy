@@ -18,11 +18,11 @@ func (w *turnWatcher) prepareTurnModel(launch *staffing.Launch, at time.Time) (b
 }
 
 func (w *turnWatcher) applyTurnEdges(launch *staffing.Launch) bool {
-	team := w.watch.Instance()
-	for _, member := range team.Members() {
+	teamInstance := w.watch.Instance()
+	for _, member := range teamInstance.Members() {
 		member.SetAnswerName(member.Ref().Name)
 	}
-	return team.SetRegisteredTurnEdges(launch.TurnEdges(w.graph.DefinedEdges))
+	return teamInstance.SetRegisteredTurnEdges(launch.TurnEdges(w.graph.DefinedEdges))
 }
 
 func (w *turnWatcher) modelPanes(live []staffingrex.Agent) []turntaking.PaneReading {

@@ -8,7 +8,7 @@ import { expect, test } from 'bun:test';
 import { layout, serve, settle } from './page.js';
 import { click, island } from './teams-page.js';
 
-// definition is a team with a spec: the member a person copies when one spec is
+// template is a team with a spec: the member a person copies when one spec is
 // not enough — the reason the copy is for (n-4e16).
 const definition = {
   members: [
@@ -27,8 +27,8 @@ test('a member is copied with its role, profile, turns and worker purposes, and 
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  const S = await import('../src/teams/state');
-  await import('../src/teams/main');
+  const S = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
 
   const row = () => document.querySelector('.tdef[data-name="core"]');

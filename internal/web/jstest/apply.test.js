@@ -1,5 +1,5 @@
 // SHOWCASE-A1, 反映 (n-4b22, d-36ef): the band counts the running members whose
-// definition change is not in the team yet; the sheet names each member's way
+// template change is not in the team yet; the sheet names each member's way
 // (送り直す・起動する・起動し直す・反映できない) and what changed, starts with the
 // members a person can apply picked, and says that 起動し直す loses the
 // conversation. A save only reads the number again, and sends nothing; the
@@ -30,7 +30,7 @@ const answer = () => ({
       { name: 'core-busy', role: 'builder', state: 'active', how: 'cannot', can_apply: false, why_not: '仕事中なので、今は反映できません', changes: [] },
     ],
   }, {
-    // A definition that cannot be built has no member to apply: the team's
+    // A template that cannot be built has no member to apply: the team's
     // reason stands on its own.
     team: 'ops', definition: 'ops', project_name: '注文 API', notes: [], members: [],
     error: 'チームテンプレートを組み立てられません',
@@ -88,9 +88,9 @@ test('the band, the sheet and the apply hold the members a change is not in yet'
     .toBe('待機中');
   expect(document.querySelector('.apl-sheet .apl-state').closest('label')).toBe(null);
   // The team's own note stands under the team's heading (a worker's profile),
-  // and a team whose definition does not build says why.
+  // and a team whose template does not build says why.
   expect(document.querySelector('.apl-sheet .apl-tnote').textContent).toContain('ワーカー w-1 のプロファイル');
-  expect(document.querySelector('.apl-sheet [data-role=definition-error]').textContent).toBe('チームテンプレートを組み立てられません');
+  expect(document.querySelector('.apl-sheet [data-role=template-error]').textContent).toBe('チームテンプレートを組み立てられません');
   // The changed rule opens its own place.
   expect(document.querySelector('.apl-sheet .apl-chg').getAttribute('href')).toBe('/roles?open=builder');
   // Opening the sheet sent nothing.

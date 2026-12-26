@@ -5,7 +5,7 @@
 import { expect, test } from 'bun:test';
 import { layout, serve, settle } from './page.js';
 
-// island is a team whose definition has no agreement.yaml: its place holds
+// island is a team whose template has no agreement.yaml: its place holds
 // team.yaml, and the answer's file list is empty.
 const island = {
   dirs: { project: '.hergy/teams', global: '~/.config/hergy/teams' },
@@ -41,8 +41,8 @@ test('a team with no agreement goes back to the document it opened with', async 
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  await import('../src/teams/main');
-  const state = await import('../src/teams/state');
+  await import('../src/templates/main');
+  const state = await import('../src/templates/state');
   await settle();
 
   const r = state.allRecs()[0];

@@ -140,7 +140,7 @@ func rexPanes(view rexView, state statefile.Reading) []rexadapter.Pane {
 	return panes
 }
 
-// PaneLabels reads pane labels before the launch reserves a team.
+// PaneLabels reads pane labels before the launch reserves a team instance.
 func (s Start) PaneLabels() ([]string, error) { return s.driver.PaneLabels() }
 
 // PaneLabels reads current pane labels in the session.

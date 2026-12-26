@@ -67,7 +67,7 @@ func TestROLES_DangerLossNamesWhatDeleteTakes(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("the document the loss named is still there: %v", err)
 	}
-	// The global writer is read by the project definitions, too.
+	// The global writer is read by the project templates, too.
 	unused, _ := server.dangerLossRole(catalog.PlaceGlobal, "writer")
 	if !strings.Contains(strings.Join(unused, "\n"), "2 people read it") {
 		t.Errorf("global role must include project readers: %v", unused)
@@ -83,7 +83,7 @@ func TestTEAMS_DangerLossNamesWhatDeleteTakes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	lines, refusal := server.dangerLossTeam(catalog.PlaceProject, "demo")
+	lines, refusal := server.dangerLossTemplate(catalog.PlaceProject, "demo")
 	if refusal != nil {
 		t.Fatalf("the loss: %+v", refusal)
 	}

@@ -15,7 +15,7 @@ type RebuiltPrompt struct {
 }
 
 // ApplyComparison holds the changes for one defined member before observation.
-// Its zero value describes a member outside the current definition.
+// Its zero value describes a member outside the current template.
 type ApplyComparison struct {
 	defined, oldRecord        bool
 	promptChanged, start, env bool
@@ -53,7 +53,7 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 }
 
 // PlanApply combines a settings comparison with current terminal observations.
-// An observed member outside the definition is listed only if the launch
+// An observed member outside the template is listed only if the launch
 // recorded a receipt for it.
 func (l *Launch) PlanApply(name string, current ApplyComparison, live bool, readiness MemberReadiness) Plan {
 	s := applySituation{
@@ -93,7 +93,7 @@ func (l *Launch) applyReceipt(name string) (Receipt, bool) {
 	return Receipt{}, false
 }
 
-// ApplyRosterPlan gives the planned members or a broken-definition listing.
+// ApplyRosterPlan gives the planned members or a broken-template listing.
 type ApplyRosterPlan struct {
 	Members map[string]Plan
 	Broken  bool

@@ -26,7 +26,7 @@ func RenameYAML(text []byte, path, name string) ([]byte, error) {
 	}
 	value.Value = name
 	out := src.Bytes()
-	if err := yamledit.SameValues(&doc, out, path, yamledit.Bug{Operation: i18n.T("error.rename_definition_operation"), Workaround: i18n.T("error.rename_definition_workaround")}); err != nil {
+	if err := yamledit.SameValues(&doc, out, path, yamledit.Bug{Operation: i18n.T("error.rename_template_operation"), Workaround: i18n.T("error.rename_template_workaround")}); err != nil {
 		return nil, err
 	}
 	return out, nil

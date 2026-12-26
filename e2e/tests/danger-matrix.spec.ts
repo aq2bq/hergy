@@ -108,7 +108,7 @@ test.describe('delete: the words and the loss agree', () => {
     await expect(body(page)).toContainText('notes.txt stays in the folder.');
     await expect(body(page)).not.toContainText('The folder goes too.');
     await run(page).click();
-    // The definition is gone; the folder the words said stays, with its file.
+    // The template is gone; the folder the words said stays, with its file.
     await expect(page.locator('.tdef[data-name="core"]')).toContainText('問題');
     expect(existsSync(path.join(dir, 'team.yaml')), 'team.yaml stayed').toBe(false);
     expect(existsSync(path.join(dir, 'agreement.md')), 'agreement.md stayed').toBe(false);
@@ -528,7 +528,7 @@ test.describe('answers: only 実行 does it', () => {
   });
 });
 
-test.describe('answers: a team stop, from the activity and the definition', () => {
+test.describe('answers: a team stop, from the activity and the template', () => {
   test.use({ reads: 'activity' });
 
   test('the activity tile asks, and only 実行 opens the stop', async ({ page, app }) => {
@@ -543,7 +543,7 @@ test.describe('answers: a team stop, from the activity and the definition', () =
     await expect(page.locator('.hq-sheet')).toBeVisible();
   });
 
-  test('the definition’s run cell asks, and only 実行 opens the stop', async ({ page, app }) => {
+  test('the template’s run cell asks, and only 実行 opens the stop', async ({ page, app }) => {
     await page.goto(`${app.base}/teams`); await ready(page);
     const trigger = page.locator('.tdef .hq-runc [data-hq="stop"]').first();
     await saysNo(page, trigger, async () => {

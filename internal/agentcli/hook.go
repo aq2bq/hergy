@@ -48,9 +48,9 @@ type Signal struct {
 }
 
 // Wire returns the hook additions or the reason this driver did not wire them.
-func Wire(start LaunchInput, team string, here Here) Signal {
+func Wire(start LaunchInput, teamInstance string, here Here) Signal {
 	if hook, ok := Lookup(start.Kind).Hook(); ok {
-		return hook.wire(start, team, here)
+		return hook.wire(start, teamInstance, here)
 	}
 	return Signal{Skipped: SkippedKind}
 }

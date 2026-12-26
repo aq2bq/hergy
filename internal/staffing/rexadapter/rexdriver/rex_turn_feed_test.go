@@ -40,25 +40,25 @@ func feedTeam(t *testing.T) *Rex {
 	if err != nil {
 		t.Fatal(err)
 	}
-	team, _ := name.ParseInstanceName("demo")
+	teamInstance, _ := name.ParseInstanceName("demo")
 	def, _ := name.ParseTemplateName("demo")
 	session, _ := rexid.ParseSession(feedSession)
 	window, _ := rexid.ParseWindow(feedWindow)
 	block, _ := rexid.ParseBlock(feedBlock)
-	gen, err := store.Begin(team, staffingfile.LaunchInputs{Template: def, Project: project, TeamYAML: project,
+	gen, err := store.Begin(teamInstance, staffingfile.LaunchInputs{Template: def, Project: project, TeamYAML: project,
 		Workspace: staffingfile.Workspace{ID: feedSession}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := store.NewRexAttempt(team, gen, "demo-lead", agentkind.FromProfile("codex"))
+	a, err := store.NewRexAttempt(teamInstance, gen, "demo-lead", agentkind.FromProfile("codex"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.PlaceRexAttempt(team, gen, a, window, block); err != nil {
+	if err := store.PlaceRexAttempt(teamInstance, gen, a, window, block); err != nil {
 		t.Fatal(err)
 	}
 	driver := &Rex{ctx: t.Context()}
-	driver.bind(team, gen, session, store)
+	driver.bind(teamInstance, gen, session, store)
 	return driver
 }
 
@@ -222,14 +222,14 @@ func TestRexFeedReconnectReadsChangesMissedWhileAway(t *testing.T) {
 		processStep(0), statusStep(0, "working", blockStatusEvent(1)),
 		statusStep(1, "done"),
 	})
-	team := feedTeam(t)
-	feed, err := team.TurnFeed(t.Context(), endpoint)
+	teamInstance := feedTeam(t)
+	feed, err := teamInstance.TurnFeed(t.Context(), endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertFeedSnapshot(t, feed, "original", "idle")
 	feed.Close()
-	feed, err = team.TurnFeed(t.Context(), endpoint)
+	feed, err = teamInstance.TurnFeed(t.Context(), endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,8 +341,8 @@ func TestRexCurrentIncludesNextChange(t *testing.T) {
 		{terminalMethod + "format", []string{blockStatusEvent(1), feedReply(0, `{"content":"screen"}`)}},
 		statusStep(1, "done"),
 	})
-	team := feedTeam(t)
-	turns, err := team.TurnFeed(t.Context(), endpoint)
+	teamInstance := feedTeam(t)
+	turns, err := teamInstance.TurnFeed(t.Context(), endpoint)
 	if err != nil {
 		t.Fatal(err)
 	}

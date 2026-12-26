@@ -5,7 +5,7 @@ import (
 	"sync"
 )
 
-// OperationLocks reserves all teams of a screen operation atomically.
+// OperationLocks reserves all team instances of a screen operation atomically.
 // Its zero value is ready to use; release and cancellation are separate actions.
 type OperationLocks struct {
 	mu    sync.Mutex
@@ -13,12 +13,12 @@ type OperationLocks struct {
 }
 type teamOperation struct{ cancel context.CancelFunc }
 
-// OperationBusy identifies the team already reserved by another operation.
+// OperationBusy identifies the team instance already reserved by another operation.
 type OperationBusy struct{ Instance string }
 
 func (e *OperationBusy) Error() string { return "team already has an operation: " + e.Instance }
 
-// Acquire reserves the selected teams until the returned release function runs.
+// Acquire reserves the selected team instances until the returned release function runs.
 func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.Context, func(), error) {
 	if l == nil {
 		return ctx, func() {}, nil
@@ -50,7 +50,7 @@ func (l *OperationLocks) Acquire(ctx context.Context, names []string) (context.C
 	}, nil
 }
 
-// CancelInstance cancels the entire operation that includes this team.
+// CancelInstance cancels the entire operation that includes this team instance.
 func (l *OperationLocks) CancelInstance(name string) {
 	if l == nil {
 		return

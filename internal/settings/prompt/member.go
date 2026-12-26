@@ -16,10 +16,10 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// Run is what a prompt needs beyond the definition: the facts of this run, which
-// are the team's at run time, not the definition's.
+// Run is what a prompt needs beyond the template: the facts of this run, which
+// are the team instance's at run time, not the template's.
 type Run struct {
-	// Instance is the team name at run time: --as, else the definition name. It
+	// Instance is the team instance name at run time: --as, else the template name. It
 	// prefixes every member's agent name.
 	Instance domainname.Naming
 	// Executable is the hergy binary, embedded in the hire command a member
@@ -34,8 +34,8 @@ type Run struct {
 	// Reader reads the rule files the prompt names.
 	Reader source.Reader
 	// Sources is where the prompt gets the two documents that are not the
-	// definition's own folder: one member's role document, and the agreement
-	// every team of the layer shares. internal/catalog answers it, so the layer
+	// template's own folder: one member's role document, and the agreement
+	// every team instance of the layer shares. internal/catalog answers it, so the layer
 	// stays in one place (K1, I11).
 	Sources Sources
 	// Display is how a path is written in the sentences the prompt builds: a
@@ -81,7 +81,7 @@ type Sources interface {
 type Where int
 
 const (
-	// WhereFile is a rule file that is not the member's own: the team's own
+	// WhereFile is a rule file that is not the member's own: the team instance's own
 	// agreement. The sentence names the file.
 	WhereFile Where = iota
 	// WhereRole is the member's role document: not there, still Markdown, or
@@ -125,21 +125,21 @@ type Built struct {
 	Role    document.Doc
 	HasRole bool
 	// Read is the documents the prompt read besides the role document, in the
-	// order they appear: the agreement every team of the layer shares, then the
-	// team's own.
+	// order they appear: the agreement every team instance of the layer shares, then the
+	// team instance's own.
 	Read      []document.Doc
 	Documents []document.ReadDocument
 }
 
-// Member builds the bootstrap prompt of one member of a definition (this is the
+// Member builds the bootstrap prompt of one member of a template (this is the
 // projection of refactor-design.md の 1a 節): the role document, the agreements,
 // the roster, the contact guide and what it may hire, against the template the
-// member, the team or the locales give. It reads the graph and the catalog and
+// member, the team instance or the locales give. It reads the graph and the catalog and
 // adds nothing to either.
 //
 // It also answers the prompt as segments with where each piece came from
-// (r-4cf9): the template's own words (hergy's default, the team's prompt or the
-// member's), the actor line, the role document, the team's rules, the roster,
+// (r-4cf9): the template's own words (hergy's default, the team instance's prompt or the
+// member's), the actor line, the role document, the team instance's rules, the roster,
 // the turns, the workers and the contact guide. Joining the segments' texts
 // gives Text exactly.
 func Member(def *templatefile.File, node *settings.MemberNode, run Run) (*Built, error) {
@@ -284,10 +284,10 @@ func promptPlace(layer string) string {
 	return ""
 }
 
-// RosterOf is the team's members as the roster shows them: the agent name each
+// RosterOf is the team instance's members as the roster shows them: the agent name each
 // one answers to, and the role it reads. It is the roster the prompt and the
 // figure are both made of.
-func RosterOf(def *templatefile.File, team domainname.Naming, runs ...Run) []RosterEntry {
+func RosterOf(def *templatefile.File, teamInstance domainname.Naming, runs ...Run) []RosterEntry {
 	out := make([]RosterEntry, len(def.Graph.Members))
 	for i, member := range def.Graph.Members {
 		title := member.Role
@@ -298,7 +298,7 @@ func RosterOf(def *templatefile.File, team domainname.Naming, runs ...Run) []Ros
 				}
 			}
 		}
-		out[i] = RosterEntry{Name: team.Member(member.Name), Short: member.Name.String(), Title: title, Role: member.Role}
+		out[i] = RosterEntry{Name: teamInstance.Member(member.Name), Short: member.Name.String(), Title: title, Role: member.Role}
 	}
 	return out
 }
@@ -307,7 +307,7 @@ func RosterOf(def *templatefile.File, team domainname.Naming, runs ...Run) []Ros
 // (I13): the human, or another member with the role it reads. The order is the
 // order turns: writes them. It is the projection a member's prompt and the
 // "保存すると" line are both made from.
-func TurnsOf(def *templatefile.File, member string, team domainname.Naming) []TurnPart {
+func TurnsOf(def *templatefile.File, member string, teamInstance domainname.Naming) []TurnPart {
 	var out []TurnPart
 	for _, to := range def.Graph.DefinedDestinations(member) {
 		switch to.Kind {
@@ -317,7 +317,7 @@ func TurnsOf(def *templatefile.File, member string, team domainname.Naming) []Tu
 			node, _ := def.Graph.Node(to)
 			peer, ok := node.(settings.MemberNode)
 			if ok {
-				out = append(out, TurnPart{Name: team.Member(peer.Name), Role: peer.Role})
+				out = append(out, TurnPart{Name: teamInstance.Member(peer.Name), Role: peer.Role})
 			}
 		case settings.KindWorker:
 			// Worker slots appear in the workers section of the prompt.
@@ -326,13 +326,13 @@ func TurnsOf(def *templatefile.File, member string, team domainname.Naming) []Tu
 	return out
 }
 
-// hireCommand is embedded in a member's prompt. It names the exact team and
+// hireCommand is embedded in a member's prompt. It names the exact team instance and
 // project, so a hire works even when the member runs outside the project.
-// --team carries the team name the member runs under (hire takes a team name,
-// not a team template name), so the hire finds the running team even when
-// --as named it, and the project's own definition wins by the one way a name is
+// --team carries the team instance name the member runs under (hire takes a team instance name,
+// not a team template name), so the hire finds the running team instance even when
+// --as named it, and the project's own template wins by the one way a name is
 // looked up (段 3). The --from value is the hiring member's short name: the
-// command line takes the short name, and hergy adds the team name to the Rex
+// command line takes the short name, and hergy adds the team instance name to the Rex
 // name itself.
 func hireCommand(run Run, shortName string) i18n.AgentText {
 	executable := run.Executable
@@ -351,7 +351,7 @@ func shellQuote(s string) string {
 }
 
 // checkTemplate stops a template that would drop the role document or the
-// agreements from a member's prompt (d-0ccd): a member or a team that writes its
+// agreements from a member's prompt (d-0ccd): a member or a team instance that writes its
 // own prompt still has to leave the two doors in (I4). The sentence names the
 // team.yaml it read and, when the template is a member's own, the member, so a
 // person knows which file to open (spec/32 D2).
@@ -381,9 +381,9 @@ func checkTemplate(run Run, def *templatefile.File, node *settings.MemberNode, t
 	return nil
 }
 
-// documentsOf is what every member of a definition reads besides its own role
-// document: the team's own agreement (段 4). It may be missing, and a definition
-// that wrote none has none. The agreement every team of a layer used to share is
+// documentsOf is what every member of a template reads besides its own role
+// document: the team instance's own agreement (段 4). It may be missing, and a template
+// that wrote none has none. The agreement every team instance of a layer used to share is
 // not read any more (d-31ad).
 func documentsOf(def *templatefile.File, _ Run) []document.Doc {
 	if def.HasAgreement {

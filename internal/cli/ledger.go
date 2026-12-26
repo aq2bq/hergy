@@ -16,7 +16,7 @@ import (
 )
 
 // ledgerCheck checks team templates' ledger: rules against the project's
-// ledger, reading gy once for the whole run. A definition that writes no
+// ledger, reading gy once for the whole run. A template that writes no
 // ledger: rule is not checked, so a project that writes none anywhere never
 // starts gy.
 type ledgerCheck struct {
@@ -28,7 +28,7 @@ type ledgerCheck struct {
 	err    error
 }
 
-// findings is one definition's ledger warnings, and whether the ledger was
+// findings is one template's ledger warnings, and whether the ledger was
 // checked at all. false means the ledger could not be read: the caller says so
 // once, because a rule that was not checked is not a rule that was broken
 // (spec-ledger 3, d-db1b).
@@ -51,7 +51,7 @@ func (c *ledgerCheck) findings(def *templatefile.File) ([]check.Finding, bool) {
 	return found, true
 }
 
-// load reads the ledger once, on the first definition that needs it.
+// load reads the ledger once, on the first template that needs it.
 func (c *ledgerCheck) load() {
 	if c.loaded {
 		return
@@ -67,14 +67,14 @@ func (c *ledgerCheck) load() {
 }
 
 // teamNames is every name one team template runs under: its own name, and the
-// names the launch record shows teams were started as from this definition
-// (--as). A record belongs to the definition it read, so the team.yaml path is
+// names the launch record shows teams were started as from this template
+// (--as). A record belongs to the template it read, so the team.yaml path is
 // what a record is matched by, the way launchlog.Latest matches one (M1).
 func teamNames(def *templatefile.File) []domainname.Naming { return app.RecordedInstanceNames(def) }
 
-// printLedger writes one definition's ledger lines under its file line: a
+// printLedger writes one template's ledger lines under its file line: a
 // warning for each write a rule was broken by, or one line saying the ledger
-// could not be read. It is called after the definition reads, so a definition
+// could not be read. It is called after the template reads, so a template
 // that stops is not checked.
 func printLedger(stdout io.Writer, def *templatefile.File, c *ledgerCheck) {
 	found, checked := c.findings(def)
@@ -87,7 +87,7 @@ func printLedger(stdout io.Writer, def *templatefile.File, c *ledgerCheck) {
 	}
 }
 
-// ledgerText is a definition's ledger: rules as one line for show: each rule as
+// ledgerText is a template's ledger: rules as one line for show: each rule as
 // "<write> by <member>[, <member>...]", in the written order, the rules joined
 // the way a list is written.
 func ledgerText(rules []settings.Ledger) string {

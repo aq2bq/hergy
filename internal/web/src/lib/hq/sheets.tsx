@@ -29,8 +29,8 @@ type LaunchOptionsState = Partial<HQLaunchOptions> & { broken?: boolean };
 type HQLaunchProject = components['schemas']['HQLaunchProject'];
 type HQWorkspaceChoice = components['schemas']['HQWorkspaceChoice'];
 type HQMember = components['schemas']['HQMember'];
-type TeamMember = components['schemas']['TeamMember'];
-type MemberChoice = HQMember | TeamMember;
+type TemplateMember = components['schemas']['TeamMember'];
+type MemberChoice = HQMember | TemplateMember;
 type HQLaunchRequest = operations['startHQLaunch']['requestBody']['content']['application/json'];
 type HQLaunchEnvelope = components['schemas']['HQLaunchEnvelope'];
 type HQLaunch = components['schemas']['HQLaunch'];
@@ -40,7 +40,7 @@ type HQStopRequest = components['schemas']['HQStopRequest'];
 type TeamItem = components['schemas']['TeamItem'];
 type RoleItem = components['schemas']['RoleItem'];
 type ProfileItem = components['schemas']['ProfileItem'];
-type TeamDocument = components['schemas']['TeamDocument'];
+type TemplateDocument = components['schemas']['TeamDocument'];
 type RoleDoc = components['schemas']['RoleDoc'];
 type ProfileDoc = components['schemas']['ProfileDoc'];
 type ProfileSummary = components['schemas']['ProfileSummary'];
@@ -184,8 +184,8 @@ function ProjectsSheet(): JSX.Element {
 }
 
 // ---- 起動の欄（spec 5 章） ---------------------------------------------
-// startSheet is the definition and its project, the members, the workspace in the
-// spec's order, and the name when one is taken. A global definition chooses its
+// startSheet is the template and its project, the members, the workspace in the
+// spec's order, and the name when one is taken. A global template chooses its
 // project first; its members and workspaces follow the pick (r-5b96 audit 8).
 function StartSheet({ templateName, place, project }: { templateName: string; place: string; project: string }): JSX.Element {
   const isGlobal = (place || 'project') === 'global';
@@ -540,7 +540,7 @@ const CAP = 5;
 let index: SearchEntry[] | null = null;
 let indexedGroups: typeof st.groups.value | null = null;
 
-const teamDoc = (item: TeamItem): Partial<TeamDocument> => {
+const listedTemplateDoc = (item: TeamItem): Partial<TemplateDocument> => {
   const places = item.places || {};
   const eff = item.effective || (places.project ? 'project' : 'global');
   const place = places[eff];
@@ -566,7 +566,7 @@ function buildIndex(): SearchEntry[] {
   for (const g of groupOf('teams')) {
     const group = projectOfGroup(g), label = groupLabel(g);
     for (const item of ((g.list && g.list.items) || [])) {
-      const doc = teamDoc(item);
+      const doc = listedTemplateDoc(item);
       const href = `/teams?open=${encodeURIComponent(token(item.name, group))}`;
       out.push({ kind: 'def', group, project: label, label: item.name, sub: doc.description || '', text: `${item.name} ${doc.description || ''}`, href });
       for (const m of doc.members || []) {

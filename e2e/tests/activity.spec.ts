@@ -75,7 +75,7 @@ test('ACTIVITY-T1 an unwatched tile leaves out old turn details', async ({ page,
 });
 
 test('ACTIVITY-D1 a running team carries no description', async ({ page, app }) => {
-  // d-5f55: the description is read where a person picks or reads a definition,
+  // d-5f55: the description is read where a person picks or reads a template,
   // not on the tiles of the teams that are running.
   await open(page, app.base, '');
   await expect(page.locator('body')).not.toContainText('注文 API を作り直す');

@@ -12,7 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/newteam"
+	"github.com/aq2bq/hergy/internal/settings/newtemplate"
 	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -27,23 +27,23 @@ type TemplateDraft struct {
 // ReadTemplateDraft reads or changes the selected resource.
 func ReadTemplateDraft(cat *catalog.Catalog, target Target) (TemplateDraft, *Failure) {
 	s := Scope{Catalog: cat}
-	team, bad := s.ReadResource(target, Main)
+	teamTemplate, bad := s.ReadResource(target, Main)
 	if bad != nil {
 		return TemplateDraft{}, &Failure{Missing: true, Text: i18n.Tf("error.copy_base_unreadable", cat.Display(bad.Path))}
 	}
-	if !team.Exists {
-		return TemplateDraft{}, &Failure{Text: i18n.Tf("error.copy_base_unreadable", cat.Display(team.Path)), Missing: true}
+	if !teamTemplate.Exists {
+		return TemplateDraft{}, &Failure{Text: i18n.Tf("error.copy_base_unreadable", cat.Display(teamTemplate.Path)), Missing: true}
 	}
 	agree, bad := s.ReadResource(target, Agreement)
 	if bad != nil {
 		return TemplateDraft{}, bad
 	}
-	return TemplateDraft{Team: team.Text, Agreement: agree.Text, AgreementExists: agree.Exists}, nil
+	return TemplateDraft{Team: teamTemplate.Text, Agreement: agree.Text, AgreementExists: agree.Exists}, nil
 }
 
-// definitionFolder carries the kind-specific plan, never a caller-supplied write
+// templateFolder carries the kind-specific plan, never a caller-supplied write
 // function. The operation checks the draft before writing the folder; dependency
-// I/O remains in newteam.Write, with its existing failure and cleanup behavior.
+// I/O remains in newtemplate.Write, with its existing failure and cleanup behavior.
 type templateFolder struct {
 	Draft     Draft
 	Input     DraftInput
@@ -51,16 +51,16 @@ type templateFolder struct {
 	Agreement *string
 }
 
-// createDefinition reads or changes the selected resource.
+// createTemplate reads or changes the selected resource.
 func (s Scope) createTemplate(ref domainplace.Ref, in templateFolder) (Saved, *Failure) {
 	if ref.Kind() != domainplace.Template {
-		return Saved{}, &Failure{Text: "not a definition"}
+		return Saved{}, &Failure{Text: "not a template"}
 	}
 	if _, err := domainname.NewTemplateName(ref.Name()); err != nil {
 		return Saved{}, &Failure{Field: "name", Text: i18n.Tf("error.new_name_pattern", ref.Name())}
 	}
 	dir := filepath.Dir(s.Catalog.TeamYAML(ref.Name(), ref.Place().Layer()))
-	var written newteam.In
+	var written newtemplate.In
 	spec := SaveOperation{
 		Read: func() (File, *Failure) {
 			if _, err := os.Stat(dir); err == nil {
@@ -86,7 +86,7 @@ func (s Scope) createTemplate(ref domainplace.Ref, in templateFolder) (Saved, *F
 			return bad
 		},
 		Write: func(_ File, _ string) *Failure {
-			if _, err := newteam.Write(written); err != nil {
+			if _, err := newtemplate.Write(written); err != nil {
 				return &Failure{Text: err.Error(), Internal: true}
 			}
 			return nil
@@ -95,7 +95,7 @@ func (s Scope) createTemplate(ref domainplace.Ref, in templateFolder) (Saved, *F
 	return Save(source.Hash(""), false, spec)
 }
 
-func (s Scope) checkTemplateFolder(ref domainplace.Ref, in templateFolder, text string) (newteam.In, *Failure) {
+func (s Scope) checkTemplateFolder(ref domainplace.Ref, in templateFolder, text string) (newtemplate.In, *Failure) {
 	agree := in.Draft.Agree
 	if in.Agreement != nil {
 		agree = *in.Agreement
@@ -104,7 +104,7 @@ func (s Scope) checkTemplateFolder(ref domainplace.Ref, in templateFolder, text 
 	if in.Draft.AgreementExists || in.Agreement != nil {
 		files = append(files, scaffold.File{Path: "agreement.md", Data: []byte(agree)})
 	}
-	written := newteam.In{Catalog: s.Catalog, Layer: ref.Place().Layer(), Name: ref.Name(), Lang: i18n.HandedLanguage(), Files: files, Starter: in.Draft.Starter, StarterRoles: in.Draft.StarterRoles, StarterProfile: in.Draft.StarterProfile, Carry: s.carryIn(in.Input)}
+	written := newtemplate.In{Catalog: s.Catalog, Layer: ref.Place().Layer(), Name: ref.Name(), Lang: i18n.HandedLanguage(), Files: files, Starter: in.Draft.Starter, StarterRoles: in.Draft.StarterRoles, StarterProfile: in.Draft.StarterProfile, Carry: s.carryIn(in.Input)}
 	// The screen compares the checked starter/copy basis with its edits.
 	// Keep its existing errors, including missing unchosen dependencies;
 	// only a new stopping sentence outside node: closes the save.

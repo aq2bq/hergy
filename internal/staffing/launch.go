@@ -1,4 +1,4 @@
-// Package staffing owns a running team's registration and invocation decisions.
+// Package staffing owns a running team instance's registration and invocation decisions.
 package staffing
 
 import (
@@ -31,7 +31,7 @@ type HireRef struct {
 	At   time.Time
 }
 
-// MemberRef identifies a team's member or one worker hire in a launch.
+// MemberRef identifies a team instance's member or one worker hire in a launch.
 type MemberRef struct {
 	Launch LaunchRef
 	Name   string
@@ -82,12 +82,12 @@ type Receipt struct {
 	Time  time.Time
 }
 
-// Topology tracks the starting definitions and subsequent edits to the team.
+// Topology tracks the starting templates and subsequent edits to the team instance.
 type Topology struct {
 	Base, Edited string
 }
 
-// LaunchPlace records the definition's project and the team's workspace.
+// LaunchPlace records the template's project and the team instance's workspace.
 type LaunchPlace struct {
 	Project, Layer, TeamYAML string
 	Workspace                Workspace
@@ -112,7 +112,7 @@ type Registration struct {
 	Bootstrap              []PromptOutcome
 }
 
-// Launch owns the team's registration for one up-to-down lifetime.
+// Launch owns the team instance's registration for one up-to-down lifetime.
 type Launch struct{ registration Registration }
 
 // Restore rebuilds a launch from detached registration facts.
@@ -141,10 +141,10 @@ func (r Registration) clone() Registration {
 	return r
 }
 
-// Publish releases the startup reservation after the team tab is placed.
+// Publish releases the startup reservation after the team instance tab is placed.
 func (l *Launch) Publish() { l.registration.Reserved = false }
 
-// SetTopology records the definition changes observed for this launch.
+// SetTopology records the template changes observed for this launch.
 func (l *Launch) SetTopology(topology *Topology) { l.registration.Topology = topology }
 
 // Receive updates the latest confirmed prompt for each addressed member.

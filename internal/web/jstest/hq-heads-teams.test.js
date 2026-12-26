@@ -44,8 +44,8 @@ test('the teams list stands under the three projects and the global layer', asyn
     if (url.startsWith('/api/hq/')) return undefined;
     return undefined;
   });
-  await import('../src/teams/main');
-  const S = await import('../src/teams/state');
+  await import('../src/templates/main');
+  const S = await import('../src/templates/state');
   await settle();
 
   expect(document.querySelectorAll('.hq-gh:not(.global)').length).toBe(3);

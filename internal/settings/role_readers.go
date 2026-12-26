@@ -1,6 +1,6 @@
 package settings
 
-// RoleReader identifies a member that names a role in a definition.
+// RoleReader identifies a member that names a role in a template.
 type RoleReader struct {
 	Team   string
 	Group  string

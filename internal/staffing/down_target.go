@@ -56,21 +56,21 @@ const (
 )
 
 // Select resolves the name after the registrations and their hires are read.
-func (request DownRequest) Select(teams []name.Seen, workers []DownWorkerName) DownSelection {
+func (request DownRequest) Select(teamInstances []name.Seen, workers []DownWorkerName) DownSelection {
 	if request == "" {
-		switch len(teams) {
+		switch len(teamInstances) {
 		case 0:
 			return DownSelection{Refusal: DownNoTeam}
 		case 1:
-			return DownSelection{Instance: teams[0]}
+			return DownSelection{Instance: teamInstances[0]}
 		default:
 			return DownSelection{Refusal: DownNeedTeam}
 		}
 	}
 	var selection DownSelection
-	for _, team := range teams {
-		if team.String() == string(request) {
-			selection.Instance = team
+	for _, teamInstance := range teamInstances {
+		if teamInstance.String() == string(request) {
+			selection.Instance = teamInstance
 			break
 		}
 	}
@@ -102,7 +102,7 @@ func (s InstanceDownState) Stopped() bool {
 }
 
 // Roster gives down its reporting order. A stopped launch uses its named
-// panes, and an unreadable definition falls back to the observed live members.
+// panes, and an unreadable template falls back to the observed live members.
 func (s InstanceDownState) Roster(defined []name.Seen, templateReadable bool) ([]name.Seen, bool) {
 	if s.Stopped() {
 		return s.Members, true
@@ -116,8 +116,8 @@ func (s InstanceDownState) Roster(defined []name.Seen, templateReadable bool) ([
 // RegisteredDownCandidates adds registrations that were not seen as running.
 func RegisteredDownCandidates(running []name.Seen, registered []*Launch) []int {
 	known := make(map[string]bool, len(running))
-	for _, team := range running {
-		known[team.String()] = true
+	for _, teamInstance := range running {
+		known[teamInstance.String()] = true
 	}
 	var additional []int
 	for i, launch := range registered {
@@ -130,13 +130,13 @@ func RegisteredDownCandidates(running []name.Seen, registered []*Launch) []int {
 	return additional
 }
 
-// MemberLabels lists named member panes for a preview, in definition order
+// MemberLabels lists named member panes for a preview, in template order
 // followed by the remaining labels in name order.
-func (s InstanceDownState) MemberLabels(team name.Seen, configured []MemberStart) []string {
+func (s InstanceDownState) MemberLabels(teamInstance name.Seen, configured []MemberStart) []string {
 	remaining := make(map[string]bool, len(s.Members))
 	for _, pane := range s.Members {
-		if pane.String() != team.Watcher().String() {
-			remaining[name.ShortIn(pane, team).String()] = true
+		if pane.String() != teamInstance.Watcher().String() {
+			remaining[name.ShortIn(pane, teamInstance).String()] = true
 		}
 	}
 	var labels []string

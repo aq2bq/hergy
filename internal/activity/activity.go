@@ -29,7 +29,7 @@ const (
 	Active
 	// Blocked is an agent waiting for the human (a permission or an input).
 	Blocked
-	// HandedOver is the node that handed the turn to the human, with the team
+	// HandedOver is the node that handed the turn to the human, with the team instance
 	// waiting for it.
 	HandedOver
 )
@@ -39,7 +39,7 @@ func (s NodeState) WaitsForHuman() bool {
 	return s == Blocked || s == HandedOver
 }
 
-// Agent is one live agent of the team, as the caller read it from Rex.
+// Agent is one live agent of the team instance, as the caller read it from Rex.
 type Agent struct {
 	// Agent is the name Rex knows the agent by: "<team>-<member>".
 	Agent domainname.Seen
@@ -64,12 +64,12 @@ type Watch struct {
 
 // Input is everything the judgement reads (設計 5.2).
 type Input struct {
-	// Instance is the team's name.
+	// Instance is the team instance's name.
 	Instance domainname.Seen
-	// Graph supplies the definition's nodes for the figure.
+	// Graph supplies the template's nodes for the figure.
 	Graph *settings.Graph
-	// Agents are the live agents of the team. An agent whose Node is empty (a
-	// hired worker) counts for whether the team works or waits, and stands in
+	// Agents are the live agents of the team instance. An agent whose Node is empty (a
+	// hired worker) counts for whether the team instance works or waits, and stands in
 	// the line by its agent name.
 	Agents []Agent
 	// Seen is when each agent's current state was first seen, by agent name.
@@ -80,7 +80,7 @@ type Input struct {
 	Watching bool
 }
 
-// Node is one node of the team, with its live state.
+// Node is one node of the team instance, with its live state.
 type Node struct {
 	Name string
 	// Human says the node hands the turn to the human.
@@ -98,7 +98,7 @@ type Node struct {
 	Lower bool
 }
 
-// Instance is one team's activity (設計 5.2).
+// Instance is one team instance's activity (設計 5.2).
 type Instance struct {
 	Name      domainname.Seen
 	State     turntaking.InstanceActivity
@@ -107,7 +107,7 @@ type Instance struct {
 	// Line is the one line the section shows.
 	Line string
 	// Last is the blocked node, the turn's sender for a human turn, or the
-	// last stopped node for a stalled team. It may be empty.
+	// last stopped node for a stalled team instance. It may be empty.
 	Last string
 	// Stalled is how long the node the line is about has been where it is.
 	Stalled time.Duration
@@ -126,7 +126,7 @@ type Instance struct {
 	Hired []Node
 }
 
-// Of renders the judgement for a team from its observed roster.
+// Of renders the judgement for a team instance from its observed roster.
 func Of(in Input) Instance {
 	lives := livesOf(in)
 	members := make([]turntaking.ActivityObservation, len(lives))
@@ -146,22 +146,22 @@ func Of(in Input) Instance {
 	}
 	timing := judgement.Timing()
 	label, selected := judgement.Member()
-	team := Instance{Name: in.Instance, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
+	teamInstance := Instance{Name: in.Instance, State: judgement.State(), Last: label, At: timing.At, Stalled: timing.Elapsed, Lower: timing.Lower, Responses: judgement.Responses(members, panes, in.Graph != nil)}
 	length := durationWords(timing)
-	switch team.State {
+	switch teamInstance.State {
 	case turntaking.WaitingAnswer:
-		team.Line = i18n.Tf("activity.line_stuck", label, length)
+		teamInstance.Line = i18n.Tf("activity.line_stuck", label, length)
 	case turntaking.WaitingTurn:
-		team.Line = InstanceText(team.State)
+		teamInstance.Line = InstanceText(teamInstance.State)
 		if selected {
-			team.Line = i18n.Tf("activity.line_waiting_human", label, length)
+			teamInstance.Line = i18n.Tf("activity.line_waiting_human", label, length)
 		}
 	case turntaking.TeamWorking:
-		team.Line = workingLine(lives)
+		teamInstance.Line = workingLine(lives)
 	case turntaking.Stalled:
-		team.Line = i18n.Tf("activity.line_no_agent", in.Instance)
+		teamInstance.Line = i18n.Tf("activity.line_no_agent", in.Instance)
 		if selected {
-			team.Line = i18n.Tf("activity.line_team_stuck", length) + i18n.Tf("activity.line_last_turn", label)
+			teamInstance.Line = i18n.Tf("activity.line_team_stuck", length) + i18n.Tf("activity.line_last_turn", label)
 		}
 	}
 	for i, member := range members {
@@ -169,25 +169,25 @@ func Of(in Input) Instance {
 			lives[i].state = HandedOver
 		}
 	}
-	team.Nodes = nodesOf(in, lives)
-	team.Hired = hiredOf(lives)
-	return team
+	teamInstance.Nodes = nodesOf(in, lives)
+	teamInstance.Hired = hiredOf(lives)
+	return teamInstance
 }
 
 // Sort projects the Activity list order and board priorities from Turn-taking.
-func Sort(teams []Instance) {
-	cards := make(turntaking.ActivityCards, len(teams))
-	for i, team := range teams {
-		cards[i] = turntaking.ActivityCard{Name: team.Name.String(), State: team.State, Elapsed: team.Stalled}
+func Sort(teamInstances []Instance) {
+	cards := make(turntaking.ActivityCards, len(teamInstances))
+	for i, teamInstance := range teamInstances {
+		cards[i] = turntaking.ActivityCard{Name: teamInstance.Name.String(), State: teamInstance.State, Elapsed: teamInstance.Stalled}
 	}
-	original := slices.Clone(teams)
+	original := slices.Clone(teamInstances)
 	for i, choice := range cards.Order() {
-		teams[i] = original[choice.Index]
-		teams[i].BoardRank = choice.BoardRank
+		teamInstances[i] = original[choice.Index]
+		teamInstances[i].BoardRank = choice.BoardRank
 	}
 }
 
-// live is one agent of the team, with the node it is and its state.
+// live is one agent of the team instance, with the node it is and its state.
 type live struct {
 	name  string // the node's name, or the agent name when it is no node
 	agent domainname.Seen
@@ -250,7 +250,7 @@ func atOf(state NodeState, seen map[string]Watch, agent domainname.Seen) (time.T
 }
 
 // hiredOf is the live agents that are no node of the graph, by their Rex
-// names: the workers a member hired, which the team screen lists under the
+// names: the workers a member hired, which the team instance screen lists under the
 // member that hired them (3.2). The order is the nodes' own (6 A3): waiting for
 // the human first, then working, then stopped, and the last one to stop first.
 func hiredOf(lives []live) []Node {
@@ -301,7 +301,7 @@ func stopOrder(a, b Node) int {
 	return cmp.Compare(a.Name, b.Name)
 }
 
-// nodeRank is where a node stands in a team's node list (5.2: the nodes waiting
+// nodeRank is where a node stands in a team instance's node list (5.2: the nodes waiting
 // for the human first).
 func nodeRank(state NodeState) int {
 	if state.WaitsForHuman() {
@@ -412,7 +412,7 @@ func markLower(text string, lower bool) string {
 	return i18n.Tf("activity.or_more", text)
 }
 
-// memberNames keeps unreadable definitions as observations rather than inventing
+// memberNames keeps unreadable templates as observations rather than inventing
 // MemberNodes. A nil graph means the only known rows are the observed agents.
 func memberNames(in Input) []domainname.Seen {
 	var out []domainname.Seen

@@ -8,7 +8,7 @@ import path from 'node:path';
 // name anyone is hired under, so its length is not held against it (d-26ce).
 test.use({ reads: 'teams' });
 
-test('PREVIEW-LONG-1 a long definition name still shows the worker\'s text', async ({ page, app }, info) => {
+test('PREVIEW-LONG-1 a long template name still shows the worker\'s text', async ({ page, app }, info) => {
   const name = 'team-with-a-long-name';
   expect(name.length).toBeGreaterThanOrEqual(20);
   const dir = path.join(app.proj, '.hergy/teams', name);

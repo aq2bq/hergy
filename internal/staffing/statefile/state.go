@@ -25,7 +25,7 @@ func (s Reading) Generation() staffing.LaunchRef {
 	return s.model.Ref()
 }
 
-// LaunchInputs supplies the facts fixed when a team's tab is about to be created.
+// LaunchInputs supplies the facts fixed when a team instance's tab is about to be created.
 type LaunchInputs struct {
 	Template         domainname.TemplateName
 	Project          domainplace.Project
@@ -40,7 +40,7 @@ type LaunchInputs struct {
 // SameReading reports whether two values came from the same registration version.
 func (s Reading) SameReading(other Reading) bool { return source.SameVersion(s.file, other.file) }
 
-// Name is the checked team name identifying this run.
+// Name is the checked team instance name identifying this run.
 func (s Reading) Name() domainname.InstanceName {
 	if s.model == nil {
 		return domainname.InstanceName{}
@@ -48,7 +48,7 @@ func (s Reading) Name() domainname.InstanceName {
 	return s.model.Name()
 }
 
-// Launch returns the immutable startup facts and a detached worker definition.
+// Launch returns the immutable startup facts and a detached worker template.
 func (s Reading) Launch() LaunchInputs {
 	if s.model == nil {
 		return LaunchInputs{}

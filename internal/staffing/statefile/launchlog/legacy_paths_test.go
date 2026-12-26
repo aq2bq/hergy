@@ -27,12 +27,12 @@ func TestReadLegacyRecordKeepsPathSpellingAndIdentity(t *testing.T) {
 	missingTeamYAML := filepath.Join(missingProject, "team.yaml")
 
 	for _, tc := range []struct {
-		name          string
-		project, team string
-		wantProject   string
-		wantTeam      string
-		compare       domainplace.Comparison
-		compareOther  domainplace.Comparison
+		name                  string
+		project, templatePath string
+		wantProject           string
+		wantTeam              string
+		compare               domainplace.Comparison
+		compareOther          domainplace.Comparison
 	}{
 		{"existing absolute paths", project, teamYAML, project, teamYAML, domainplace.Same, domainplace.Different},
 		{"empty paths", "", "", "", "", domainplace.Unknown, domainplace.Unknown},
@@ -44,7 +44,7 @@ func TestReadLegacyRecordKeepsPathSpellingAndIdentity(t *testing.T) {
 			dir := t.TempDir()
 			line, err := json.Marshal(map[string]string{
 				"command": "up", "team": "team", "workspace": "workspace", "workspace_id": "w1",
-				"project": tc.project, "team_yaml": tc.team,
+				"project": tc.project, "team_yaml": tc.templatePath,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -59,8 +59,8 @@ func TestReadLegacyRecordKeepsPathSpellingAndIdentity(t *testing.T) {
 				t.Fatalf("Read returned %d records, err = %v", len(records), err)
 			}
 			rec := records[0]
-			if rec.Project != tc.project || rec.TeamYAML != tc.team {
-				t.Errorf("record paths = %q, %q, want original %q, %q", rec.Project, rec.TeamYAML, tc.project, tc.team)
+			if rec.Project != tc.project || rec.TeamYAML != tc.templatePath {
+				t.Errorf("record paths = %q, %q, want original %q, %q", rec.Project, rec.TeamYAML, tc.project, tc.templatePath)
 			}
 
 			wantProject, wantTeam := projectPath(tc.wantProject), projectPath(tc.wantTeam)
@@ -80,8 +80,8 @@ func TestReadLegacyRecordKeepsPathSpellingAndIdentity(t *testing.T) {
 				}
 			}
 			latest, ok, err := log.Latest(wantTeam)
-			if err != nil || !ok || latest.TeamYAML != tc.team {
-				t.Errorf("Latest returned %q, found = %t, err = %v, want %q", latest.TeamYAML, ok, err, tc.team)
+			if err != nil || !ok || latest.TeamYAML != tc.templatePath {
+				t.Errorf("Latest returned %q, found = %t, err = %v, want %q", latest.TeamYAML, ok, err, tc.templatePath)
 			}
 		})
 	}

@@ -103,7 +103,7 @@ func TestRexRenameLooksOutsideTheProjectList(t *testing.T) {
 	}
 	unrelated := projectPath(filepath.Join(f.proj, ".hergy", "teams", "unknown", "team.yaml"))
 	if err := r.CheckTemplateRename(unrelated); err != nil {
-		t.Fatalf("rename refused a definition without a live run: %v", err)
+		t.Fatalf("rename refused a template without a live run: %v", err)
 	}
 }
 
@@ -166,7 +166,7 @@ func TestRexReadyApplyDryHasNoChangesAndReportsBrokenTemplates(t *testing.T) {
 	}
 	out, stderr, code := run("apply", "--dry")
 	if code != 1 || !strings.Contains(out, "demo") || stderr == "" {
-		t.Fatalf("broken definition dry plan = %d %s\n%s", code, out, stderr)
+		t.Fatalf("broken template dry plan = %d %s\n%s", code, out, stderr)
 	}
 }
 
@@ -300,13 +300,13 @@ func TestRexCLIStatusKeepsEnglishLabelsAndExplainsLiveStates(t *testing.T) {
 
 	writeFile(t, filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml"), "[broken")
 	if out := mustRun(t, "status"); !strings.Contains(out, "team.yaml") || !strings.Contains(out, "demo") {
-		t.Fatalf("status lost the broken definition: %s", out)
+		t.Fatalf("status lost the broken template: %s", out)
 	}
 	if err := os.Remove(filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")); err != nil {
 		t.Fatal(err)
 	}
-	if out := mustRun(t, "status"); !strings.Contains(out, i18n.T("status.definition_elsewhere")) {
-		t.Fatalf("status lost the missing definition: %s", out)
+	if out := mustRun(t, "status"); !strings.Contains(out, i18n.T("status.template_elsewhere")) {
+		t.Fatalf("status lost the missing template: %s", out)
 	}
 
 }
@@ -435,6 +435,6 @@ func TestRunningTeamReadsItsRegisteredProjectTemplate(t *testing.T) {
 	got := readRunningInstances(serveEnv(t), session{Runs: []staffingrex.Running{run}})
 	if len(got) != 1 || got[0].Built == nil || got[0].Project.Compare(projectPath(other)) != place.Same ||
 		!strings.HasPrefix(got[0].Built.Instance.Template.Description, "Other project.") {
-		t.Fatalf("run picked the wrong project definition: %+v", got)
+		t.Fatalf("run picked the wrong project template: %+v", got)
 	}
 }

@@ -59,7 +59,7 @@ type ReadLegacyRule func(text, path string) (string, error)
 
 // comparePrompt summarizes how the current prompt differs from the member's
 // confirmed receipt. Current is rebuilt using the receipt's language.
-func comparePrompt(team domainname.InstanceName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
+func comparePrompt(teamInstance domainname.InstanceName, received Receipt, current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
 	oldPrompt := received.Input.Body
 	if oldPrompt == "" {
 		return []DeliveryChange{{Kind: NoPromptReceipt, Detail: MissingPrompt}}
@@ -76,7 +76,7 @@ func comparePrompt(team domainname.InstanceName, received Receipt, current Membe
 		case "team_rules", "role_doc":
 			continue
 		case "turns":
-			out = append(out, turnChanges(domainname.RunningNames(team.Ref()), current, segment.Text, oldPrompt, received.Input.Lang)...)
+			out = append(out, turnChanges(domainname.RunningNames(teamInstance.Ref()), current, segment.Text, oldPrompt, received.Input.Lang)...)
 		case "workers":
 			out = append(out, workerChanges(current, segment.Text, oldPrompt)...)
 		case "roster":
@@ -94,12 +94,12 @@ func comparePrompt(team domainname.InstanceName, received Receipt, current Membe
 }
 
 // turnChanges compares the turns a member hands to, by their endpoints. The
-// current endpoints come from the definition (short member names and human);
+// current endpoints come from the template (short member names and human);
 // the old endpoints are read from the old prompt's turns note. The summary is
 // the pair "lead → analyst", never a prompt line (r-a8fa audit 1 B).
-func turnChanges(team domainname.Naming, current MemberStart, segment, oldPrompt, lang string) []DeliveryChange {
-	now := turnNames(current.Turns, team)
-	old := oldTurnNames(bulletLines(section(oldPrompt, firstHeading(segment))), team, lang)
+func turnChanges(teamInstance domainname.Naming, current MemberStart, segment, oldPrompt, lang string) []DeliveryChange {
+	now := turnNames(current.Turns, teamInstance)
+	old := oldTurnNames(bulletLines(section(oldPrompt, firstHeading(segment))), teamInstance, lang)
 	var out []DeliveryChange
 	for _, to := range now {
 		if !containsLine(old, to) {
@@ -118,14 +118,14 @@ func turnChanges(team domainname.Naming, current MemberStart, segment, oldPrompt
 	return out
 }
 
-// turnNames is the endpoints a definition's turns give, with the running team's
+// turnNames is the endpoints a template's turns give, with the running team instance's
 // prefix taken off: a short member name, or human.
-func turnNames(turns []string, team domainname.Naming) []string {
+func turnNames(turns []string, teamInstance domainname.Naming) []string {
 	out := make([]string, 0, len(turns))
 	for _, turn := range turns {
 		name := turn
-		if team.String() != "" {
-			name = team.Short(name)
+		if teamInstance.String() != "" {
+			name = teamInstance.Short(name)
 		}
 		if name == "human" || name == "人間" {
 			name = "human"
@@ -139,7 +139,7 @@ func turnNames(turns []string, team domainname.Naming) []string {
 // note writes each party as the item template does ("- <name>（ロール <role>）"
 // or the human's own line); a bullet of another list that follows the note is
 // not a turn, so it is left out (r-7aad).
-func oldTurnNames(lines []string, team domainname.Naming, lang string) []string {
+func oldTurnNames(lines []string, teamInstance domainname.Naming, lang string) []string {
 	item := turnItemOf(lang)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
@@ -151,8 +151,8 @@ func oldTurnNames(lines []string, team domainname.Naming, lang string) []string 
 			out = append(out, "human")
 			continue
 		}
-		if team.String() != "" {
-			name = team.Short(name)
+		if teamInstance.String() != "" {
+			name = teamInstance.Short(name)
 		}
 		out = append(out, name)
 	}
@@ -212,7 +212,7 @@ func isHumanTurn(line string) bool {
 func turnPair(from, to string) string { return from + " → " + to }
 
 // workerChanges names the workers a member may hire that changed, by purpose.
-// The current purposes are in the definition; the old note's pairs are compared
+// The current purposes are in the template; the old note's pairs are compared
 // as text and reported by purpose, never by the whole prompt line.
 func workerChanges(current MemberStart, segment, oldPrompt string) []DeliveryChange {
 	var nowPairs, nowPurposes []string
@@ -224,7 +224,7 @@ func workerChanges(current MemberStart, segment, oldPrompt string) []DeliveryCha
 	old := section(oldPrompt, heading)
 	// A purpose that is already in the old note with another profile is a
 	// changed profile, not a new worker: a person reading it is told what
-	// changed, and the team's note says the next worker gets it (d-36ef).
+	// changed, and the team instance's note says the next worker gets it (d-36ef).
 	was := map[string]string{}
 	for _, pair := range workerPairs(old) {
 		purpose, profile, _ := strings.Cut(pair, " → ")

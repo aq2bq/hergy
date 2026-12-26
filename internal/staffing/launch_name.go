@@ -6,12 +6,12 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
-// LaunchNaming chooses names for a launch of the selected definition.
+// LaunchNaming chooses names for a launch of the selected template.
 type LaunchNaming struct {
 	Template string
 }
 
-// Resolve uses the definition's name when no alternate name was requested.
+// Resolve uses the template's name when no alternate name was requested.
 func (n LaunchNaming) Resolve(requested string) (string, error) {
 	requested = strings.TrimSpace(requested)
 	if requested == "" {
@@ -21,7 +21,7 @@ func (n LaunchNaming) Resolve(requested string) (string, error) {
 	return requested, err
 }
 
-// Alternative suggests a name that identifies the definition and project.
+// Alternative suggests a name that identifies the template and project.
 func (n LaunchNaming) Alternative(project string) string {
 	return n.Template + "-" + project
 }

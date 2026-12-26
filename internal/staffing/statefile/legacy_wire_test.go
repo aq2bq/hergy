@@ -436,8 +436,8 @@ func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
 	input := testLaunch(t)
 	dir := t.TempDir()
 	old, current := v017.At(dir), statefile.At(dir)
-	team := testName(t)
-	gen, err := old.Reserve(team, v017.Launch{
+	teamInstance := testName(t)
+	gen, err := old.Reserve(teamInstance, v017.Launch{
 		Definition: input.Template, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
 	}, v017.Generation{})
@@ -446,13 +446,13 @@ func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
 	requireWire(t, err)
 	block, err := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
 	requireWire(t, err)
-	label := team.Observation().Watcher().String()
-	watcher, err := old.NewRexAttempt(team, gen, label, agentkind.Kind{})
+	label := teamInstance.Observation().Watcher().String()
+	watcher, err := old.NewRexAttempt(teamInstance, gen, label, agentkind.Kind{})
 	requireWire(t, err)
-	requireWire(t, old.PlaceRexAttempt(team, gen, watcher, window, block))
-	before := readLegacyKeys(t, current.Path(team))["rex_attempts"]
+	requireWire(t, old.PlaceRexAttempt(teamInstance, gen, watcher, window, block))
+	before := readLegacyKeys(t, current.Path(teamInstance))["rex_attempts"]
 
-	state, exists, err := current.Read(team)
+	state, exists, err := current.Read(teamInstance)
 	requireWire(t, err)
 	if !exists {
 		t.Fatal("old writer's registration was not read")
@@ -473,12 +473,12 @@ func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
 		t.Fatalf("down with only the watcher = %v", panes)
 	}
 
-	requireWire(t, current.Receive(team, state.Generation(), []statefile.Receipt{{Name: "demo-lead", Prompt: "prompt"}}))
-	after := readLegacyKeys(t, current.Path(team))["rex_attempts"]
+	requireWire(t, current.Receive(teamInstance, state.Generation(), []statefile.Receipt{{Name: "demo-lead", Prompt: "prompt"}}))
+	after := readLegacyKeys(t, current.Path(teamInstance))["rex_attempts"]
 	if !reflect.DeepEqual(after, before) {
 		t.Fatalf("watcher wire value changed: %+v -> %+v", before, after)
 	}
-	saved, exists, err := old.Read(team)
+	saved, exists, err := old.Read(teamInstance)
 	requireWire(t, err)
 	placedByOld, ok := saved.RexAttempt(label)
 	if !exists || !ok || placedByOld.BlockID != block.String() {
@@ -488,30 +488,30 @@ func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
 
 func TestLegacyWriterCanDownAndUpDuringApplyAfterPaneLoss(t *testing.T) {
 	input := testLaunch(t)
-	current, team, gen, _ := legacyRegistration(t, input)
-	old := v017.At(filepath.Dir(current.Path(team)))
+	current, teamInstance, gen, _ := legacyRegistration(t, input)
+	old := v017.At(filepath.Dir(current.Path(teamInstance)))
 	window, err := rexid.ParseWindow(legacyWindow)
 	requireWire(t, err)
 	block, err := rexid.ParseBlock(legacyBlock)
 	requireWire(t, err)
 	kind := agentkind.FromProfile("codex")
 	label := "demo-lead"
-	first, err := current.NewRexAttempt(team, gen, label, kind)
+	first, err := current.NewRexAttempt(teamInstance, gen, label, kind)
 	requireWire(t, err)
-	requireWire(t, current.PlaceRexAttempt(team, gen, first, window, block))
-	before := requireState(t, current, team)
+	requireWire(t, current.PlaceRexAttempt(teamInstance, gen, first, window, block))
+	before := requireState(t, current, teamInstance)
 	agent, ok := before.Staffing().Agent(label)
 	if !ok {
 		t.Fatal("first invocation was not placed")
 	}
-	next, err := current.StageMemberAfterPaneLoss(team, agent.Ref, staffing.PaneClose{Pane: agent.Ref.Pane, Result: staffing.Closed}, kind)
+	next, err := current.StageMemberAfterPaneLoss(teamInstance, agent.Ref, staffing.PaneClose{Pane: agent.Ref.Pane, Result: staffing.Closed}, kind)
 	requireWire(t, err)
-	staged := requireState(t, current, team)
+	staged := requireState(t, current, teamInstance)
 	attempt, ok := staged.RexAttempt(label)
 	if !ok || attempt.ID != next.ID || attempt.BlockID != "" {
 		t.Fatalf("current reader did not see the pending request: %+v", attempt)
 	}
-	raw, err := os.ReadFile(current.Path(team))
+	raw, err := os.ReadFile(current.Path(teamInstance))
 	requireWire(t, err)
 	var wire statefile.File
 	requireWire(t, json.Unmarshal(raw, &wire))
@@ -521,7 +521,7 @@ func TestLegacyWriterCanDownAndUpDuringApplyAfterPaneLoss(t *testing.T) {
 
 	checkOld := func() v017.State {
 		t.Helper()
-		legacy, exists, err := old.Read(team)
+		legacy, exists, err := old.Read(teamInstance)
 		requireWire(t, err)
 		placed, ok := legacy.RexAttempt(label)
 		if !exists || !ok || placed.ID != first.ID || placed.BlockID != block.String() || placed.WindowID != window.String() {
@@ -530,13 +530,13 @@ func TestLegacyWriterCanDownAndUpDuringApplyAfterPaneLoss(t *testing.T) {
 		return legacy
 	}
 	legacy := checkOld()
-	requireWire(t, old.Publish(team, legacy.Generation()))
+	requireWire(t, old.Publish(teamInstance, legacy.Generation()))
 	legacy = checkOld()
-	if err := current.PlaceRexAttempt(team, gen, next, window, block); err == nil {
+	if err := current.PlaceRexAttempt(teamInstance, gen, next, window, block); err == nil {
 		t.Fatal("a request was accepted after the older writer dropped its reservation")
 	}
 	var checked []string
-	requireWire(t, old.Finish(team, legacy.Generation(), func() error {
+	requireWire(t, old.Finish(teamInstance, legacy.Generation(), func() error {
 		for _, pane := range legacy.RexAttempts() {
 			checked = append(checked, pane.BlockID)
 		}
@@ -545,16 +545,16 @@ func TestLegacyWriterCanDownAndUpDuringApplyAfterPaneLoss(t *testing.T) {
 	if len(checked) != 1 || checked[0] != block.String() {
 		t.Fatalf("v0.17 down checked panes %v", checked)
 	}
-	fresh, err := old.Reserve(team, v017.Launch{
+	fresh, err := old.Reserve(teamInstance, v017.Launch{
 		Definition: input.Template, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
 	}, v017.Generation{})
 	requireWire(t, err)
-	started, err := old.NewRexAttempt(team, fresh, label, kind)
+	started, err := old.NewRexAttempt(teamInstance, fresh, label, kind)
 	requireWire(t, err)
-	requireWire(t, old.PlaceRexAttempt(team, fresh, started, window, block))
-	requireWire(t, old.Publish(team, fresh))
-	run := requireState(t, current, team)
+	requireWire(t, old.PlaceRexAttempt(teamInstance, fresh, started, window, block))
+	requireWire(t, old.Publish(teamInstance, fresh))
+	run := requireState(t, current, teamInstance)
 	if got, ok := run.RexAttempt(label); !ok || got.ID != started.ID || run.Generation().String() != fresh.String() {
 		t.Fatalf("v0.17 up did not start a fresh launch: %+v", got)
 	}

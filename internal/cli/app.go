@@ -241,7 +241,7 @@ func dispatch(ctx context.Context, env environment.Env, command options.Command,
 
 func runLs(env environment.Env, stdout io.Writer) error {
 	// The running teams, grouped by the team template they were booted from.
-	// Outside Rex the tabs cannot be read; then only the definitions show.
+	// Outside Rex the tabs cannot be read; then only the templates show.
 	running := app.RunningTemplates()
 	shown := 0
 	for _, row := range env.Catalog(source.Disk{}).Templates() {
@@ -255,7 +255,7 @@ func runLs(env environment.Env, stdout io.Writer) error {
 			path = row.GlobalPath
 		}
 		shown++
-		field(stdout, label("definition"), row.Name)
+		field(stdout, label("template"), row.Name)
 		indentField(stdout, 1, label("path"), env.Display(path))
 		if other != "" {
 			indentField(stdout, 1, label("note"), i18n.Tf("note.elsewhere", env.Display(other)))
@@ -265,7 +265,7 @@ func runLs(env environment.Env, stdout io.Writer) error {
 		}
 	}
 	if shown == 0 {
-		field(stdout, label("definition"), i18n.T("value.none"))
+		field(stdout, label("template"), i18n.T("value.none"))
 	}
 	return nil
 }
@@ -276,7 +276,7 @@ func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	// show is where a person reads a definition, so it prints the description
+	// show is where a person reads a template, so it prints the description
 	// the team list and the start sheet read (d-5f55).
 	if description := r.DescriptionLine(); description != "" {
 		field(stdout, label("description"), description)
@@ -295,7 +295,7 @@ func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	return nil
 }
 
-// agreementDocs is what every member of a definition reads besides its own role
+// agreementDocs is what every member of a template reads besides its own role
 // document: the team's own agreement (段 4). It is read off the built prompts, so
 // the list a person sees cannot disagree with what the members were handed. A
 // document two members read stands once.
@@ -343,7 +343,7 @@ func runNew(env environment.Env, opts *options.New, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	field(stdout, label("definition"), name)
+	field(stdout, label("template"), name)
 	field(stdout, label("dir"), env.Display(dir))
 	for _, path := range written.Files {
 		field(stdout, label("file"), cat.Display(path))
@@ -358,7 +358,7 @@ func runNew(env environment.Env, opts *options.New, stdout io.Writer) error {
 		field(stdout, label("profile"), scaffold.ProfileName)
 		field(stdout, label("file"), env.Display(written.Profile))
 	}
-	// A definition whose members name a role or profile no place holds is kept as
+	// A template whose members name a role or profile no place holds is kept as
 	// it stands: the files are the person's to write, and the sentence says which
 	// member keys to fill from what the places hold (r-54b8).
 	missing := false
@@ -387,7 +387,7 @@ func joinNames(names []string) string {
 }
 
 // existingRoleNames is the role documents either place holds, by name: what a
-// definition's members choose from (r-54b8).
+// template's members choose from (r-54b8).
 func existingRoleNames(cat *catalog.Catalog) []string {
 	var out []string
 	for _, role := range cat.Roles() {
@@ -412,8 +412,8 @@ func existingProfileNames(cat *catalog.Catalog) []string {
 	return out
 }
 
-// teamFindingsFor is what validate prints for one place's definition. The
-// effective definition prints every finding. A hidden one prints only what
+// teamFindingsFor is what validate prints for one place's template. The
+// effective template prints every finding. A hidden one prints only what
 // stops it and the line that says it is not used: a warning about a guide
 // nobody reads would bury the warnings that can be fixed (T13 R3).
 func teamFindingsFor(row catalog.Listing, layer string, findings []check.Finding) []check.Finding {
@@ -429,8 +429,8 @@ func teamFindingsFor(row catalog.Listing, layer string, findings []check.Finding
 	return out
 }
 
-// effectiveTeamSize is one definition's size line for the list at the end of
-// validate: the effective place's file, once per name. A definition whose check
+// effectiveTeamSize is one template's size line for the list at the end of
+// validate: the effective place's file, once per name. A template whose check
 // stops still has a size when its team.yaml reads (a missing profile does not
 // hide it), and the hidden place of a name is not listed (T13 R1).
 func effectiveTeamSize(cat *catalog.Catalog, env environment.Env, row catalog.Listing, layer, path string) (teamSize, bool) {
@@ -441,7 +441,7 @@ func effectiveTeamSize(cat *catalog.Catalog, env environment.Env, row catalog.Li
 	if err != nil {
 		return teamSize{}, false
 	}
-	return teamSize{name: env.Display(filepath.Dir(path)), chars: check.TeamSizeChars(cat, def)}, true
+	return teamSize{name: env.Display(filepath.Dir(path)), chars: check.TemplateSizeChars(cat, def)}, true
 }
 
 // validateRoleFile checks one role document as its own unit and returns what
@@ -519,10 +519,10 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 			checked++
 			// The team template's own check: its team.yaml, its rules and the
 			// documents its members read together. A role document's own
-			// problems are not here; they are the role definition's (d-a575).
+			// problems are not here; they are the role template's (d-a575).
 			findings := teamFindingsFor(row, layer, check.Template(check.Input{Catalog: cat, Name: row.Name, Layer: layer}))
 			stops := printFindings(stdout, env, path, findings)
-			// The size belongs to the definition the screen's list shows: the
+			// The size belongs to the template the screen's list shows: the
 			// effective place, once per name, even when the check stops it
 			// (T13 R1).
 			if size, ok := effectiveTeamSize(cat, env, row, layer, path); ok {
@@ -532,7 +532,7 @@ func runValidate(env environment.Env, stdout io.Writer) error {
 				problems += stops
 				continue
 			}
-			// The definition reads: the tally is counted from it.
+			// The template reads: the tally is counted from it.
 			r, err := validateTeam(cat, env.ProjectRoot, row.Name, layer)
 			if err != nil {
 				continue
@@ -581,9 +581,9 @@ func reportFile(stdout io.Writer, env environment.Env, path string, err error) {
 	indentField(stdout, 1, label("detail"), breakLine(env, path, err))
 }
 
-// printFindings writes one definition's findings under its file line, the way
+// printFindings writes one template's findings under its file line, the way
 // hergy validate has always written them: the result, then the sentences that
-// stop it, then the warnings. It returns how many stop the definition, which is
+// stop it, then the warnings. It returns how many stop the template, which is
 // what the problems count adds.
 func printFindings(stdout io.Writer, env environment.Env, path string, findings []check.Finding) int {
 	field(stdout, label("file"), env.Display(path))
@@ -622,7 +622,7 @@ func cliFindingText(finding check.Finding) string {
 }
 
 // printRoleFindings writes one role document's own check under its file line, in
-// the section for role definitions: the result, then what stops it, then the
+// the section for role templates: the result, then what stops it, then the
 // warnings (d-a575). The sentences are the role check's own and name no team:
 // a problem a team's turns cause belongs to that team template's section.
 func printRoleFindings(stdout io.Writer, env environment.Env, path string, problems []settings.Problem) int {
@@ -652,7 +652,7 @@ func printRoleFindings(stdout io.Writer, env environment.Env, path string, probl
 // everything, except that a prompt that cannot be built shows its first stop
 // alone and the warnings about the files hergy no longer reads (N1): the command
 // line's own output stays as it was, while a screen shows every finding a
-// definition that reads gets.
+// template that reads gets.
 func cliFindings(findings []check.Finding) []check.Finding {
 	var first *check.Finding
 	for i := range findings {
@@ -723,7 +723,7 @@ func reportProfileFile(stdout io.Writer, env environment.Env, path string, repor
 
 // teamSize is one team template's own size (d-00a9): the prompt part of its
 // rules and the words of its templates. The per-member totals are gone (d-b87a);
-// the unit a person fixes is the definition.
+// the unit a person fixes is the template.
 type teamSize struct {
 	name  string
 	chars int
@@ -736,10 +736,10 @@ type roleSize struct {
 	chars int
 }
 
-// printSize writes what each definition holds, after the rules count: the size
+// printSize writes what each template holds, after the rules count: the size
 // of the team template's rules and templates, and of each role document, with
 // the provisional limit beside each (d-b87a). A number over its limit is already
-// a warning under the definition it belongs to, so this section does not say it
+// a warning under the template it belongs to, so this section does not say it
 // twice. The numbers move no exit code: a large guide is one to look at, not a
 // broken one.
 func printSize(w io.Writer, teams []teamSize, roles []roleSize) {
@@ -983,7 +983,7 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 		field(stdout, label("team"), startedFrom(entry.Name.String(), entry.Template))
 		if entry.Built == nil {
 			if entry.Elsewhere {
-				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.definition_elsewhere"))
+				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.template_elsewhere"))
 			} else {
 				indentField(stdout, 1, label("detail"), entry.Broken)
 			}
@@ -1030,7 +1030,7 @@ func statusJSONRows(rows []status.Row) []statusRowJSON {
 	return out
 }
 
-// statusJSONInstance is one team's rows: the team name, the definition it was
+// statusJSONInstance is one team's rows: the team name, the template it was
 // booted from (empty when that cannot be read, with the reason in Error).
 type statusJSONInstance struct {
 	Instance          string                     `json:"team"`
@@ -1144,18 +1144,18 @@ func printRexResumeWarnings(w io.Writer, warnings []display.RexResumeWarning) {
 
 // printHeader is the short provenance every team command shows: the team it
 // runs as, its version, and the files the effective values came from. show
-// prints the definition alone; a team command prints the team name, and the
-// definition behind it only when the two differ (I2). The description is not
+// prints the template alone; a team command prints the team name, and the
+// template behind it only when the two differ (I2). The description is not
 // here: a team command shows a running team, and the description is read where
-// a person picks or reads a definition (d-5f55).
+// a person picks or reads a template (d-5f55).
 func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam bool) {
 	def := r.Instance.Template
 	if withTeam {
-		// A team is called by its name. The definition it was booted from is
+		// A team is called by its name. The template it was booted from is
 		// named only when the two differ (I2).
 		field(w, label("team"), startedFrom(r.Instance.Name.String(), def.Name.String()))
 	} else {
-		field(w, label("definition"), def.Name.String())
+		field(w, label("template"), def.Name.String())
 	}
 	field(w, label("version"), strconv.Itoa(def.Version))
 	field(w, label("team_file"), env.Display(def.TeamYAML.String()))
@@ -1172,7 +1172,7 @@ func printHeader(w io.Writer, r *app.Resolved, env environment.Env, withTeam boo
 	}
 }
 
-// startedFrom is how a running team is shown: its name, and the definition it
+// startedFrom is how a running team is shown: its name, and the template it
 // was booted from, only when the two differ (I2).
 func startedFrom(team, template string) string {
 	if team == template {

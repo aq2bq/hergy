@@ -22,15 +22,15 @@ import (
 // profiles.yaml — or, where the file cannot be read, the one row that stands
 // for the file. Lists and counts use the same rows. Only lists compare their place with the
 // other layer.
-// A team folder with files but no team.yaml remains an unreadable row, but is
-// not a definition or an unnamed command's candidate. Empty folders draw no row.
+// A team template folder with files but no team.yaml remains an unreadable row, but is
+// not a template or an unnamed command's candidate. Empty folders draw no row.
 //
 // 読めない（壊れた・権限の無い）文書の行も、一覧に出して件数に数える（d-17ab、
 // q-a8a3 の答え A）。行を出すかは rowShown の一行が決め、理由は readableOf が返す。
 
 // ListedRow is one row of a list: a name in one place.
 type ListedRow struct {
-	Kind   string // "team", "role" or "profile"
+	Kind   string // "team template", "role" or "profile"
 	Name   string
 	Place  domainplace.Place // catalog.PlaceProject or catalog.PlaceGlobal
 	Path   string            // the document the row stands on, empty for a name without one
@@ -141,7 +141,7 @@ func (c *Catalog) Unreadable(path string) (problem, state string) {
 	if there, ok, why := c.FileState(path); !ok {
 		return why, StateUnreadable
 	} else if !there && filepath.Base(path) == "team.yaml" {
-		// team.yaml is required in a nonempty definition folder. Other absent
+		// team.yaml is required in a nonempty template folder. Other absent
 		// documents remain optional files a save can create (FileState's rule).
 		if files, err := os.ReadDir(filepath.Dir(path)); err == nil && len(files) > 0 {
 			if _, err := os.Stat(path); err != nil {

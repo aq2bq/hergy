@@ -17,7 +17,7 @@ type Watch struct {
 	previous []turntaking.PaneReading
 }
 
-// Load reads the team record before the watcher takes any notes.
+// Load reads the team instance record before the watcher takes any notes.
 func (w *Watch) Load() error {
 	model, legacy, err := ReadInstance(w.Path)
 	if err != nil {
@@ -27,7 +27,7 @@ func (w *Watch) Load() error {
 	return nil
 }
 
-// Prepare binds the launch and its participations to the watched Team. The old
+// Prepare binds the launch and its participations to the watched Team instance. The old
 // record is retained until its parties can be matched to these participations.
 func (w *Watch) Prepare(launch staffing.LaunchRef, name string, participations []staffing.Participation, at time.Time) (bool, error) {
 	if w.team != nil && w.team.Launch() == launch {
@@ -40,15 +40,15 @@ func (w *Watch) Prepare(launch staffing.LaunchRef, name string, participations [
 	}
 	legacy := *w.legacy
 	legacy.Roster = LegacyRoster{Launch: launch, Name: name, Members: participations, ReadAt: at}
-	team, err := ImportLegacy(legacy)
+	teamInstance, err := ImportLegacy(legacy)
 	if err != nil {
 		return false, err
 	}
-	w.legacy, w.team = nil, team
+	w.legacy, w.team = nil, teamInstance
 	return true, nil
 }
 
-// Instance returns the team once a model has been loaded or prepared.
+// Instance returns the team instance once a model has been loaded or prepared.
 func (w *Watch) Instance() *turntaking.Instance { return w.team }
 
 // Display supplies the watcher with the currently available display.
@@ -62,7 +62,7 @@ func (w *Watch) Display() turntaking.DisplayReading {
 	return turntaking.DisplayReading{Holder: turntaking.FromOutside(turntaking.Human).Label()}
 }
 
-// ReadPanes advances the team and remembers the current pane observations.
+// ReadPanes advances the team instance and remembers the current pane observations.
 func (w *Watch) ReadPanes(reading turntaking.PaneReadings) ([]turntaking.PaneEffect, bool) {
 	reading.Before = w.previous
 	changed := !slices.Equal(w.previous, reading.Now)

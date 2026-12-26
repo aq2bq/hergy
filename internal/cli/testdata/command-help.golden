@@ -3,7 +3,7 @@ hergy - run a team instance of agents on Rex
 
 Usage: hergy <command> [options]
 
-  up [definition]                      Start a team instance or resume its members
+  up [template]                        Start a team instance or resume its members
   down [team|worker]                   Stop a team instance, or one of its workers
   status [team]                        Show how the members and workers are doing
   transcript <team>                    Read a team instance's member and worker session records
@@ -19,9 +19,9 @@ Usage: hergy <command> [options]
   turn-done <team> <member> [payload]  Tell hergy a member's turn ended (the harness calls this)
   install [rex]                        List or install integration settings
   ls                                   List the team templates
-  show <definition>                    Show the final team template and where each value came from
-  new <definition>                     Write a starter team template
-  migrate                              Migrate legacy YAML definitions to Markdown rules
+  show <template>                      Show the final team template and where each value came from
+  new <template>                       Write a starter team template
+  migrate                              Migrate legacy YAML rule documents to Markdown
   validate                             Check the settings files
   serve                                Open the web UI in a browser
   projects add <directory>             List a project in config.yaml, so hergy serve shows it
@@ -37,18 +37,18 @@ Common options
   --port <port>                        The port hergy serve listens on (default 8787)
 
 Where team templates live
-  Project                              .hergy/teams/<definition>/team.yaml
-  Outside the project                  ~/.config/hergy/teams/<definition>/team.yaml
+  Project                              .hergy/teams/<template>/team.yaml
+  Outside the project                  ~/.config/hergy/teams/<template>/team.yaml
 
 Details of one command: hergy <command> --help
 
 == hergy up --help ==
 hergy up - Start a team instance or resume its members
 
-Usage: hergy up [definition] [options]
+Usage: hergy up [template] [options]
 
 Arguments
-  [definition]                 The team template to start
+  [template]                   The team template to start
                                (left out: the lone project one)
 
 Options
@@ -302,10 +302,10 @@ Options
 == hergy show --help ==
 hergy show - Show the final team template and where each value came from
 
-Usage: hergy show <definition> [options]
+Usage: hergy show <template> [options]
 
 Arguments
-  <definition>     The team template to show
+  <template>       The team template to show
 
 Options
   -C, --dir <dir>  The project root to resolve against
@@ -315,10 +315,10 @@ Options
 == hergy new --help ==
 hergy new - Write a starter team template
 
-Usage: hergy new <definition> [options]
+Usage: hergy new <template> [options]
 
 Arguments
-  <definition>     The name of the team template to write ([a-z][a-z0-9_-]{0,24})
+  <template>       The name of the team template to write ([a-z][a-z0-9_-]{0,24})
 
 Options
   -C, --dir <dir>  The project root to resolve against
@@ -326,7 +326,7 @@ Options
   -h, --help       Show this text
 
 == hergy migrate --help ==
-hergy migrate - Migrate legacy YAML definitions to Markdown rules
+hergy migrate - Migrate legacy YAML rule documents to Markdown
 
 Usage: hergy migrate [options]
 
@@ -389,7 +389,7 @@ First steps
   edit team.yaml
   hergy up myteam
 
-hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
     Start a team instance or resume its members
 hergy down [team|worker] [--dry] [--json] [-C <dir>]
     Stop a team instance, or one of its workers
@@ -421,12 +421,12 @@ hergy install [rex] [--dry]
     List or install integration settings
 hergy ls [-C <dir>]
     List the team templates
-hergy show <definition> [-C <dir>]
+hergy show <template> [-C <dir>]
     Show the final team template and where each value came from
-hergy new <definition> [-C <dir>]
+hergy new <template> [-C <dir>]
     Write a starter team template
 hergy migrate [--dry] [--global] [-C <dir>]
-    Migrate legacy YAML definitions to Markdown rules
+    Migrate legacy YAML rule documents to Markdown
 hergy validate [-C <dir>]
     Check the settings files
 hergy serve [--port <port>] [--no-open] [-C <dir>]
@@ -441,7 +441,7 @@ hergy cheat [--ai]
 == hergy cheat --ai ==
 hergy cheat --ai
 
-  hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+  hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
       Start a team instance or resume its members
   hergy down [team|worker] [--dry] [--json] [-C <dir>]
       Stop a team instance, or one of its workers
@@ -473,12 +473,12 @@ hergy cheat --ai
       List or install integration settings
   hergy ls [-C <dir>]
       List the team templates
-  hergy show <definition> [-C <dir>]
+  hergy show <template> [-C <dir>]
       Show the final team template and where each value came from
-  hergy new <definition> [-C <dir>]
+  hergy new <template> [-C <dir>]
       Write a starter team template
   hergy migrate [--dry] [--global] [-C <dir>]
-      Migrate legacy YAML definitions to Markdown rules
+      Migrate legacy YAML rule documents to Markdown
   hergy validate [-C <dir>]
       Check the settings files
   hergy serve [--port <port>] [--no-open] [-C <dir>]

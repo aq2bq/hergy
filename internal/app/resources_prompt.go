@@ -147,14 +147,14 @@ func PreviewResourcePrompts(s resource.Scope, in ResourcePromptInput) (*Resource
 	return out, nil
 }
 
-// A definition preview can choose an alias for the comparison. A running
+// A template preview can choose an alias for the comparison. A running
 // figure always uses the name of the run whose graph is being edited.
 func (in ResourcePromptInput) promptNames(project domainplace.Project, name, place string) ResourcePromptNames {
 	picked := in.Pick
 	if in.Run != "" {
 		picked = in.Run
 	}
-	names := ResourcePromptNames{Instance: name, Kind: "definition", Status: "none", Runs: []display.PromptRun{}}
+	names := ResourcePromptNames{Instance: name, Kind: "template", Status: "none", Runs: []display.PromptRun{}}
 	if in.WithRuns && in.Runs != nil {
 		runs, err := in.Runs(project, name, place)
 		if err != nil {
@@ -174,7 +174,7 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 
 // SelectResourcePromptName reads or changes the selected resource.
 func SelectResourcePromptName(template string, runs []display.PromptRun, picked string) ResourcePromptNames {
-	out := ResourcePromptNames{Runs: runs, Instance: template, Kind: "definition", Status: "none"}
+	out := ResourcePromptNames{Runs: runs, Instance: template, Kind: "template", Status: "none"}
 	if picked != "" {
 		for _, run := range runs {
 			if run.Instance.String() == picked {

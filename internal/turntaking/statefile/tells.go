@@ -26,15 +26,15 @@ type Tell struct {
 	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
 }
 
-// TellDir is where one team's tells wait for the watcher:
+// TellDir is where one team instance's tells wait for the watcher:
 // <stateDir>/turns/<team>.tells/, one file each, written by hergy tell and
 // taken by hergy turns the way signals are (d-8b4e). A tell is how hergy knows
 // who opened whose turn.
-func TellDir(stateDir, team string) string {
-	return filepath.Join(stateDir, "turns", team+".tells")
+func TellDir(stateDir, teamInstance string) string {
+	return filepath.Join(stateDir, "turns", teamInstance+".tells")
 }
 
-// WriteTell puts one tell in the team's directory, through a temporary file
+// WriteTell puts one tell in the team instance's directory, through a temporary file
 // and a rename. The name orders them by time.
 func WriteTell(dir string, tell Tell) error {
 	return writeNote(dir, tell, tell.At, tell.To)
@@ -121,13 +121,13 @@ func takeNotesIf[T any](dir string, selectNote func(T) NoteAction) ([]T, error) 
 	return out, nil
 }
 
-// Record feeds the note into the watched Team. Only old notes have no pane
+// Record feeds the note into the watched Team instance. Only old notes have no pane
 // origin. New notes carry the origin Staffing accepted.
-func (note Tell) Record(team *turntaking.Instance, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
+func (note Tell) Record(teamInstance *turntaking.Instance, origin staffing.AcceptedTellOrigin) *turntaking.Tell {
 	to := turntaking.FromOutside(turntaking.Human)
 	var disposition recovery.RecipientDisposition
 	if note.To != to.Label() {
-		member := team.NamedMember(note.To)
+		member := teamInstance.NamedMember(note.To)
 		if member == nil {
 			return nil
 		}
@@ -143,7 +143,7 @@ func (note Tell) Record(team *turntaking.Instance, origin staffing.AcceptedTellO
 		}
 	}
 	if note.OriginPane == "" {
-		return team.RecordLegacyTell(note.From, note.To, note.Body, note.At, disposition)
+		return teamInstance.RecordLegacyTell(note.From, note.To, note.Body, note.At, disposition)
 	}
-	return team.RecordTell(origin, to, note.Body, note.At, disposition)
+	return teamInstance.RecordTell(origin, to, note.Body, note.At, disposition)
 }

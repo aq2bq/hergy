@@ -1,8 +1,8 @@
 // The table (r-3d54): every event the owner names leaves the pick and the right
 // column where SIDE_RULES says, from each column the screen can start at.
 import { describe, expect, test } from 'bun:test';
-import { samePick, select, createSelection } from '../src/teams/selection';
-import { SIDE_RULES } from '../src/teams/selection-table';
+import { samePick, select, createSelection } from '../src/templates/selection';
+import { SIDE_RULES } from '../src/templates/selection-table';
 
 const SIDES = ['attr', 'yaml', 'prompt'];
 const BEFORE = { type: 'node', id: 'impl' };

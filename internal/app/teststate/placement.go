@@ -11,11 +11,11 @@ import (
 )
 
 // PlaceRex records a block placement for an existing fixture run.
-func PlaceRex(team, label string, kind agentkind.Kind, windowID, blockID string) error {
+func PlaceRex(teamInstance, label string, kind agentkind.Kind, windowID, blockID string) error {
 	if err := requireStateHome(); err != nil {
 		return err
 	}
-	teamName, err := name.ParseInstanceName(team)
+	teamName, err := name.ParseInstanceName(teamInstance)
 	if err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ func PlaceRex(team, label string, kind agentkind.Kind, windowID, blockID string)
 		return err
 	}
 	if !exists {
-		return fmt.Errorf("test run %s does not exist", team)
+		return fmt.Errorf("test run %s does not exist", teamInstance)
 	}
 	attempt, err := store.NewRexAttempt(teamName, run.Generation(), label, kind)
 	if err != nil {

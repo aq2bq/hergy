@@ -107,7 +107,7 @@ func rolePath(cat *catalog.Catalog, place, name string) string {
 	return filepath.Join(cat.LayerDir(place), "roles", name+".md")
 }
 
-// roleDefinitions is every readable team template that plays one role, once
+// roleTemplates is every readable team template that plays one role, once
 // each, in the order a name is looked up (the project's own first).
 func roleTemplates(cat *catalog.Catalog, role string) []*templatefile.File {
 	seen := map[string]bool{}
@@ -126,7 +126,7 @@ func roleTemplates(cat *catalog.Catalog, role string) []*templatefile.File {
 	return out
 }
 
-// roleReaders is the members that read the document, by the definition they
+// roleReaders is the members that read the document, by the template they
 // play it in and their name: who uses the role, not how much each is handed
 // (d-8bbf).
 func roleReaders(def *templatefile.File, role string) []RoleReader {
@@ -142,8 +142,8 @@ func roleReaders(def *templatefile.File, role string) []RoleReader {
 }
 
 // LineDiff is how draft differs from saved, by line: the same alignment the
-// Markdown preview uses, exported so the team screen's YAML preview marks the
-// lines one edit would change the same way (spec-teams B7).
+// Markdown preview uses, exported so the team template screen's YAML preview marks the
+// lines one edit would change the same way (spec-team templates B7).
 func LineDiff(saved, draft []string) RoleDiff { return lineDiff(saved, draft) }
 
 // lineDiff is how draft differs from saved, by line: the indexes of the draft

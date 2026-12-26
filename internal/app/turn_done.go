@@ -66,8 +66,8 @@ func TurnDone(in TurnDoneInput) error {
 	return nil
 }
 
-func logInternalThread(dir, team, member string, at time.Time) error {
-	log, err := turnfile.OpenLog(turnfile.LogPath(dir, team))
+func logInternalThread(dir, teamInstance, member string, at time.Time) error {
+	log, err := turnfile.OpenLog(turnfile.LogPath(dir, teamInstance))
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 		return saved, staffing.DiscardSignal, err
 	}
 	sig.Block = block.String()
-	team, err := name.ParseInstanceName(in.Instance)
+	teamInstance, err := name.ParseInstanceName(in.Instance)
 	if err != nil {
 		return saved, staffing.DiscardSignal, err
 	}
@@ -95,7 +95,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 	if err != nil {
 		return saved, staffing.DiscardSignal, err
 	}
-	label := name.RunningNames(team.Ref()).Member(short)
+	label := name.RunningNames(teamInstance.Ref()).Member(short)
 	store, err := staffingfile.Open()
 	if err != nil {
 		return saved, staffing.DiscardSignal, err
@@ -104,7 +104,7 @@ func saveTurnSignal(dir string, in TurnDoneInput, sig turnfile.Signal, conversat
 		Launch: staffing.LaunchRef(sig.Generation), Label: label, ID: staffing.InvocationID(sig.Attempt),
 		Pane: staffing.PaneRef(sig.Block), At: sig.At, Text: sig.Text, Source: sig.Source, Conversation: conversation,
 	}
-	disposition, err := store.RecordTurnDone(team, signal)
+	disposition, err := store.RecordTurnDone(teamInstance, signal)
 	if errors.Is(err, staffingfile.ErrRunChanged) {
 		return saved, staffing.DiscardSignal, nil
 	}

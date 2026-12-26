@@ -54,7 +54,7 @@ func ruLoadDraft(t *testing.T, path string) (*r2Doc, string) {
 }
 
 // TestROLES_F4_RenamingWritesTheReadingTeamsRoleLine: a save that renames a role
-// and rewrites the definitions that read it changes the file's name, leaves the
+// and rewrites the templates that read it changes the file's name, leaves the
 // new file byte for byte the old one, and changes only the role: lines of the
 // team.yaml files whose members played the old name.
 func TestROLES_F4_RenamingWritesTheReadingTeamsRoleLine(t *testing.T) {
@@ -62,9 +62,9 @@ func TestROLES_F4_RenamingWritesTheReadingTeamsRoleLine(t *testing.T) {
 	server := f.server(t)
 	old := ruRolePath(f, catalog.PlaceProject, "scout")
 	before := readFile(t, old)
-	teams := map[string]string{}
+	teamTemplates := map[string]string{}
 	for _, name := range []string{"core", "docs", "migrate", "research"} {
-		teams[name] = readFile(t, filepath.Join(f.proj, ".hergy", "teams", name, "team.yaml"))
+		teamTemplates[name] = readFile(t, filepath.Join(f.proj, ".hergy", "teams", name, "team.yaml"))
 	}
 	sharedScout := ruRolePath(f, catalog.PlaceGlobal, "scout")
 	sharedBefore := readFile(t, sharedScout)
@@ -87,16 +87,16 @@ func TestROLES_F4_RenamingWritesTheReadingTeamsRoleLine(t *testing.T) {
 		t.Errorf("the renamed file is not the old one byte for byte:\n%s", got)
 	}
 	research := filepath.Join(f.proj, ".hergy", "teams", "research", "team.yaml")
-	want := strings.ReplaceAll(teams["research"], "    role: scout\n", "    role: scout-3\n")
+	want := strings.ReplaceAll(teamTemplates["research"], "    role: scout\n", "    role: scout-3\n")
 	if got := readFile(t, research); got != want {
 		t.Errorf("research's team.yaml is not the fixture with only the role: lines changed:\n%s\nwant\n%s", got, want)
 	}
-	if n := strings.Count(teams["research"], "    role: scout\n"); n != 2 {
+	if n := strings.Count(teamTemplates["research"], "    role: scout\n"); n != 2 {
 		t.Fatalf("research reads scav's role on %d lines, want 2", n)
 	}
 	for _, name := range []string{"core", "docs", "migrate"} {
 		path := filepath.Join(f.proj, ".hergy", "teams", name, "team.yaml")
-		if got := readFile(t, path); got != teams[name] {
+		if got := readFile(t, path); got != teamTemplates[name] {
 			t.Errorf("%s's team.yaml changed, and no member of it plays scout:\n%s", name, got)
 		}
 	}
@@ -233,11 +233,11 @@ func TestROLES_F7_TheFiveWrites(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		team := "version: 1\ndescription: \"文書の無いロールを読む\"\n" +
+		teamTemplate := "version: 1\ndescription: \"文書の無いロールを読む\"\n" +
 			"members:\n  - name: lead\n    role: lead\n    profile: opus-deep\n" +
 			"  - name: ghost-writer\n    role: ghost\n    profile: gemini-pro\n" +
 			"turns:\n  - human -> lead\n  - lead -> ghost-writer\n  - ghost-writer -> lead\n"
-		if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(team), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "team.yaml"), []byte(teamTemplate), 0o644); err != nil {
 			t.Fatal(err)
 		}
 
@@ -362,7 +362,7 @@ func TestROLES_F8_ALayerWithoutRolesGetsOne(t *testing.T) {
 }
 
 // TestROLES_F4b_ARenameWithTheMarkOffLeavesTheTeamsAlone: the same save with the
-// rename's mark off renames the role document and nothing else — the definitions
+// rename's mark off renames the role document and nothing else — the templates
 // that name the old role keep it, and are listed as broken until the person
 // rewrites them (r-b0bc, ac-2abf).
 func TestROLES_F4b_ARenameWithTheMarkOffLeavesTheTeamsAlone(t *testing.T) {

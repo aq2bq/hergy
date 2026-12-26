@@ -13,7 +13,7 @@ import (
 )
 
 // This file gathers what the role screen's data island carries (r-778c): the
-// rows (each name and the one or two documents behind it), and the teams with
+// rows (each name and the one or two documents behind it), and the team templates with
 // the people that play the names. The screen's own checks come from
 // check.Role, one POST at a time, so nothing here decides what is wrong.
 
@@ -129,7 +129,7 @@ type r2Island struct {
 	Texts       map[string]string `json:"texts"`
 	Places      map[string]string `json:"places"`
 	// HQ is the headquarters lists (d-73fc): the projects' groups of roles and of
-	// the definitions that read them.
+	// the templates that read them.
 	HQ *hqScreenIsland `json:"hq,omitempty"`
 }
 

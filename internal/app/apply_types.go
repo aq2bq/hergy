@@ -20,7 +20,7 @@ type ApplyList struct {
 	Instances []ApplyInstance
 }
 
-// ApplyInstance is one running team's changes and team-wide notes.
+// ApplyInstance is one running team instance's changes and team-wide notes.
 type ApplyInstance struct {
 	Instance, Template string
 	Project            domainplace.Project

@@ -18,7 +18,7 @@ test('a copy whose name is taken says so, and the save opens once the name is fr
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   let copy = await copyOf();

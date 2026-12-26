@@ -88,17 +88,17 @@ function globalLaunch(app: { proj: string; cfg: string; state: string }): string
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`activity opens the launch definition in its place in ${theme}`, async ({ page, app }) => {
+  test(`activity opens the launch template in its place in ${theme}`, async ({ page, app }) => {
     globalLaunch(app);
     await page.emulateMedia({ colorScheme: theme });
-    for (const [team, definition, place] of [['core-hotfix', 'blueprint', 'global'], ['migrate', 'migrate', 'project']]) {
+    for (const [team, template, place] of [['core-hotfix', 'blueprint', 'global'], ['migrate', 'migrate', 'project']]) {
       await page.goto(`${app.base}/activity`);
       await ready(page);
       await page.locator(`.hq-tile[data-team="${team}"]`).getByRole('link', { name: 'チームテンプレートを開く' }).click();
       await ready(page);
       const opened = page.locator(`.tdef.open[data-key$=".${place}"]`);
       await expect(opened).toHaveCount(1);
-      await expect(opened.locator('.c-name .nm')).toHaveText(definition);
+      await expect(opened.locator('.c-name .nm')).toHaveText(template);
       if (place === 'global') await expect(opened.locator('.c-place .pill.on')).toHaveText('グローバル');
       await expect(page.getByText(/チームテンプレート .* が見つかりません/)).toHaveCount(0);
     }
@@ -106,7 +106,7 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const listed of [true, false]) {
-  test(`a global launch keeps its figure and link when a same-named project definition appears (${listed ? 'listed' : 'unlisted'})`, async ({ page, app }) => {
+  test(`a global launch keeps its figure and link when a same-named project template appears (${listed ? 'listed' : 'unlisted'})`, async ({ page, app }) => {
     globalLaunch(app);
     if (listed) writeFileSync(path.join(app.cfg, 'hergy', 'config.yaml'), `version: 1\nlang: ja\nprojects:\n  - ${app.proj}\n`);
     const local = path.join(app.proj, '.hergy', 'teams', 'blueprint');
@@ -127,7 +127,7 @@ for (const listed of [true, false]) {
   });
 }
 
-test('a removed launch definition keeps the existing not-found wording', async ({ page, app }) => {
+test('a removed launch template keeps the existing not-found wording', async ({ page, app }) => {
   const dir = globalLaunch(app);
   rmSync(dir, { recursive: true });
   await page.goto(`${app.base}/activity`);

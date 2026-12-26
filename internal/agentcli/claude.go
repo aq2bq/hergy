@@ -73,7 +73,7 @@ type claudeHook struct {
 	Type    string `json:"type"`
 }
 
-func claude(start LaunchInput, team string, here Here) Signal {
+func claude(start LaunchInput, teamInstance string, here Here) Signal {
 	index, size, raw := claudeSettingsArg(start.Args)
 	if size > 0 {
 		if _, nextSize, _ := claudeSettingsArg(start.Args[index+size:]); nextSize > 0 {
@@ -96,7 +96,7 @@ func claude(start LaunchInput, team string, here Here) Signal {
 	if err != nil {
 		return Signal{Skipped: SkippedArgs}
 	}
-	command := shellWords(here.Bin, "turn-done", team, start.Short)
+	command := shellWords(here.Bin, "turn-done", teamInstance, start.Short)
 	stop = append(stop, jsonValue(claudeHookGroup{Hooks: []claudeHook{{Command: command, Type: "command"}}}))
 	hooks["Stop"] = jsonValue(stop)
 	config["hooks"] = jsonValue(hooks)

@@ -29,7 +29,7 @@ type Worktree struct {
 	PaneCwd bool
 }
 
-// Leftovers is what a team left in git after its panes closed: the worktrees
+// Leftovers is what a team instance left in git after its panes closed: the worktrees
 // that came while it was running, and the project's stash count. hergy only
 // lists them; a person or an AI decides what goes (d-778e).
 type Leftovers struct {
@@ -44,8 +44,8 @@ func (l Leftovers) Empty() bool { return len(l.Worktrees) == 0 && l.Stashes == 0
 // (every one of them when since is the zero time), other than the project's own
 // root, and the number of stashes the project holds.
 //
-// since is when the team was started, or when the worker was hired, read from
-// the current run state. hergy cannot tell which worktree a team made — an agent
+// since is when the team instance was started, or when the worker was hired, read from
+// the current run state. hergy cannot tell which worktree a team instance made — an agent
 // keeps its pane in the project root and cds into a worktree for each command —
 // so it says when the worktree came instead of whose it is (d-970c).
 //
@@ -53,7 +53,7 @@ func (l Leftovers) Empty() bool { return len(l.Worktrees) == 0 && l.Stashes == 0
 // them stood in comes back with PaneCwd, and one whose making time hergy cannot
 // read is listed only when a pane stood in it. A directory that is not in a git
 // worktree of this project is skipped: another repository a pane happened to
-// stand in is not the team's leftover.
+// stand in is not the team instance's leftover.
 func GitLeftovers(projectRoot domainplace.Project, since time.Time, dirs []domainplace.Seen) Leftovers {
 	root := projectRoot
 	if root.IsZero() {
@@ -67,7 +67,7 @@ func GitLeftovers(projectRoot domainplace.Project, since time.Time, dirs []domai
 		made, known := worktreeMadeAt(admins[path])
 		switch {
 		case !since.IsZero() && known && made.Before(since):
-			// It was there before the team started, so it is not what the team
+			// It was there before the team instance started, so it is not what the team instance
 			// left behind.
 			continue
 		case !since.IsZero() && !known && !panes[path]:
@@ -172,7 +172,7 @@ func worktreeAdmins(common domainplace.Project) map[domainplace.Project]string {
 // does not: APFS keeps one, and Go answers it on macOS alone, because the
 // syscall package has no birth time on Linux and not every Linux filesystem
 // keeps one. Moving a worktree or repairing it rewrites gitdir, which dates that
-// move: the worktree is still one the team used, so a move after the start keeps
+// move: the worktree is still one the team instance used, so a move after the start keeps
 // it in the list.
 func worktreeMadeAt(admin string) (time.Time, bool) {
 	if admin == "" {

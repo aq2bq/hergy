@@ -46,7 +46,7 @@ export type IslandRow = {
   dim: boolean;
 };
 
-export type IslandTeam = {
+export type IslandTemplate = {
   name: string;
   place: string;
   path: string;
@@ -58,7 +58,7 @@ export type IslandTeam = {
   saved: boolean;
 };
 
-export type IslandAssign = { kinds: KindBar[]; teams: IslandTeam[]; empty: boolean };
+export type IslandAssign = { kinds: KindBar[]; teams: IslandTemplate[]; empty: boolean };
 
 export type IslandHQ = {
   projects: HQProjects;
@@ -142,7 +142,7 @@ export type AssignRow = {
   kindCls: string;
 };
 
-export type Team = {
+export type Template = {
   name: string;
   place: Place;
   readonly hash: string;
@@ -155,7 +155,7 @@ export type Team = {
   rows: AssignRow[];
 };
 
-export type Assign = { empty: boolean; teams: Team[] };
+export type Assign = { empty: boolean; teams: Template[] };
 
 // ---- the YAML tab ------------------------------------------------------
 // One profiles.yaml as the YAML tab draws it: the file's place, the words the

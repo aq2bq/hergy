@@ -1,6 +1,6 @@
 import { term } from './terms.generated.js';
 import { mark } from './diagnostics.js';
-import type { PromptRequest } from '../teams/prompt-source.js';
+import type { PromptRequest } from '../templates/prompt-source.js';
 import type { EditedRequest } from './editing.js';
 // lib/api.ts — the one way a screen talks to the server (spec-boundary 7, r-2cc2).
 //
@@ -215,7 +215,7 @@ export const del = <K extends Kind>(kind: K, name: string, place: Place, hash: s
   send<Answer<K, 'del'>>('DELETE', urls.del(kind, name, place, hash, agreementHash || '', project || ''), undefined, opts);
 
 // ---- 反映 (n-4b22, d-36ef) -----------------------------------------------
-// applyList is GET /api/apply: the members whose definition change is not in the
+// applyList is GET /api/apply: the members whose template change is not in the
 // running team yet, by team, each with the way hergy would apply it (送り直す・
 // 起動する・起動し直す・反映できない).
 export const applyList = (opts?: CallOptions): Promise<ApiAnswer<'listApply'>> => read('/api/apply', opts);
@@ -437,7 +437,7 @@ function roleRow(item: RoleListRow, i: number): RoleRow {
 
 // TeamCard is one team template as the 割り当て tab holds it: the place its
 // save writes, that file's hash, and the members' roles.
-export type TeamCard = {
+export type TemplateCard = {
   id: string;
   hash: string;
   place: Place;
@@ -446,10 +446,10 @@ export type TeamCard = {
 };
 
 // teamModel is GET /api/team read as the role screen's 割り当て model: one team
-// per definition, with the members' roles and the place it stands in. The hash
-// a save carries is the file of that place: a global definition is saved in the
+// per template, with the members' roles and the place it stands in. The hash
+// a save carries is the file of that place: a global template is saved in the
 // global file, and every project reading it changes (d-0f32, r-f8b9).
-export function teamModel(list: Answer<'team', 'list'> | null): { teams: TeamCard[] } {
+export function templateModel(list: Answer<'team', 'list'> | null): { teams: TemplateCard[] } {
   return {
     teams: ((list && list.items) || []).map((item) => {
       const places = item.places || {};

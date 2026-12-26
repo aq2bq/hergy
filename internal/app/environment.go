@@ -2,8 +2,8 @@ package app
 
 import "context"
 
-// RunningTemplates reads the live team names grouped by their definition.
-// An unavailable session preserves ls's definition-only fallback.
+// RunningTemplates reads the live team instance names grouped by their template.
+// An unavailable session preserves ls's template-only fallback.
 func RunningTemplates() map[string][]string {
 	out := map[string][]string{}
 	if runs, err := discoverInstances(context.Background(), ""); err == nil {

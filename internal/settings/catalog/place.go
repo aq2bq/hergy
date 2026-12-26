@@ -13,7 +13,7 @@ const (
 	// hergy new writes team.yaml and agreement.md into.
 	NewTeam = "team"
 	// NewRole is a role document: roles/<name>.md in the layer. A role
-	// document is the layer's, shared by every team of it (K5).
+	// document is the layer's, shared by every team template of it (K5).
 	NewRole = "role"
 	// NewProfile is a layer's profiles.yaml. A profile is one key inside that
 	// file, so adding one writes there; the file is the layer's, as every other
@@ -25,7 +25,7 @@ const (
 // repository, the project's own layer, and outside one the global layer. It is
 // one function, so hergy new and a screen that makes a role document or adds a
 // profile write in the same place. What it returns is the thing itself: the
-// definition's directory, the role document's file, the profiles.yaml.
+// template's directory, the role document's file, the profiles.yaml.
 //
 // A kind it does not know answers "", and so does a catalog that was never told
 // whether the project is a repository (InRepo): the caller asked for a thing

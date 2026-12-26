@@ -134,7 +134,7 @@ type checkpointWriter struct {
 	edges     map[*turntaking.EdgeRecord]int
 }
 
-// Checkpoint captures the facts and relationships owned by this team.
+// Checkpoint captures the facts and relationships owned by this team instance.
 func captureCheckpoint(t turntaking.InstanceRecord) Checkpoint {
 	w := checkpointWriter{
 		save:    Checkpoint{Launch: t.Launch},

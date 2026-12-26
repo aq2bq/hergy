@@ -20,7 +20,7 @@ import (
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 )
 
-// Rex knows the session and generation that own a team operation.
+// Rex knows the session and generation that own a team instance operation.
 type Rex struct {
 	ctx             context.Context
 	caller          rexid.Block
@@ -33,8 +33,8 @@ type Rex struct {
 	cleanupFailures map[staffing.PendingCleanup]bool
 }
 
-func (r *Rex) bind(team name.InstanceName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
-	r.team, r.generation, r.session, r.store = team, gen, session, store
+func (r *Rex) bind(teamInstance name.InstanceName, gen staffing.LaunchRef, session rexid.Session, store staffingfile.Store) {
+	r.team, r.generation, r.session, r.store = teamInstance, gen, session, store
 }
 
 func (r *Rex) resolveCallerSession() (string, error) {

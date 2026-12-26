@@ -21,7 +21,7 @@ func profileArguments(profile settings.Profile) ([]string, map[string]string, er
 	return args, env, nil
 }
 
-func configureProfileStart(start *staffing.MemberStart, profile settings.Profile, team string) error {
+func configureProfileStart(start *staffing.MemberStart, profile settings.Profile, teamInstance string) error {
 	args, env, err := profileArguments(profile)
 	if err != nil {
 		return err
@@ -29,16 +29,16 @@ func configureProfileStart(start *staffing.MemberStart, profile settings.Profile
 	start.Kind = agentkind.FromProfile(profile.Kind)
 	start.Args = args
 	start.Env = staffing.PaneEnv(env, start.Name.String())
-	wireStart(start, team)
+	wireStart(start, teamInstance)
 	return nil
 }
 
-func prepareProfileHire(r *Resolved, team domainname.InstanceName, name, purpose, task, from string) (*staffing.MemberStart, error) {
-	start, err := launcher.PrepareHire(team, r.Starts, r.Profiles, name, purpose, task, from)
+func prepareProfileHire(r *Resolved, teamInstance domainname.InstanceName, name, purpose, task, from string) (*staffing.MemberStart, error) {
+	start, err := launcher.PrepareHire(teamInstance, r.Starts, r.Profiles, name, purpose, task, from)
 	if err != nil {
 		return nil, err
 	}
-	if err := configureProfileStart(start, r.Profiles[start.Profile], team.String()); err != nil {
+	if err := configureProfileStart(start, r.Profiles[start.Profile], teamInstance.String()); err != nil {
 		return nil, err
 	}
 	return start, nil

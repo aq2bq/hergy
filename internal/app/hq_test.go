@@ -161,10 +161,10 @@ func TestProjectsReadsTheListedProjectsAndTheGlobalLayer(t *testing.T) {
 		t.Errorf("the current project = %+v", projects.Current)
 	}
 	if projects.Projects[1].Templates != 1 {
-		t.Errorf("the other project's definitions = %d, want 1", projects.Projects[1].Templates)
+		t.Errorf("the other project's templates = %d, want 1", projects.Projects[1].Templates)
 	}
 	if projects.Global.Templates != len(catGlobalTemplates(t, env)) {
-		t.Errorf("the global definitions = %d", projects.Global.Templates)
+		t.Errorf("the global templates = %d", projects.Global.Templates)
 	}
 }
 
@@ -270,8 +270,8 @@ func TestLaunchOptionsOffersTheLastWorkspaceThenTheFreeOnes(t *testing.T) {
 }
 
 // TestLaunchOptionsCarriesTheDescription: the start sheet is one of the places a
-// person picks a definition, so it reads the definition's description (d-5f55).
-// A global definition carries it before a project is picked, too.
+// person picks a template, so it reads the template's description (d-5f55).
+// A global template carries it before a project is picked, too.
 func TestLaunchOptionsCarriesTheDescription(t *testing.T) {
 	f, env, _ := hqFixture(t)
 	read := newActivityRead(env)
@@ -375,7 +375,7 @@ func TestStartLaunchRefusesABusyWorkspace(t *testing.T) {
 	}
 }
 
-// TestGlobalOptionsSaysWhichProjectsCanTakeTheDefinition: a project that defines
+// TestGlobalOptionsSaysWhichProjectsCanTakeTheTemplate: a project that defines
 // the same name itself cannot start the global one (spec 5 章).
 func TestGlobalOptionsSaysWhichProjectsCanTakeTheTemplate(t *testing.T) {
 	_, env, other := hqFixture(t)
@@ -397,8 +397,8 @@ func TestGlobalOptionsSaysWhichProjectsCanTakeTheTemplate(t *testing.T) {
 	}
 }
 
-// TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject: the project's own
-// same-named definition is the one hergy would use, so the start is refused
+// TestStartLaunchRefusesAGlobalTemplateInAShadowingProject: the project's own
+// same-named template is the one hergy would use, so the start is refused
 // rather than silently starting another team (spec 5 章).
 func TestStartLaunchRefusesAGlobalTemplateInAShadowingProject(t *testing.T) {
 	_, env, _ := hqFixture(t)
@@ -410,10 +410,10 @@ func TestStartLaunchRefusesAGlobalTemplateInAShadowingProject(t *testing.T) {
 		Workspace: display.HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
-		t.Fatal("a global definition shadowed by the project was accepted")
+		t.Fatal("a global template shadowed by the project was accepted")
 	}
 	if !strings.Contains(err.Error(), "core") {
-		t.Errorf("the refusal does not name the definition: %v", err)
+		t.Errorf("the refusal does not name the template: %v", err)
 	}
 }
 
@@ -503,7 +503,7 @@ func teamNamed(running display.HQRunning, name string) display.HQRunningInstance
 }
 
 // TestRunningNamesTheMembersNoAgentIsLiveFor: GET /api/hq/running names, for each
-// running team, the members its definition has that no agent is live for: the
+// running team, the members its template has that no agent is live for: the
 // ones hergy apply starts (r-5d1a, d-36ef).
 func TestRunningNamesTheMembersNoAgentIsLiveFor(t *testing.T) {
 	_, env, _ := hqFixture(t)
@@ -512,7 +512,7 @@ func TestRunningNamesTheMembersNoAgentIsLiveFor(t *testing.T) {
 
 	core := teamNamed(read.Running(t.Context()), "core")
 	if len(core.Members) != 2 {
-		t.Fatalf("core's members = %+v, want the definition's two", core.Members)
+		t.Fatalf("core's members = %+v, want the template's two", core.Members)
 	}
 	if !slices.Equal(core.NotUp, []string{"builder"}) {
 		t.Fatalf("core's not_up = %v, want only builder (the lead is live)", core.NotUp)

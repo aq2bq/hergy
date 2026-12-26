@@ -16,13 +16,13 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
-// PromptReader reads recorded bodies and the live teams of one definition. It
+// PromptReader reads recorded bodies and the live team instances of one template. It
 // never sends or records a prompt.
 type PromptReader interface {
-	// PromptRuns is every team of one definition that runs, in Rex's order.
+	// PromptRuns is every team instance of one template that runs, in Rex's order.
 	PromptRuns(project domainplace.Project, template, place string) ([]display.PromptRun, error)
-	// PromptHistory is the recorded body of one member of the team named by
-	// running. The team is chosen by promptsFor; this reads the record and says
+	// PromptHistory is the recorded body of one member of the team instance named by
+	// running. The team instance is chosen by promptsFor; this reads the record and says
 	// whether the member is live.
 	PromptHistory(project domainplace.Project, template, place, member, running string) (display.PromptHistory, error)
 }
@@ -70,16 +70,16 @@ func (s *Server) apiPromptComparison(w http.ResponseWriter, r *http.Request) {
 	apiAnswer(w, out, refusal)
 }
 
-// promptAsk is one question to the assembly owner: the definition and the draft
-// (with the person's pick of a running team), and, for a caller that already
-// read them, the catalog and definition.
+// promptAsk is one question to the assembly owner: the template and the draft
+// (with the person's pick of a running team instance), and, for a caller that already
+// read them, the catalog and template.
 type promptAsk struct {
 	In promptComparisonIn
-	// WithRuns reads the live teams and decides the name. The check of a draft
+	// WithRuns reads the live team instances and decides the name. The check of a draft
 	// that is not saved yet has none.
 	WithRuns bool
 	// Cat and Def are what the caller already built (the check's overlay): the
-	// owner assembles with them instead of reading the definition again.
+	// owner assembles with them instead of reading the template again.
 	Cat      *catalog.Catalog
 	Template *templatefile.File
 	// Worker asks for one worker's preview (a hire's text) instead of members.
@@ -94,7 +94,7 @@ type promptText struct {
 }
 
 // promptBuilt is what the owner answers: the name and why, the built texts, and
-// the catalog and definition the caller may need for its own readings (the
+// the catalog and template the caller may need for its own readings (the
 // comparison's problem gate).
 type promptBuilt struct {
 	Names app.ResourcePromptNames
@@ -166,7 +166,7 @@ func (s *Server) promptRuns(project domainplace.Project, template, place string)
 }
 
 // legacyHistory is the answer's history shape from the name facts and the
-// record: the answer keeps its fields while the team's choice moved to the owner.
+// record: the answer keeps its fields while the team instance's choice moved to the owner.
 func legacyHistory(names app.ResourcePromptNames, readerOK, asked bool, history display.PromptHistory, readErr error) display.PromptHistory {
 	out := display.PromptHistory{Runs: names.Runs, Selected: names.Selected}
 	// The comparison always sends an array of runs, even without a live reading.
@@ -230,7 +230,7 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 	}
 	out.PromptHistory = legacyHistory(built.Names, readerOK, asked, history, readErr)
 	if built.Cat != nil {
-		report := check.Team(check.TeamInput{Catalog: built.Cat, Name: in.Name, Layer: in.Place.Layer(), Ops: body.ops})
+		report := check.InspectTemplate(check.TemplateInput{Catalog: built.Cat, Name: in.Name, Layer: in.Place.Layer(), Ops: body.ops})
 		out.Problems = t2FigureProblems(report.Problems, built.Cat.Display(built.Cat.TeamYAML(in.Name, in.Place.Layer())))
 		for _, p := range out.Problems {
 			if p.Sev == "err" {

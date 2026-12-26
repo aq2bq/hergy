@@ -25,7 +25,7 @@ type Inspection struct {
 
 // Checked is the checker's complete result before transport projection.
 type Checked struct {
-	Team                 check.TeamReport
+	Team                 check.TemplateReport
 	Document             check.DocReport
 	Profiles             []settings.Problem
 	Effect               *check.EffectReport
@@ -83,13 +83,13 @@ func (s Scope) checkTemplate(in Inspection) (Checked, *Failure) {
 		out.Edited = in.Text
 		out.Catalog = cat
 	}
-	out.Team = check.Team(check.TeamInput{Catalog: cat, Name: in.Name, Layer: in.Place.Layer()})
+	out.Team = check.InspectTemplate(check.TemplateInput{Catalog: cat, Name: in.Name, Layer: in.Place.Layer()})
 	out.Template, _ = cat.Template(in.Name, in.Place.Layer())
 	if out.Template != nil {
-		out.Size = check.TeamSizeChars(cat, out.Template)
+		out.Size = check.TemplateSizeChars(cat, out.Template)
 	}
 	if in.Effect != nil {
-		report := check.TeamEffect(check.TeamInput{Catalog: s.Catalog, Name: in.Name, Layer: in.Place.Layer(), Ops: in.Ops}, *in.Effect)
+		report := check.TemplateEffect(check.TemplateInput{Catalog: s.Catalog, Name: in.Name, Layer: in.Place.Layer(), Ops: in.Ops}, *in.Effect)
 		out.Effect = &report
 	}
 	return out, nil

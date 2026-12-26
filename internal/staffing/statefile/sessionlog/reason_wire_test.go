@@ -9,7 +9,7 @@ import (
 )
 
 func TestSessionlogKeepsSavedReasons(t *testing.T) {
-	team, err := domainname.ParseInstanceName("demo")
+	teamInstance, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,11 +43,11 @@ func TestSessionlogKeepsSavedReasons(t *testing.T) {
 				t.Fatal(err)
 			}
 			log := At(dir)
-			records, err := log.Read(team)
+			records, err := log.Read(teamInstance)
 			if err != nil || len(records) != 1 || records[0].Reason != tc.reason {
 				t.Fatalf("record = %+v, err = %v", records, err)
 			}
-			if err := log.append(team, records[0]); err != nil {
+			if err := log.append(teamInstance, records[0]); err != nil {
 				t.Fatal(err)
 			}
 			got, err := os.ReadFile(path)

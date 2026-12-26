@@ -45,7 +45,7 @@ test('＋メンバー waits for the headquarters\' roles, and takes the first on
     if (url.startsWith('/api/team/check')) return { problems: [] };
     return undefined;
   });
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await settle();
 
   const row = document.querySelector('.tdef');

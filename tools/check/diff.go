@@ -323,6 +323,9 @@ func specsFor(paths, specs []string) []string {
 }
 
 func changedScreen(path string) string {
+	if strings.HasPrefix(path, "internal/web/src/templates/") {
+		return "teams" // Browser routes and specs keep their existing names.
+	}
 	for _, screen := range []string{"profiles", "roles", "teams", "activity"} {
 		if strings.HasPrefix(path, "internal/web/src/"+screen+"/") ||
 			strings.HasPrefix(path, "internal/web/static/"+screen+"/") {

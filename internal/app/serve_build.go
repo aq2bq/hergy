@@ -69,8 +69,8 @@ func (a *Reader) pruneBuilds(read session) {
 	}
 	builds, unlock := a.builds.Lock()
 	defer unlock()
-	maps.DeleteFunc(builds, func(team domainname.InstanceName, _ serveBuild) bool {
-		_, found := read.ByInstance[team.String()]
+	maps.DeleteFunc(builds, func(teamInstance domainname.InstanceName, _ serveBuild) bool {
+		_, found := read.ByInstance[teamInstance.String()]
 		return !found
 	})
 }

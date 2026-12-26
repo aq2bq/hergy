@@ -127,7 +127,7 @@ func TestHQWithoutAReadingAnswers503(t *testing.T) {
 }
 
 // TestHQLaunchAcceptsOmittedNameAndOneWorkspaceChoice: the server derives an
-// omitted name from the definition, and a launch chooses either an existing or
+// omitted name from the template, and a launch chooses either an existing or
 // a new workspace (n-e3de).
 func TestHQLaunchAcceptsOmittedNameAndOneWorkspaceChoice(t *testing.T) {
 	f := newFixture(t)
@@ -227,7 +227,7 @@ func TestAScreenReadsOneProjectWithProject(t *testing.T) {
 		t.Fatalf("GET /api/team?project= answers %d: %s", resp.StatusCode, body)
 	}
 	if !strings.Contains(body, `"ledger"`) {
-		t.Fatalf("the other project's definition is not in the answer: %s", body)
+		t.Fatalf("the other project's template is not in the answer: %s", body)
 	}
 }
 
@@ -373,8 +373,8 @@ func TestTheBandSaysHowManyProjects(t *testing.T) {
 	}
 }
 
-// TestHQRunningCarriesWhyADefinitionCannotBeBuilt: a running team whose
-// definition does not build answers its reason in error (r-fc16), and that
+// TestHQRunningCarriesWhyATemplateCannotBeBuilt: a running team whose
+// template does not build answers its reason in error (r-fc16), and that
 // answer goes through the API, so openapi.yaml holds the field (n-e3de).
 func TestHQRunningCarriesWhyATemplateCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)

@@ -33,8 +33,8 @@ type InstanceDownPlan struct {
 
 // PlanInstanceDown plans closes from observations of owned launch panes. Explicit
 // members come first, then live workers, then the remaining visible panes.
-func PlanInstanceDown(team name.Seen, members []name.Seen, observed InstanceDownObservation, caller PaneRef) InstanceDownPlan {
-	named := downPanesInReportOrder(team, observed)
+func PlanInstanceDown(teamInstance name.Seen, members []name.Seen, observed InstanceDownObservation, caller PaneRef) InstanceDownPlan {
+	named := downPanesInReportOrder(teamInstance, observed)
 	visible := make(map[PaneRef]bool, len(named))
 	namedByName := make(map[name.Seen]PaneRef, len(named))
 	for _, entry := range named {
@@ -92,7 +92,7 @@ func PlanInstanceDown(team name.Seen, members []name.Seen, observed InstanceDown
 	return plan
 }
 
-func downPanesInReportOrder(team name.Seen, observed InstanceDownObservation) []PlannedPaneClose {
+func downPanesInReportOrder(teamInstance name.Seen, observed InstanceDownObservation) []PlannedPaneClose {
 	liveByPane := make(map[PaneRef]name.Seen)
 	for _, placement := range observed.LiveAtPaneRead {
 		if placement.Name.String() != "" && placement.Pane != "" {
@@ -107,13 +107,13 @@ func downPanesInReportOrder(team name.Seen, observed InstanceDownObservation) []
 		label, live := placement.Name, liveByPane[placement.Pane]
 		_, worker := observed.Hires[placement.Pane]
 		entry := PlannedPaneClose{Name: label, Pane: placement.Pane, Worker: worker, Stopped: live.String() == ""}
-		// Keep the old reporting order for panes in the team's named tabs.
+		// Keep the old reporting order for panes in the team instance's named tabs.
 		// A relabelled tab still holds owned panes, which are reported after them.
-		if tab == team || worker {
-			if !name.BelongsTo(label, team) {
+		if tab == teamInstance || worker {
+			if !name.BelongsTo(label, teamInstance) {
 				label = live
 			}
-			if name.BelongsTo(label, team) {
+			if name.BelongsTo(label, teamInstance) {
 				entry.Name = label
 				named = append(named, entry)
 				continue

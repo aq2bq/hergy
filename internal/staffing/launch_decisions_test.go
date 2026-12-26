@@ -12,7 +12,7 @@ import (
 )
 
 func TestPlanHireUsesTheSelectedMembersCurrentPurpose(t *testing.T) {
-	team, err := name.ParseInstanceName("demo")
+	teamInstance, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestPlanHireUsesTheSelectedMembersCurrentPurpose(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		label, err := team.Member(member)
+		label, err := teamInstance.Member(member)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -34,12 +34,12 @@ func TestPlanHireUsesTheSelectedMembersCurrentPurpose(t *testing.T) {
 			Workers: []settings.WorkerSlot{{From: raw, Purpose: purpose, Profile: raw + "-profile"}},
 		})
 	}
-	got := PlanHire(team, starts, "helper", "review", "demo-other")
+	got := PlanHire(teamInstance, starts, "helper", "review", "demo-other")
 	if got.Refusal() != 0 || got.Agent().String() != "demo-helper" || got.Worker().String() != "helper" ||
 		got.Hirer() != &starts[1] || got.Profile() != "other-profile" {
 		t.Fatalf("explicit hire = %+v", got)
 	}
-	ambiguous := PlanHire(team, starts, "helper", "review", "")
+	ambiguous := PlanHire(teamInstance, starts, "helper", "review", "")
 	if ambiguous.Refusal() != HireAmbiguousMember || !slices.Equal(ambiguous.Alternatives(), []name.ShortName{starts[0].Short, starts[1].Short}) {
 		t.Fatalf("ambiguous hire = %+v", ambiguous)
 	}
@@ -53,7 +53,7 @@ func TestPlanHireUsesTheSelectedMembersCurrentPurpose(t *testing.T) {
 		{"helper", "other-purpose", "", HireNoMemberForPurpose},
 		{"bad/name", "review", "", HireInvalidWorkerName},
 	} {
-		if got := PlanHire(team, starts, tc.worker, tc.purpose, tc.from); got.Refusal() != tc.want {
+		if got := PlanHire(teamInstance, starts, tc.worker, tc.purpose, tc.from); got.Refusal() != tc.want {
 			t.Errorf("hire %+v: refusal = %v, want %v", tc, got.Refusal(), tc.want)
 		}
 	}

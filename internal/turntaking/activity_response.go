@@ -40,11 +40,11 @@ type HumanResponses struct {
 	focus   []ActivityPane
 }
 
-// ActivityStall holds the latest observed time among the stalled team's crew.
+// ActivityStall holds the latest observed time among the stalled team instance's crew.
 type ActivityStall struct{ Latest time.Time }
 
 // Responses selects the crew members who need answers in roster order. The
-// legacy team question reads the first pane with the named node, while the
+// legacy team instance question reads the first pane with the named node, while the
 // individual questions use the current pane of each waiting member.
 func (j ActivityJudgement) Responses(members []ActivityObservation, panes []ActivityPane, orderedTemplate bool) HumanResponses {
 	var responses HumanResponses

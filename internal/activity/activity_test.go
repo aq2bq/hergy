@@ -60,7 +60,7 @@ func watchedAgo(d time.Duration) Watch { return Watch{At: now.Add(-d), Lower: tr
 func TestOfStates(t *testing.T) {
 	twoWay := graphOf([]string{"lead", "spec"},
 		[2]string{"human", "lead"}, [2]string{"lead", "human"}, [2]string{"spec", "human"})
-	// spec hands the turn to lead, not to the human: a stopped team that does
+	// spec hands the turn to lead, not to the human: a stopped team instance that does
 	// not wait for the human.
 	throughLead := graphOf([]string{"lead", "spec"},
 		[2]string{"human", "lead"}, [2]string{"lead", "human"}, [2]string{"spec", "lead"})
@@ -157,7 +157,7 @@ func TestOfStates(t *testing.T) {
 }
 
 // TestOfLowerBound: a state that was already there when the watching began reads
-// as a lower bound, so a person does not read "0 分" for a team that has been
+// as a lower bound, so a person does not read "0 分" for a team instance that has been
 // stopped for hours (5.2). The node waiting for the human comes first.
 func TestOfLowerBound(t *testing.T) {
 	in := Input{
@@ -179,7 +179,7 @@ func TestOfLowerBound(t *testing.T) {
 	}
 }
 
-// TestOfNoAgents: a team with no live agent is stopped, with no last turn to
+// TestOfNoAgents: a team instance with no live agent is stopped, with no last turn to
 // name and no length at all: nothing has been running, so any time would be made
 // up (N4). The design names no state for it; it is not working, and nothing
 // waits for the human.
@@ -231,7 +231,7 @@ func TestOfUnknownLength(t *testing.T) {
 
 // TestTeamHired: a live agent that is no node of the graph is handed over as one
 // of the hired workers, by the herdr name herdr knows it by and in a fixed order,
-// so the team screen lists each under the member that hired it (3.2). It stays
+// so the team instance screen lists each under the member that hired it (3.2). It stays
 // out of the graph's nodes.
 func TestTeamHired(t *testing.T) {
 	got := Of(Input{
@@ -261,8 +261,8 @@ func TestTeamHired(t *testing.T) {
 }
 
 // TestOfWorkerAgent: an agent that is no node of the graph (a hired worker)
-// counts for whether the team works, and stands in the line by its herdr name,
-// so a team whose only working agent is a worker does not read as stopped.
+// counts for whether the team instance works, and stands in the line by its herdr name,
+// so a team instance whose only working agent is a worker does not read as stopped.
 func TestOfWorkerAgent(t *testing.T) {
 	got := Of(Input{
 		Instance: fixtureSeen("demo"),
@@ -284,30 +284,30 @@ func TestOfWorkerAgent(t *testing.T) {
 	}
 }
 
-// TestSort: the teams waiting for a human come first, the one waiting longest
+// TestSort: the team instances waiting for a human come first, the one waiting longest
 // first, then the stopped ones, then the working ones (5.2).
 func TestSort(t *testing.T) {
-	teams := []Instance{
+	teamInstances := []Instance{
 		{Name: fixtureSeen("working"), State: turntaking.TeamWorking},
 		{Name: fixtureSeen("stopped-short"), State: turntaking.Stalled, Stalled: time.Minute},
 		{Name: fixtureSeen("answer"), State: turntaking.WaitingAnswer, Stalled: 2 * time.Minute},
 		{Name: fixtureSeen("turn"), State: turntaking.WaitingTurn, Stalled: 30 * time.Minute},
 		{Name: fixtureSeen("stopped-long"), State: turntaking.Stalled, Stalled: time.Hour},
 	}
-	Sort(teams)
+	Sort(teamInstances)
 	want := []string{"turn", "answer", "stopped-long", "stopped-short", "working"}
 	for i, name := range want {
-		if teams[i].Name.String() != name {
-			t.Errorf("teams[%d] = %q, want %q (order: %v)", i, teams[i].Name, name, names(teams))
+		if teamInstances[i].Name.String() != name {
+			t.Errorf("teams[%d] = %q, want %q (order: %v)", i, teamInstances[i].Name, name, names(teamInstances))
 		}
 	}
 }
 
-// names is the order of the teams, for a failure message.
-func names(teams []Instance) []string {
-	out := make([]string, 0, len(teams))
-	for _, team := range teams {
-		out = append(out, team.Name.String())
+// names is the order of the team instances, for a failure message.
+func names(teamInstances []Instance) []string {
+	out := make([]string, 0, len(teamInstances))
+	for _, teamInstance := range teamInstances {
+		out = append(out, teamInstance.Name.String())
 	}
 	return out
 }
@@ -385,13 +385,13 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 }
 
 func TestResponseOrderWithoutTemplateMatchesTheObservedNodeList(t *testing.T) {
-	team := Of(Input{Instance: name.Observe("demo"), Agents: []Agent{
+	teamInstance := Of(Input{Instance: name.Observe("demo"), Agents: []Agent{
 		{Node: name.Observe("a"), Agent: name.Observe("demo-a"), Status: "blocked", Seq: 1},
 		{Node: name.Observe("b"), Agent: name.Observe("demo-b"), Status: "blocked", Seq: 2},
 	}})
-	if len(team.Nodes) != 2 || len(team.Responses.Waiting) != 2 ||
-		team.Nodes[0].Name != "b" || team.Responses.Waiting[0].Member != team.Nodes[0].Name ||
-		team.Responses.Waiting[1].Member != team.Nodes[1].Name {
-		t.Fatalf("node order = %+v, response order = %+v", team.Nodes, team.Responses.Waiting)
+	if len(teamInstance.Nodes) != 2 || len(teamInstance.Responses.Waiting) != 2 ||
+		teamInstance.Nodes[0].Name != "b" || teamInstance.Responses.Waiting[0].Member != teamInstance.Nodes[0].Name ||
+		teamInstance.Responses.Waiting[1].Member != teamInstance.Nodes[1].Name {
+		t.Fatalf("node order = %+v, response order = %+v", teamInstance.Nodes, teamInstance.Responses.Waiting)
 	}
 }

@@ -1,5 +1,5 @@
 import {expect, test} from 'bun:test';
-import {originLines} from '../src/teams/canvas/prompt-origins';
+import {originLines} from '../src/templates/canvas/prompt-origins';
 const segment=(kind,text,name=kind)=>({kind,text,origin:{kind,name,place:'project',path:`roles/${name}.md`}});
 
 test('origin ranges preserve bytes, inline kinds and newline boundaries without marking template or actor',()=>{

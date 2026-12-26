@@ -7,7 +7,7 @@ import (
 )
 
 // Preamble is what hergy puts before a bootstrap prompt it hands again: that the
-// team's definition changed, what changed, and that the prompt is the one to
+// team instance's template changed, what changed, and that the prompt is the one to
 // follow from now on while the work and conversation continue (d-36ef). A send
 // with nothing changed gets no preamble, so a plain reprompt reads as before.
 func Preamble(changes []DeliveryChange) i18n.AgentText {

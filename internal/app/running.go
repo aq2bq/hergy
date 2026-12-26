@@ -25,28 +25,28 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// RunningInstance is one running team with its team template built: what hergy
-// status lists and what the activity screen shows. Broken says why a definition
-// that cannot be built could not be, in the words hergy status writes; the team
-// is still listed then, so one such team does not hide the rest.
+// RunningInstance is one running team instance with its team template built: what hergy
+// status lists and what the activity screen shows. Broken says why a template
+// that cannot be built could not be, in the words hergy status writes; the team instance
+// is still listed then, so one such team instance does not hide the rest.
 type RunningInstance struct {
 	state staffingfile.Reading
-	// Name is the team's registered name.
+	// Name is the team instance's registered name.
 	Name domainname.Seen
-	// Definition is the team template named in the saved run state. It differs from Name for a team booted with --as.
+	// Template is the team template named in the saved run state. It differs from Name for a team instance booted with --as.
 	Template string
-	// Built is the built definition: its graph, its members and its workers.
-	// nil when the definition cannot be built.
+	// Built is the built template: its graph, its members and its workers.
+	// nil when the template cannot be built.
 	Built *Resolved
-	// Broken is why the definition cannot be built, as hergy status's 詳細 line
+	// Broken is why the template cannot be built, as hergy status's 詳細 line
 	// reads. Empty when it builds.
 	Broken string
-	// Elsewhere says the definition is not in its project's catalog at all.
+	// Elsewhere says the template is not in its project's catalog at all.
 	Elsewhere bool
 	// Project is the registered project. Catalog is the reading of that
 	// project used by the delivery check and the opened part.
 	Project domainplace.Project
-	// Place is the definition's layer: "local" for a project's definition,
+	// Place is the template's layer: "local" for a project's template,
 	// "global" for one started in a project from the global layer.
 	Place       domainplace.Place
 	ProjectName string
@@ -58,13 +58,13 @@ type RunningInstance struct {
 	TabID string
 }
 
-// readRunningInstances reads this machine's running teams and builds each one's team
-// definition. It is the one reading hergy status and the activity screen call
-// (6 A1), so the two cannot disagree about which teams are running, which
-// definition a team was booted from, or why one's definition does not read.
+// readRunningInstances reads this machine's running team instances and builds each one's team instance
+// template. It is the one reading hergy status and the activity screen call
+// (6 A1), so the two cannot disagree about which team instances are running, which
+// template a team instance was booted from, or why one's template does not read.
 //
 // The reading of Agent is handed in rather than done here, so one snapshot can
-// be used for all the team lookups in this answer.
+// be used for all the team instance lookups in this answer.
 func readRunningInstances(env environment.Env, read session) []RunningInstance {
 	cat := env.Catalog(source.Disk{})
 	view := ProjectView{Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()), Env: env, Cat: cat}
@@ -133,9 +133,9 @@ func buildRunningInstances(views []ProjectView, read session, build teamBuild) [
 		cat, r, err := build(view.Cat, entry)
 		one.Catalog = cat
 		if err != nil {
-			// A definition that does not read is not this reading's failure: the
-			// row says why in the definition's own words (2.2), as hergy status
-			// says it, so the reason is kept on the team rather than returned.
+			// A template that does not read is not this reading's failure: the
+			// row says why in the template's own words (2.2), as hergy status
+			// says it, so the reason is kept on the team instance rather than returned.
 			one.Broken = brokenInstanceLine(view.Env, err)
 			one.Elsewhere = errors.Is(err, catalog.ErrNotFound)
 			out = append(out, one)
@@ -158,7 +158,7 @@ func projectOf(entry staffingrex.Running, views []ProjectView) (ProjectView, boo
 	return ProjectView{}, false
 }
 
-// brokenInstanceLine is a definition read failure as the status result presents it.
+// brokenInstanceLine is a template read failure as the status result presents it.
 func brokenInstanceLine(env environment.Env, err error) string {
 	if readErr, ok := errors.AsType[*catalog.ReadError](err); ok {
 		return check.BreakLine(env.Display, readErr.Path, err)
@@ -166,15 +166,15 @@ func brokenInstanceLine(env environment.Env, err error) string {
 	return strings.Join(strings.Fields(err.Error()), " ")
 }
 
-// judgeOf derives the live state of one team from a snapshot.
+// judgeOf derives the live state of one team instance from a snapshot.
 func judgeOf(one RunningInstance, read session, now time.Time) judgedInstance {
 	var graph *settings.Graph
 	agents := agentsOf(read, one.Name)
 	if one.Built != nil {
 		graph = one.Built.Instance.Template.Graph
 	} else {
-		// The definition is the thing that could not be read, so the graph here
-		// is made of the team's live agents alone: the row and the right-hand
+		// The template is the thing that could not be read, so the graph here
+		// is made of the team instance's live agents alone: the row and the right-hand
 		// column then name the members that are really there, by the short name
 		// hergy gave them, rather than showing nothing at all (2.2).
 		graph = nil
@@ -190,7 +190,7 @@ func judgeOf(one RunningInstance, read session, now time.Time) judgedInstance {
 	}), turn: turn}
 }
 
-// agentsOf is one team's live agents as the judgement reads them: the name Rex
+// agentsOf is one team instance's live agents as the judgement reads them: the name Rex
 // knows each by, the node it stands for when the graph names it, its state and
 // its state_change_seq.
 func agentsOf(read session, name domainname.Seen) []activity.Agent {

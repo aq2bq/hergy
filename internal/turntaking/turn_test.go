@@ -125,17 +125,17 @@ func requireResult(t *testing.T, got *turnResult, kind TurnResultKind) *turnResu
 	return got
 }
 
-func requireDisplay(t *testing.T, team *Instance, holder, from string, why OutsideReason) {
+func requireDisplay(t *testing.T, teamInstance *Instance, holder, from string, why OutsideReason) {
 	t.Helper()
-	d := team.DisplayTurn()
+	d := teamInstance.DisplayTurn()
 	if d.Holder.Label() != holder || d.From.Label() != from || d.Why != why {
 		t.Fatalf("display = %s from %s (%s), want %s from %s (%s)", d.Holder.Label(), d.From.Label(), d.Why, holder, from, why)
 	}
 }
 
-func requireWaits(t *testing.T, team *Instance, want ...string) {
+func requireWaits(t *testing.T, teamInstance *Instance, want ...string) {
 	t.Helper()
-	if got := team.Awaiting(); !slices.Equal(got, want) {
+	if got := teamInstance.Awaiting(); !slices.Equal(got, want) {
 		t.Fatalf("awaiting = %v, want %v", got, want)
 	}
 }

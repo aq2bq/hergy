@@ -8,7 +8,7 @@ import "slices"
 type Ledger struct {
 	// Write is the name of a gy write, as the first two words of its why: "req
 	// approve", "question close", or "question to human" for a question whose
-	// decider is no member of the team.
+	// decider is no member of the team template.
 	Write string
 	// Members are the member names allowed to make the write, in the order the
 	// line writes them. A worker's name cannot be here: a worker takes no rules.
@@ -17,7 +17,7 @@ type Ledger struct {
 
 // ledgerWrites is the writes ledger: may name. The first ten are gy's own write
 // names (the first two words of the why a write carries); questionToHuman is
-// opening a question whose decider is no member of the team (spec-ledger).
+// opening a question whose decider is no member of the team template (spec-ledger).
 var ledgerWrites = []string{
 	"req add",
 	"req approve",
@@ -33,8 +33,8 @@ var ledgerWrites = []string{
 }
 
 // The two writes a question needs, told apart by its decider: QuestionAdd is a
-// question whose decider is a member of the team, and QuestionToHuman is one
-// whose decider is nobody in the team (the human, or outside it). A definition's
+// question whose decider is a member of the team template, and QuestionToHuman is one
+// whose decider is nobody in the team template (the human, or outside it). A template's
 // ledger: may name either.
 const (
 	QuestionAdd     = "question add"
@@ -46,7 +46,7 @@ func AllowsLedgerWrite(name string) bool {
 	return slices.Contains(ledgerWrites, name)
 }
 
-// LedgerWrites returns the names a definition may use, in display order.
+// LedgerWrites returns the names a template may use, in display order.
 func LedgerWrites() []string { return slices.Clone(ledgerWrites) }
 
 // Allows reports whether the rule permits this member to make its write.

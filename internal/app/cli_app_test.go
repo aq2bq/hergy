@@ -11,11 +11,11 @@ import (
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source" // TestNewUpDryPassesWithNoRoleAnywhere: with neither place holding a role or a
-	// profile, hergy new writes the starter ones, and the definition it wrote runs
+	// profile, hergy new writes the starter ones, and the template it wrote runs
 	// through up --dry as it is (ac-b0ca, r-54b8).
 	// TestNewLeavesTheRolesAndProfilesAlreadyThere: a role document or a profile
 	// either place already holds is chosen from, not written again into the place
-	// the definition goes to: hergy new says which roles and profiles to write in
+	// the template goes to: hergy new says which roles and profiles to write in
 	// team.yaml, and the next step is validate (r-54b8, d-86b1).
 )
 
@@ -29,7 +29,7 @@ func TestNewUpDryPassesWithNoRoleAnywhere(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	if got := mustRun(t, "up", "demo", "--dry"); !strings.HasSuffix(got, "next: up demo\n") {
-		t.Fatalf("up --dry of the definition new wrote does not end with its next step:\n%s", got)
+		t.Fatalf("up --dry of the template new wrote does not end with its next step:\n%s", got)
 	}
 }
 
@@ -146,7 +146,7 @@ func TestNewWritesTheProfileTheStarterTeamNames(t *testing.T) {
 		t.Errorf("the starter team.yaml does not name the profile:\n%s", got)
 	}
 	if got := mustRun(t, "validate"); !strings.Contains(got, "problems: 0\n") {
-		t.Fatalf("validate found a problem in the definition new wrote:\n%s", got)
+		t.Fatalf("validate found a problem in the template new wrote:\n%s", got)
 	}
 }
 
@@ -206,7 +206,7 @@ func TestValidateWarnsAboutThePlacesHergyNoLongerReads(t *testing.T) {
 			},
 		},
 		{
-			name: "a role document left in the definition's folder",
+			name: "a role document left in the template's folder",
 			key:  "validate.old_team_role",
 			args: []any{".hergy/teams/demo/roles/keep.yaml", ".hergy/roles/keep.md"},
 			write: func(t *testing.T, f *fixture) {
@@ -241,7 +241,7 @@ func TestValidateWarnsAboutThePlacesHergyNoLongerReads(t *testing.T) {
 
 // TestValidateNamesEveryPlaceItLookedForARoleDocument: a missing role document
 // names every place it was looked for, in the one order a name is looked up
-// (spec/32 D2). A person moving a definition over sees both, rather than one
+// (spec/32 D2). A person moving a template over sees both, rather than one
 // place that may already hold the file.
 func TestValidateNamesEveryPlaceItLookedForARoleDocument(t *testing.T) {
 	f := newFixture(t)
@@ -306,7 +306,7 @@ func TestValidateNamesTheFileAndMemberForATemplateMissingADoor(t *testing.T) {
 	}
 }
 
-// TestValidatePrintsOnePromptBreakAtATime: a definition whose two members have no
+// TestValidatePrintsOnePromptBreakAtATime: a template whose two members have no
 // role document stops, and hergy validate prints the first stop alone with a
 // problems count of one, as it always has, while a check hands over one stop for
 // each member so a screen shows them all at once (N1).
@@ -348,7 +348,7 @@ func TestLsShape(t *testing.T) {
 }
 
 // TestNoOutputNamesTheLayer: the layer is hergy's own word and a person reads
-// where a definition is by its path, so no command names the layer (I11, 段 7).
+// where a template is by its path, so no command names the layer (I11, 段 7).
 func TestNoOutputNamesTheLayer(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
@@ -408,7 +408,7 @@ func TestSharedAgreementIsNotReadAndStops(t *testing.T) {
 			cat := catalog.New(filepath.Join(f.cfg, "hergy"), filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path })
 			r, err := ReadTemplate(cat, projectPath(f.proj), "demo", "")
 			if err != nil {
-				t.Fatalf("the definition does not read: %v", err)
+				t.Fatalf("the template does not read: %v", err)
 			}
 			for _, start := range r.Starts {
 				if sharedID.MatchString(start.Prompt) || strings.Contains(start.Prompt, "全員が読む") {
@@ -427,7 +427,7 @@ func TestSharedAgreementIsNotReadAndStops(t *testing.T) {
 					t.Errorf("%v succeeded with the shared agreement left", argv)
 					continue
 				}
-				for _, want := range []string{shown, "teams/<definition>/agreement.md", "roles/<role>.md"} {
+				for _, want := range []string{shown, "teams/<template>/agreement.md", "roles/<role>.md"} {
 					if !strings.Contains(stderr, want) {
 						t.Errorf("%v does not name %q:\n%s", argv, want, stderr)
 					}
@@ -438,7 +438,7 @@ func TestSharedAgreementIsNotReadAndStops(t *testing.T) {
 			if code == 0 {
 				t.Fatal("up --dry --lang ja did not stop on the shared agreement")
 			}
-			for _, want := range []string{"<definition>", "<role>"} {
+			for _, want := range []string{"<template>", "<role>"} {
 				if !strings.Contains(stderr, want) {
 					t.Errorf("the English sentence does not read %q:\n%s", want, stderr)
 				}
@@ -691,9 +691,9 @@ func TestNotFoundTeamWithoutCandidatesHasNoNext(t *testing.T) {
 	}
 }
 
-// TestUpWithoutANameCountsTheProjectsDefinitions: a name that is omitted reads
-// the project's definitions only, so the number the stop reports is the project's
-// (0 here), while a definition outside the project is still a candidate (D1,
+// TestUpWithoutANameCountsTheProjectsTemplates: a name that is omitted reads
+// the project's templates only, so the number the stop reports is the project's
+// (0 here), while a template outside the project is still a candidate (D1,
 // spec/35).
 func TestUpWithoutANameCountsTheProjectsTemplates(t *testing.T) {
 	f := newFixture(t)
@@ -701,28 +701,28 @@ func TestUpWithoutANameCountsTheProjectsTemplates(t *testing.T) {
 		"version: 1\ndescription: a description for the test\nmembers:\n  - name: a\n    role: lead\n    profile: claude-default\n")
 	_, stderr, code := run("up")
 	if code == 0 {
-		t.Fatal("up without a name succeeded with no project definition")
+		t.Fatal("up without a name succeeded with no project template")
 	}
 	want := i18n.Tf("error.team_count_candidates", 0, "g")
 	if !strings.Contains(stderr, want) {
-		t.Fatalf("up without a name does not count the project's definitions:\n%s", stderr)
+		t.Fatalf("up without a name does not count the project's templates:\n%s", stderr)
 	}
 	if !strings.Contains(stderr, "next: up g\n") {
 		t.Fatalf("up without a name does not offer the one candidate:\n%s", stderr)
 	}
 }
 
-// TestUpWithoutAnyDefinitionSaysHowToMakeOne: with no definition anywhere, the
+// TestUpWithoutAnyTemplateSaysHowToMakeOne: with no template anywhere, the
 // stop says there are none and names the next command (D1, spec/35).
 func TestUpWithoutAnyTemplateSaysHowToMakeOne(t *testing.T) {
 	newFixture(t)
 	_, stderr, code := run("up")
 	if code == 0 {
-		t.Fatal("up without a name succeeded with no definitions")
+		t.Fatal("up without a name succeeded with no templates")
 	}
 	want := i18n.T("error.team_count_none") + "\n" + i18n.Tf("next", "new <name>")
 	if !strings.Contains(stderr, want) {
-		t.Fatalf("up without any definition does not say how to make one:\n%s", stderr)
+		t.Fatalf("up without any template does not say how to make one:\n%s", stderr)
 	}
 }
 func TestJSONNeedsDry(t *testing.T) {
@@ -804,9 +804,9 @@ func TestLayerFlagsAreGone(t *testing.T) {
 	}
 }
 
-// TestValidateWarnsAboutAHiddenGlobalDefinition: a global definition that a
-// project definition of the same name hides is warned about, where a person
-// reading the global file finds it (段 3); the project's own definition is the
+// TestValidateWarnsAboutAHiddenGlobalTemplate: a global template that a
+// project template of the same name hides is warned about, where a person
+// reading the global file finds it (段 3); the project's own template is the
 // one hergy uses (I11).
 func TestValidateWarnsAboutAHiddenGlobalTemplate(t *testing.T) {
 	f := newFixture(t)
@@ -818,7 +818,7 @@ func TestValidateWarnsAboutAHiddenGlobalTemplate(t *testing.T) {
 	out := mustRun(t, "validate")
 	want := "warning: a team template with this name is also in the project, so this one is not used (demo)"
 	if !strings.Contains(out, want) {
-		t.Fatalf("validate does not warn about the hidden global definition:\n%s", out)
+		t.Fatalf("validate does not warn about the hidden global template:\n%s", out)
 	}
 }
 
@@ -1179,7 +1179,7 @@ func TestCheatAIIsEnglishWhateverLang(t *testing.T) {
 	}
 }
 
-// TestLsWithoutHerdrShowsOnlyDefinitions: when herdr cannot be read (outside
+// TestLsWithoutHerdrShowsOnlyTemplates: when herdr cannot be read (outside
 // herdr), ls shows the team templates and no running teams.
 func TestLsWithoutHerdrShowsOnlyTemplates(t *testing.T) {
 	newFixture(t)
@@ -1207,7 +1207,7 @@ func TestLsSaysWhenANameIsAlsoOutsideTheProject(t *testing.T) {
 		t.Fatalf("ls does not say the name is also outside the project:\n%s", got)
 	}
 	if !strings.Contains(got, "  path: .hergy/teams/demo/team.yaml\n") {
-		t.Fatalf("ls does not read the project's definition:\n%s", got)
+		t.Fatalf("ls does not read the project's template:\n%s", got)
 	}
 }
 

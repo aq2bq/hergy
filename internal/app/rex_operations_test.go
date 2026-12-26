@@ -218,7 +218,7 @@ func TestRexStatusAndActivityShareTurnJudgement(t *testing.T) {
 	list := reader.List(t.Context())
 	doc, ok := reader.One(t.Context(), "demo")
 	if len(list.Items) != 1 || list.Items[0].Error == "" || !ok || len(doc.Nodes) == 0 {
-		t.Fatalf("broken definition disappeared: %+v / %+v", list, doc)
+		t.Fatalf("broken template disappeared: %+v / %+v", list, doc)
 	}
 }
 
@@ -540,7 +540,7 @@ func TestRexCLIStartAndDownHaveNoPerMemberProvenance(t *testing.T) {
 			}
 			records, err := log.Read()
 			if err != nil || len(records) != 1 || records[0].TeamYAML != filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml") {
-				t.Fatalf("launch definition was not recorded: %+v, %v", records, err)
+				t.Fatalf("launch template was not recorded: %+v, %v", records, err)
 			}
 			for _, operation := range []string{out, mustRun(t, "down", "demo")} {
 				for _, unwanted := range []string{"role file:", "reads:", "member:"} {

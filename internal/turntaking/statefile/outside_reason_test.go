@@ -38,22 +38,22 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 				t.Fatalf("legacy read = %+v, %v", legacy, err)
 			}
 			legacy.Roster = LegacyRoster{Launch: "launch", Name: "fixture", ReadAt: at}
-			team, err := ImportLegacy(*legacy)
+			teamInstance, err := ImportLegacy(*legacy)
 			if err != nil {
 				t.Fatal(err)
 			}
-			record := team.Record()
-			if got := team.DisplayTurn().Why; got != tc.reason {
+			record := teamInstance.Record()
+			if got := teamInstance.DisplayTurn().Why; got != tc.reason {
 				t.Fatalf("legacy reason = %q, want %q", got, tc.reason)
 			}
 			// A checkpoint carries a reason on log entries as well as the
 			// reason observed in an imported display.
 			record.Log[0].Reason = tc.reason
-			team, err = turntaking.Restore(record)
+			teamInstance, err = turntaking.Restore(record)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := Write(path, "fixture", team); err != nil {
+			if err := Write(path, "fixture", teamInstance); err != nil {
 				t.Fatal(err)
 			}
 			raw, err := os.ReadFile(path)

@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-// ActivityRow is one row of the list: the judgement of one team and what the wire
+// ActivityRow is one row of the list: the judgement of one team instance and what the wire
 // needs beside it.
 type ActivityRow struct {
 	Instance activity.Instance
@@ -25,10 +25,10 @@ type ActivityRow struct {
 	Workspace   ActivitySpace
 }
 
-// ActivityItems sorts the rows the way the screen lists them (2.2: the teams
+// ActivityItems sorts the rows the way the screen lists them (2.2: the team instances
 // waiting for a human first, then the stopped ones, then the working ones) and
 // turns them into the list's items, counting the band's two numbers on the way:
-// the running teams, and the members that are waiting for the human.
+// the running team instances, and the members that are waiting for the human.
 func ActivityItems(rows []ActivityRow) ([]ActivityItem, int, int) {
 	judged := make([]activity.Instance, len(rows))
 	byName := make(map[string]ActivityRow, len(rows))
@@ -66,7 +66,7 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 		Place:       row.Place.API(),
 		Workspace:   row.Workspace,
 	}
-	// いつから is left out for a working team and for one with no live agent
+	// いつから is left out for a working team instance and for one with no live agent
 	// (2.2): a working node has no moment to read, and there is no last turn.
 	if since := sinceOf(t); since != nil {
 		item.Summary.Since = since
@@ -75,8 +75,8 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 	return item
 }
 
-// ActivityTurnFrom is the tile's turn: the holder hergy's watcher keeps for this team
-// (r-bc26), or nil for a team the watcher has not seen.
+// ActivityTurnFrom is the tile's turn: the holder hergy's watcher keeps for this team instance
+// (r-bc26), or nil for a team instance the watcher has not seen.
 func ActivityTurnFrom(st *turntaking.DisplayReading) *ActivityTurn {
 	turn, ok := st.Meaning()
 	if !ok {
@@ -85,7 +85,7 @@ func ActivityTurnFrom(st *turntaking.DisplayReading) *ActivityTurn {
 	return &ActivityTurn{Holder: st.Holder, From: st.From, Why: TurnReasonCode(st.Why), Text: ActivityTurnText(turn)}
 }
 
-// sinceOf omits the time for a working team or when the start is unknown.
+// sinceOf omits the time for a working team instance or when the start is unknown.
 func sinceOf(t activity.Instance) *ActivitySince {
 	if t.Last == "" || t.State == turntaking.TeamWorking || t.At.IsZero() {
 		return nil
@@ -166,8 +166,8 @@ func questionFromScreen(kind turntaking.HumanQuestion, text string) string {
 	}
 }
 
-// docHired is a team's workers as the opened part shows them: the name without
-// the team's own prefix (X1, 2.5), the member that added it, and its title.
+// docHired is a team instance's workers as the opened part shows them: the name without
+// the team instance's own prefix (X1, 2.5), the member that added it, and its title.
 func docHired(t activity.Instance, teamName domainname.Seen, titles, from map[string]string) []ActivityNode {
 	out := make([]ActivityNode, 0, len(t.Hired))
 	for _, hired := range t.Hired {

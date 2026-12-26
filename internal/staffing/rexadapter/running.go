@@ -52,7 +52,7 @@ func MemberAgents(tabs []InstanceTab, name domainname.Seen) []domainname.Seen {
 	return out
 }
 
-// MemberPanes is the panes hergy named for one team in the tab labelled for it:
+// MemberPanes is the panes hergy named for one team instance in the tab labelled for it:
 // the panes that are still there after their agent ended (d-da92).
 func MemberPanes(tabs []InstanceTab, name domainname.Seen) []domainname.Seen {
 	var out []domainname.Seen
@@ -69,11 +69,11 @@ func MemberPanes(tabs []InstanceTab, name domainname.Seen) []domainname.Seen {
 	return out
 }
 
-// FindRunning returns the running team with this name.
+// FindRunning returns the running team instance with this name.
 func FindRunning(running []Running, name string) (Running, bool) {
-	for _, team := range running {
-		if team.Instance.String() == name {
-			return team, true
+	for _, teamInstance := range running {
+		if teamInstance.Instance.String() == name {
+			return teamInstance, true
 		}
 	}
 	return Running{}, false
@@ -103,7 +103,7 @@ func RunInWorkspace(runs []Running, workspace string) (Running, bool) {
 	return Running{}, false
 }
 
-// RunFromTemplate finds a visible run started from the selected definition.
+// RunFromTemplate finds a visible run started from the selected template.
 func RunFromTemplate(runs []Running, template domainplace.Project) (Running, bool) {
 	for _, run := range runs {
 		if run.State.Launch().TeamYAML.Compare(template) == domainplace.Same {

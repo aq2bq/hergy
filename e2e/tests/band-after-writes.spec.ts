@@ -148,8 +148,8 @@ test.describe('teams', () => {
     const named = (name: string) => rows.filter({ has: page.locator(`[data-name="${name}"]`) });
     await page.goto(`${app.base}/teams`); await ready(page);
 
-    // A new definition, saved: the starter's members take the profiles the
-    // places hold (r-54b8), and the save writes the definition's own files.
+    // A new template, saved: the starter's members take the profiles the
+    // places hold (r-54b8), and the save writes the template's own files.
     await page.locator('.list .hq-gh[data-place="project"] [data-act="new"]').first().click();
     const draft = page.locator('#view .tdef[data-name^="~new"]');
     await expect(draft).toHaveCount(1);
@@ -196,7 +196,7 @@ test.describe('teams', () => {
     await expect(page.locator('#view .tdef[data-name="band-copy"]')).toHaveCount(1);
     await agree(page, 'teams', rows);
 
-    // A delete of the definition the walk saved.
+    // A delete of the template the walk saved.
     const gone = page.locator('#view .tdef[data-name="band-new"]');
     await gone.locator('.sum').click();
     await gone.locator('.dacts [data-act="del"]').click();

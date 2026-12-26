@@ -93,7 +93,7 @@ func (f *fixture) writeTeam(t *testing.T, name, description string) {
 	f.write(t, filepath.Join("teams", name, "agreement.md"), "- このチームの約束。\n")
 }
 
-// teamYAML is the team.yaml of the fixture's demo definition.
+// teamYAML is the team.yaml of the fixture's demo template.
 func (f *fixture) teamYAML() string {
 	return filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
 }
@@ -181,7 +181,7 @@ func hrefs(body string) []string {
 	}
 }
 
-// TestNAV_O1_RootGoesToTheRunningScreenOrTheDefinitions: opening the server's own
+// TestNAV_O1_RootGoesToTheRunningScreenOrTheTemplates: opening the server's own
 // address lands on /teams with nothing running and on /activity with a team of
 // this project running, each with a 302 — not a 301, because which of the two it
 // is changes as teams come and go (spec-nav.md 1.3, spec-activity 2.1, S6).

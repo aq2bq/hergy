@@ -6,11 +6,11 @@ import (
 )
 
 // TestDescriptionPlaceholderIsWhatTheStarterWrites: the placeholder hergy validate
-// warns about (d-3cae) is the description line the starter team actually writes, so
+// warns about (d-3cae) is the description line the starter team template actually writes, so
 // the warning cannot drift from the file.
 func TestDescriptionPlaceholderIsWhatTheStarterWrites(t *testing.T) {
 	for lang, example := range DescriptionPlaceholder {
-		files, err := Team(lang)
+		files, err := Template(lang)
 		if err != nil {
 			t.Fatalf("Team(%q): %v", lang, err)
 		}

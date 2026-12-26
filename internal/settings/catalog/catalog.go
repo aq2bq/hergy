@@ -1,9 +1,9 @@
-// Package catalog is the one place a settings name is looked up: a team
-// definition and a profile. The layers are hers (I11): a name hergy resolves
+// Package catalog is the one place a settings name is looked up: a team template
+// template and a profile. The layers are hers (I11): a name hergy resolves
 // goes local first, then global, and the layer never leaves this package.
 //
 // A team template of the global layer reads the project's profiles too (K1):
-// there is one way to a name, so a definition carried from one project to
+// there is one way to a name, so a template carried from one project to
 // another reads what the project it stands in carries.
 package catalog
 
@@ -58,8 +58,8 @@ type Catalog struct {
 	// (C5): a screen checks a draft that removes a document, so the reading has
 	// to see the removal before it is written. Without adds one.
 	hidden map[string]bool
-	// held is the parsed readings every catalog of one reader shares: a team
-	// definition read for one request is the same value the next request draws
+	// held is the parsed readings every catalog of one reader shares: a team template
+	// template read for one request is the same value the next request draws
 	// from, until a file it was read from changes (d-e00b). A catalog is copied
 	// by value (With), so the map stands behind a pointer.
 	held *heldReadings
@@ -143,7 +143,7 @@ func (c *Catalog) parseProfiles(text, path string) (map[string]settings.Profile,
 // any other path reads from disk, and a file that is not there yet reads as the
 // text, exactly as an edit of a file that is not there yet.
 //
-// Calls add up: a screen that is checking two files at once (a definition's
+// Calls add up: a screen that is checking two files at once (a template's
 // role changed, and the new role's document) overlays both, and both read back.
 // Overlaying the same path twice takes the later text. The receiver is left as
 // it was; the returned catalog carries the texts.
@@ -311,8 +311,8 @@ func (c *Catalog) hasFile(path string) bool {
 }
 
 // ErrNotFound says a team template name has none: in the layer asked for, or
-// in either one. A caller that has to tell "no such definition" from "a
-// definition that does not read" asks errors.Is.
+// in either one. A caller that has to tell "no such template" from "a
+// template that does not read" asks errors.Is.
 var ErrNotFound = errors.New("no team template")
 
 // notFoundError is a not-found message: the text a person reads, and the
@@ -324,7 +324,7 @@ func (e notFoundError) Is(target error) bool { return target == ErrNotFound }
 
 // ReadError is a team.yaml that is there but does not read: which file, and why.
 // A caller that shows the reason where a person reads it (status, for a running
-// team whose definition does not read) takes the path from here.
+// team template whose template does not read) takes the path from here.
 type ReadError struct {
 	Path string
 	Err  error
@@ -345,7 +345,7 @@ func (c *Catalog) LayerDir(layer string) string {
 	return c.globalDir
 }
 
-// TeamYAML is one layer's team.yaml for a definition name.
+// TeamYAML is one layer's team.yaml for a template name.
 func (c *Catalog) TeamYAML(name, layer string) string {
 	return filepath.Join(c.LayerDir(layer), "teams", name, "team.yaml")
 }
@@ -359,7 +359,7 @@ type Listing struct {
 	GlobalPath string
 }
 
-// EffectiveLayer resolves the listed definition in its available layers.
+// EffectiveLayer resolves the listed template in its available layers.
 func (r Listing) EffectiveLayer() domainplace.Selection {
 	return domainplace.Selection((settings.LayerPresence{Project: r.Local, Global: r.Global}).Resolve("global").Effective)
 }
@@ -398,9 +398,9 @@ func (c *Catalog) Templates() []Listing {
 // Template reads a team template by name. layer forces one layer ("local" or
 // "global", for a screen that shows one); empty means the one way, local first.
 // It is the read validate and the screens that show one layer take; a screen
-// reads by name alone (Read). A definition whose turns cannot hold does not read
+// reads by name alone (Read). A template whose turns cannot hold does not read
 // (I12a, I12b): it stops here, the way a file that does not read does.
-// DefinitionForEffect is the one reading that takes such a definition.
+// TemplateForEffect is the one reading that takes such a template.
 func (c *Catalog) Template(name, layer string) (*templatefile.File, error) {
 	return c.template(name, layer, readStops)
 }
@@ -408,15 +408,15 @@ func (c *Catalog) Template(name, layer string) (*templatefile.File, error) {
 // TemplateForEffect reads a team template the way a screen's card needs it:
 // one whose turns cannot hold is read with its graph rather than refused, because
 // the parts of a prompt a change would move are readable from a graph that stops
-// the definition (spec-teams 1.4.4, 監査 R11). check.TeamEffect reads the two
+// the template (spec-team templates 1.4.4, 監査 R11). check.TeamEffect reads the two
 // views of a change through this, so a card shows the line a change takes away
-// even when the change itself is what stops the definition. Every command, and
-// every other reading of a definition, goes through Definition, which refuses.
+// even when the change itself is what stops the template. Every command, and
+// every other reading of a template, goes through Template, which refuses.
 func (c *Catalog) TemplateForEffect(name, layer string) (*templatefile.File, error) {
 	return c.template(name, layer, readForEffect)
 }
 
-// readMode is which reading a caller needs of a definition whose turns cannot
+// readMode is which reading a caller needs of a template whose turns cannot
 // hold: readStops refuses it, the way every command is stopped (I12a, I12b), and
 // readForEffect hands it back with its graph, for the parts of a prompt a change
 // moves (監査 R11).
@@ -465,7 +465,7 @@ func (c *Catalog) templateIn(name, layer string, mode readMode) (*templatefile.F
 	return c.readTemplate(name, chosen, chosenLayer, mode)
 }
 
-// defaultDefinition is what a missing name does: the single local definition, or
+// defaultTemplate is what a missing name does: the single local template, or
 // a list of candidates to choose from.
 func (c *Catalog) defaultTemplate(layer string, mode readMode) (*templatefile.File, error) {
 	switch layer {
@@ -488,9 +488,9 @@ func (c *Catalog) defaultTemplate(layer string, mode readMode) (*templatefile.Fi
 	return nil, c.candidates(layer)
 }
 
-// readDefinition reads one team.yaml with the profiles its layer reads. The
+// readTemplate reads one team.yaml with the profiles its layer reads. The
 // reading is held under a hash of everything it stands on — the team.yaml, the
-// two profiles files, and whether the team's agreement is there — so the next
+// two profiles files, and whether the team template's agreement is there — so the next
 // request with the same inputs parses nothing (d-e00b).
 func (c *Catalog) readTemplate(name, path, layer string, mode readMode) (*templatefile.File, error) {
 	text, err := c.readText(path)
@@ -515,7 +515,7 @@ func (c *Catalog) readTemplate(name, path, layer string, mode readMode) (*templa
 	return def, err
 }
 
-// definitionKey is the version of everything one definition's reading stands
+// templateKey is the version of everything one template's reading stands
 // on: its own text and place, the reading mode, the language (a reading that
 // stops carries a sentence in it), the two profiles files, and whether its
 // agreement.yaml is there.
@@ -532,11 +532,11 @@ func (c *Catalog) templateKey(name, path, layer string, mode readMode, text stri
 	return sha256.Sum256([]byte(b.String()))
 }
 
-// parseDefinition reads one team.yaml with the profiles its layer reads.
+// parseTemplate reads one team.yaml with the profiles its layer reads.
 func (c *Catalog) parseTemplate(name, path, layer string, mode readMode, text string) (*templatefile.File, error) {
-	// profiles.yaml must read before a definition does, so a team file is not
-	// read against names a broken profiles file hides. The names a definition
-	// writes are the check's business, not the reading's (spec-teams 1.9).
+	// profiles.yaml must read before a template does, so a team template file is not
+	// read against names a broken profiles file hides. The names a template
+	// writes are the check's business, not the reading's (spec-team templates 1.9).
 	if _, _, err := c.Profiles(); err != nil {
 		return nil, err
 	}
@@ -553,7 +553,7 @@ func (c *Catalog) parseTemplate(name, path, layer string, mode readMode, text st
 		var gerr *templateyaml.GraphError
 		if mode == readForEffect && def != nil && errors.As(err, &gerr) {
 			// The turns cannot hold, so every command stops on the sentence
-			// (I12a, I12b). The definition is handed back all the same, because
+			// (I12a, I12b). The template is handed back all the same, because
 			// the parts of a prompt a change moves are readable from it (監査
 			// R11).
 			return def, nil
@@ -583,7 +583,7 @@ func (c *Catalog) missing(name string) error {
 }
 
 // nextCommand is the command that moves a not-found error on: boot the one
-// candidate, or list the teams when the choice is not obvious.
+// candidate, or list the team templates when the choice is not obvious.
 func nextCommand(candidates []string) string {
 	if len(candidates) == 1 {
 		return "up " + candidates[0]
@@ -591,8 +591,8 @@ func nextCommand(candidates []string) string {
 	return "ls"
 }
 
-// candidates is what a missing name does when several definitions are there:
-// name one, with the ones there to choose from. The count is of the definitions
+// candidates is what a missing name does when several templates are there:
+// name one, with the ones there to choose from. The count is of the templates
 // a name would read (the project's), so it can be 0 while the list is not: a name
 // outside the project is a candidate, but a name that is omitted does not use it
 // (D1, spec/35).
@@ -625,7 +625,7 @@ func (c *Catalog) candidateNames() []string {
 	return names
 }
 
-// teamNames lists definition folders that have a team.yaml. Adding or removing
+// teamNames lists template folders that have a team.yaml. Adding or removing
 // that file does not change the teams/ directory's version, so the
 // flat-directory cache is not used here. ListedRows owns residual folders.
 func (c *Catalog) teamNames(dir string) []string {
@@ -691,15 +691,15 @@ func (c *Catalog) dirNames(dir string, read func() []string) []string {
 	return names
 }
 
-// ProjectProfileFile is the project's own profiles.yaml, the one a team
-// definition in the project reads first (K1). A screen shows and writes it as
+// ProjectProfileFile is the project's own profiles.yaml, the one a team template
+// template in the project reads first (K1). A screen shows and writes it as
 // "プロジェクト".
 func (c *Catalog) ProjectProfileFile() string {
 	return filepath.Join(c.localDir, "profiles.yaml")
 }
 
 // SharedProfileFile is the profiles.yaml outside the project, read by every
-// definition that the project's own does not hide (K1). A screen shows and
+// template that the project's own does not hide (K1). A screen shows and
 // writes it as "グローバル".
 func (c *Catalog) SharedProfileFile() string {
 	return filepath.Join(c.globalDir, "profiles.yaml")
@@ -821,7 +821,7 @@ func (c *Catalog) LegacyRole(name string) (document.Doc, bool) {
 // RolePlaces is every path a role document is looked for, in the one order a
 // name is looked up (K1): the project's layer first, then the global one. It is
 // what the sentence a missing role document gets names, so a person moving a
-// definition over sees the whole list rather than one place that may already
+// template over sees the whole list rather than one place that may already
 // hold the file.
 func (c *Catalog) RolePlaces(name string) []string {
 	out := make([]string, 0, len(c.layers()))
@@ -837,10 +837,10 @@ func (c *Catalog) RolePlaces(name string) []string {
 func (c *Catalog) Display(path string) string { return c.display(path) }
 
 // SharedAgreements is every agreement.yaml a layer still holds at its top:
-// agreement.yaml beside the teams, the file every team of the layer used to
+// agreement.yaml beside the team templates, the file every team template of the layer used to
 // share. hergy does not read it any more (d-31ad): what is left stops the
 // commands that build prompts, and hergy validate names it, so a person moves
-// its rules to the teams or the roles before the file goes. The project's layer
+// its rules to the team templates or the roles before the file goes. The project's layer
 // comes first, then the global one, the order every name is looked up in (K1).
 func (c *Catalog) SharedAgreements() []document.Doc {
 	var out []document.Doc
@@ -880,7 +880,7 @@ func (c *Catalog) layers() []layerDir {
 // GlobalBase is the catalog's already normalized global configuration root.
 func (c *Catalog) GlobalBase() domainplace.Project { return c.globalBase }
 
-// TeamPath resolves a definition's file identity at the filesystem catalog boundary.
+// TeamPath resolves a template's file identity at the filesystem catalog boundary.
 // TeamYAML keeps the spelling used for file I/O and display.
 func (c *Catalog) TeamPath(name, layer string) domainplace.Project {
 	project, _ := domainplace.NewProject(c.TeamYAML(name, layer))

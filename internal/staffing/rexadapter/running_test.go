@@ -48,7 +48,7 @@ func TestRunningLaunchRequiresAnOwnedPane(t *testing.T) {
 	}
 	moved := Pane{ID: domainname.PaneID(block.String()), Label: fixtureSeen("renamed"), TabID: "different"}
 	if got, ok := RunningLaunch(state, []Pane{moved}); !ok || got.Instance.String() != "fresh" ||
-		got.Template != "definition" || got.TabID != moved.TabID || got.State.Launch().Workspace.ID != session {
+		got.Template != "template" || got.TabID != moved.TabID || got.State.Launch().Workspace.ID != session {
 		t.Fatalf("running = %+v, %t", got, ok)
 	}
 	if _, ok := RunningLaunch(staffingfile.Reading{}, []Pane{moved}); ok {
@@ -78,7 +78,7 @@ func TestMemberAgentsAndPanesRemainAvailableForCleanup(t *testing.T) {
 }
 
 func beginObservedRun(rawName, project, workspace, label string) error {
-	team, err := domainname.ParseInstanceName(rawName)
+	teamInstance, err := domainname.ParseInstanceName(rawName)
 	if err != nil {
 		return err
 	}
@@ -90,12 +90,12 @@ func beginObservedRun(rawName, project, workspace, label string) error {
 	if err != nil {
 		return err
 	}
-	template, _ := domainname.ParseTemplateName("definition")
+	template, _ := domainname.ParseTemplateName("template")
 	teamYAML, err := domainplace.NewProject(filepath.Join(project, "team.yaml"))
 	if err != nil {
 		return err
 	}
-	_, err = store.Begin(team, staffingfile.LaunchInputs{Template: template, Project: root, TeamYAML: teamYAML,
+	_, err = store.Begin(teamInstance, staffingfile.LaunchInputs{Template: template, Project: root, TeamYAML: teamYAML,
 		Workspace: staffingfile.Workspace{ID: workspace, Label: label}})
 	return err
 }

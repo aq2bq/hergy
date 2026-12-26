@@ -13,8 +13,8 @@ type Kind string
 
 // The kinds of name whose validation can fail.
 const (
-	Instance    Kind = "team"
-	Template    Kind = "definition"
+	Instance    Kind = "team instance"
+	Template    Kind = "team template"
 	Member      Kind = "member"
 	Worker      Kind = "worker"
 	Role        Kind = "role"
@@ -51,7 +51,7 @@ const MaxMemberNameLength = 32
 // MaxAgentNameLength bounds the composed agent name.
 const MaxAgentNameLength = 32
 
-// MaxNewTemplateOrInstanceNameLength bounds newly assigned team and definition names.
+// MaxNewTemplateOrInstanceNameLength bounds newly assigned team and template names.
 const MaxNewTemplateOrInstanceNameLength = 25
 
 var identifier = regexp.MustCompile(IdentifierPattern)
@@ -103,7 +103,7 @@ func (n *InstanceName) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// TemplateName identifies an existing definition directory. Its zero value denotes no name.
+// TemplateName identifies an existing template directory. Its zero value denotes no name.
 type TemplateName struct{ s string }
 
 // NewTemplateName checks a newly assigned name (at most 25 characters).
@@ -324,7 +324,7 @@ func (n *AgentName) UnmarshalText(text []byte) error {
 }
 
 // A purpose keeps its spelling, including spaces. Commas mean more than one
-// purpose (d-37ac, n-b7de); the definition reader has always refused those.
+// purpose (d-37ac, n-b7de); the template reader has always refused those.
 func purposeProblem(s string) error {
 	if strings.TrimSpace(s) == "" {
 		return &Problem{Kind: PurposeKind, Value: s, Rule: EmptyPurpose}

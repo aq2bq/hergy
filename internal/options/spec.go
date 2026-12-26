@@ -22,7 +22,7 @@ type Use struct {
 // Arg is one positional argument.
 type Arg struct {
 	Choices  []string // accepted literal alternatives for a word
-	Name     Text     // without the brackets: "definition"
+	Name     Text     // without the brackets: "template"
 	Desc     Text
 	Optional bool  // written [name] rather than <name>
 	Word     bool  // typed as it is written, without brackets and without a row of its own in --help: projects add
@@ -257,8 +257,8 @@ var specs = []Spec{
 		Name:    "show",
 		Summary: words.Label("show.summary"),
 		Args: []Arg{{
-			Name: words.Label("argument.definition"),
-			Desc: words.Label("argument.show-definition"),
+			Name: words.Label("argument.template"),
+			Desc: words.Label("argument.show-template"),
 		}},
 	}, optionalWord(func(o *Show, value string) { o.Template = target.Unresolved(value) }), func(o *Show, _ arguments) error {
 		if o.Template.String() == "" {
@@ -272,8 +272,8 @@ var specs = []Spec{
 		Name:    "new",
 		Summary: words.Label("new.summary"),
 		Args: []Arg{{
-			Name: words.Label("argument.definition"),
-			Desc: words.Label("argument.new-definition"),
+			Name: words.Label("argument.template"),
+			Desc: words.Label("argument.new-template"),
 		}},
 		layerHint: "error.new_writes",
 	}, optionalWord(func(o *New, value string) { o.Template = target.Unresolved(value) }), func(o *New, _ arguments) error {

@@ -1,5 +1,5 @@
 // TEAMS-A1, a running team with a change not applied yet (n-4b22, d-36ef): the
-// 動き column names the members the definition has that no agent is live for,
+// 動き column names the members the template has that no agent is live for,
 // and offers 反映していない変更 N instead of starting them one by one. The press
 // opens the sheet narrowed to that team, and applying posts POST /api/apply for
 // the members picked there; the start's own sheet says how far it got. The
@@ -44,7 +44,7 @@ function page() {
 }
 
 // running is the headquarters' reading: core is up with its two agents live, and
-// spec2 is written in the definition but no agent is live for it.
+// spec2 is written in the template but no agent is live for it.
 const running = () => ({
   rex: { ok: true, text: '' },
   teams: [{
@@ -59,7 +59,7 @@ const running = () => ({
   }],
 });
 
-// applyAnswer is the apply reading: the member the definition added is started
+// applyAnswer is the apply reading: the member the template added is started
 // by the apply, and the lead's rule changed.
 const applyAnswer = () => ({
   rex: { ok: true }, count: 2,
@@ -103,7 +103,7 @@ test('the 動き column carries the count a change is not applied yet, and the s
   history.replaceState({}, '', '/teams');
   page();
   let asked = serve(band);
-  await import('../src/teams/main');
+  await import('../src/templates/main');
   await import('../src/lib/apply');
   await settle();
 

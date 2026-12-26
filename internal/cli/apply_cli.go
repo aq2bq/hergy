@@ -17,12 +17,12 @@ import (
 	"github.com/aq2bq/hergy/internal/options"
 )
 
-// This file is hergy apply: the one operation that puts a saved definition's
-// drift into the teams running from it (d-36ef, d-3d30). It reads the same plan
+// This file is hergy apply: the one operation that puts a saved template's
+// drift into the team instances running from it (d-36ef, d-3d30). It reads the same plan
 // the screens read, so the command line and the sheet cannot disagree about what
 // differs or about the way hergy would put each member right.
 
-// runApply is hergy apply [<member>...] [--team <team>] [--dry] [--json].
+// runApply is hergy apply [<member>...] [--team instance <team instance>] [--dry] [--json].
 func runApply(ctx context.Context, env environment.Env, opts *options.Apply, stdout, stderr io.Writer) error {
 	printed := false
 	result, err := app.Apply(ctx, app.ApplyInput{Env: env, Selection: staffing.ApplySelectionInput{Names: opts.Members, Instance: opts.Instance.String(), Policy: staffing.ContinueAvailable},
@@ -48,7 +48,7 @@ func runApply(ctx context.Context, env environment.Env, opts *options.Apply, std
 	return result.FinalError
 }
 
-// printBroken says why a team's definition cannot be built, and what to do: the
+// printBroken says why a team instance's template cannot be built, and what to do: the
 // reason hergy status writes, then hergy validate.
 func printBroken(stdout io.Writer, broken []app.ApplyInstance) {
 	for _, team := range broken {
@@ -95,8 +95,8 @@ func applyPlanWord(how staffing.Action) string {
 	}
 }
 
-// teamNotes is each team's own notes, by team name: a worker's changed profile
-// is the team's note, not a member's change (d-36ef), and the command line says
+// teamNotes is each team instance's own notes, by team instance name: a worker's changed profile
+// is the team instance's note, not a member's change (d-36ef), and the command line says
 // it where the sheet does (r-7aad).
 func teamNotes(teams []app.ApplyInstance) map[string][]string {
 	out := map[string][]string{}
@@ -109,7 +109,7 @@ func teamNotes(teams []app.ApplyInstance) map[string][]string {
 }
 
 // printApplyPlan is --dry: what would be applied, how, and what it would change.
-// The plan carries the teams' own notes the way GET /api/apply does, so the
+// The plan carries the team instances' own notes the way GET /api/apply does, so the
 // command line and the sheet say the same thing.
 func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMember, remaining []chosen, asJSON bool) error {
 	notes := teamNotes(plan.Apply.Instances)
@@ -174,7 +174,7 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			}
 		}
 	}
-	// A team whose members are all left still shows the team's own notes: the
+	// A team instance whose members are all left still shows the team instance's own notes: the
 	// sheet shows them beside the members it cannot apply too.
 	left := map[string]bool{}
 	for _, one := range remaining {

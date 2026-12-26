@@ -1,5 +1,5 @@
-// Package migrate prepares the explicit conversion of legacy YAML definitions.
-// Normal definition loading does not use the legacy parser.
+// Package migrate prepares the explicit conversion of legacy YAML templates.
+// Normal template loading does not use the legacy parser.
 package migrate
 
 import (

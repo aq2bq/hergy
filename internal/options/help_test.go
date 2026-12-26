@@ -202,8 +202,8 @@ func TestHelpStopsTheParseWhereItStands(t *testing.T) {
 // flag standing in for an argument.
 func TestSynopsis(t *testing.T) {
 	tests := map[Kind]string{
-		KindNew:     "hergy new <definition> [-C <dir>]",
-		KindUp:      "hergy up [definition] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
+		KindNew:     "hergy new <template> [-C <dir>]",
+		KindUp:      "hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
 		KindRefresh: "hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]",
 		KindHire: "hergy hire <name> --purpose <purpose> --task <task> [--from <member>] [--team <team>] " +
 			"[--timeout <ms>] [--dry] [--json] [-C <dir>]",

@@ -1,4 +1,4 @@
-// Package prose describes Markdown definitions without rewriting their text.
+// Package prose describes Markdown documents without rewriting their text.
 package prose
 
 import (
@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// Document keeps the exact text read from a definition.
+// Document keeps the exact text read from a document.
 type Document struct{ Text string }
 
 // Title returns the first line without its Markdown heading marker, or fallback

@@ -38,7 +38,7 @@ type LocalRexSession struct {
 	request RexSessionRequest
 }
 
-// CheckLocalRexSession reads Rex before the caller prepares the team.
+// CheckLocalRexSession reads Rex before the caller prepares the team instance.
 func CheckLocalRexSession(ctx context.Context, req RexSessionRequest) (LocalRexSession, error) {
 	if req.Label == "" || strings.HasPrefix(req.Label, "-") {
 		return LocalRexSession{}, i18n.Errorf("error.flag_needs_value", "session")

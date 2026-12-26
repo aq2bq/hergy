@@ -43,7 +43,7 @@ func oneRule(_ string, text string) string {
 	return "- " + text + "\n"
 }
 
-// layer is a test's layer: the root roles/ stand in, and the demo definition's
+// layer is a test's layer: the root roles/ stand in, and the demo template's
 // own directory.
 type layer struct {
 	root string
@@ -68,7 +68,7 @@ func (l layer) catalog(t *testing.T) *catalog.Catalog {
 		func(path string) string { return path })
 }
 
-// profiles is the two profiles a test team names, with two kinds so a profile
+// profiles is the two profiles a test team template names, with two kinds so a profile
 // change can move the launch.
 func (l layer) profiles() map[string]settings.Profile {
 	path := filepath.Join(l.team, "profiles.yaml")
@@ -131,7 +131,7 @@ func teamText() string {
 }
 
 // TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt is the I13 golden: taking
-// lead -> spec out of the definition leaves lead's turns part carrying spec, no
+// lead -> spec out of the template leaves lead's turns part carrying spec, no
 // other member has a Change, and the prompt itself no longer hands the turn to
 // spec (it is still in the roster, which did not move).
 func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
@@ -161,7 +161,7 @@ func TestOfTurnRemovalMovesOnlyTheMemberThatHandsIt(t *testing.T) {
 		bm := before.Graph.Members[i]
 		am, ok := after.Graph.Member(bm.Name.String())
 		if !ok {
-			t.Fatalf("%s is not in the after definition", bm.Name.String())
+			t.Fatalf("%s is not in the after template", bm.Name.String())
 		}
 		bt, err := prompt.Member(before, &bm, run)
 		if err != nil {
@@ -234,7 +234,7 @@ func TestOfRoleChangeMovesTheRosterAndTheRoleDocument(t *testing.T) {
 
 // TestOfARuleDocumentChangeMovesTheAgreements: a screen that writes one rule of
 // a document writes the same path, so the change is read from the text both
-// sides read, not from the paths (段 4, 設計 7.3)。Both members read the team's
+// sides read, not from the paths (段 4, 設計 7.3)。Both members read the team template's
 // own agreement, so both have an Agreements part.
 func TestOfARuleDocumentChangeMovesTheAgreements(t *testing.T) {
 	l := newLayer(t)
@@ -269,7 +269,7 @@ func TestOfARuleDocumentChangeMovesTheAgreements(t *testing.T) {
 
 // TestOfTheSameValuesInAnotherShapeChangesNothing is spec/42 N1: a document
 // written back with the same values reads the same, so no member's prompt moves
-// and no team is told to take it up. The two texts differ only in the shape the
+// and no team template is told to take it up. The two texts differ only in the shape the
 // file was written with (a quoted reason, a blank line).
 func TestProseWhitespaceChangesBothReaders(t *testing.T) {
 	l := newLayer(t)
@@ -308,7 +308,7 @@ func hasPart(parts []templatediff.PartChange, part templatediff.Part) bool {
 	return false
 }
 
-// TestOfLeavesOutAPartTheBuiltPromptDoesNotShow is N1: a definition whose
+// TestOfLeavesOutAPartTheBuiltPromptDoesNotShow is N1: a template whose
 // prompt: writes no %{turns} reads the same text after a turn leaves, so Of
 // reports no changed turn.
 func TestOfLeavesOutAPartTheBuiltPromptDoesNotShow(t *testing.T) {

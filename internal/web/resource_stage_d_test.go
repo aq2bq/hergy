@@ -99,7 +99,7 @@ func TestResourcesRenamePreflightsUnreadableReferences(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(f.teamYAML(), 0644) })
 	status, body := put(t, f.server(t), "/api/role/builder", `{"place":"project","original":"builder","rename_users":true,"hash":`+strconvQuote(source.Hash(before))+`,"doc":{"title":"","name":"maker","text":`+strconvQuote(before)+`}}`)
 	if status != 422 {
-		t.Fatalf("rename ignored unreadable definition: %d %s", status, body)
+		t.Fatalf("rename ignored unreadable template: %d %s", status, body)
 	}
 	if !strings.Contains(body, "team.yaml") {
 		t.Fatalf("missing failed reference: %s", body)
@@ -184,10 +184,10 @@ func TestResourcesProjectRenameLeavesSharedTemplatesIntact(t *testing.T) {
 				t.Fatalf("project rename: %d %s", status, body)
 			}
 			if got := readFile(t, globalTeam); got != beforeGlobal {
-				t.Fatalf("project rename changed a shared definition: %s", got)
+				t.Fatalf("project rename changed a shared template: %s", got)
 			}
 			if readFile(t, f.teamYAML()) == beforeGlobal {
-				t.Fatal("project definition was not updated")
+				t.Fatal("project template was not updated")
 			}
 		})
 	}
@@ -236,6 +236,6 @@ func TestResourcesFolderKeepsCarryIOFailure(t *testing.T) {
 		t.Fatalf("carry I/O failure changed: %d %s", status, body)
 	}
 	if _, err := os.Stat(filepath.Join(c.global, "teams/failed-copy/team.yaml")); !os.IsNotExist(err) {
-		t.Fatalf("failed write kept the definition: %v", err)
+		t.Fatalf("failed write kept the template: %v", err)
 	}
 }

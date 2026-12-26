@@ -48,16 +48,16 @@ func Field(err error) string {
 }
 
 // teamPlaceholder is a leftover from the form where a member name had to carry
-// the team name itself. The team name is now added automatically, so a member
+// the team template name itself. The team template name is now added automatically, so a member
 // name that still contains it is refused.
 const teamPlaceholder = "%{team}"
 
 // Input is everything Read needs. The reader decides what a path is: the
-// definition is read from the filesystem, and a screen may read an edit that is
+// template is read from the filesystem, and a screen may read an edit that is
 // not written yet.
 type Input struct {
 	YAML         string
-	Name         string // the definition name: the teams/<name>/ directory
+	Name         string // the template name: the teams/<name>/ directory
 	Layer        string
 	TeamYAMLPath string
 	TeamDir      string
@@ -93,9 +93,9 @@ func (s *stringList) UnmarshalYAML(value *yaml.Node) error {
 // docs: and roles: are gone (段 4). They are still read, only so that a file
 // which writes one is stopped with the sentence that says where the documents
 // went, rather than with an unknown-key complaint. mission: is the same: the
-// team's one line is description: now (d-5f55), and a file that still writes
+// team template's one line is description: now (d-5f55), and a file that still writes
 // the old key is stopped with the sentence that says so.
-type rawTeam struct {
+type rawTemplate struct {
 	Version     *int        `yaml:"version"`
 	Description *string     `yaml:"description"`
 	Mission     *string     `yaml:"mission"`
@@ -136,18 +136,18 @@ type rawMember struct {
 }
 
 // Read reads one team template: the members (the frames), the workers each
-// member may hire, and the team's own agreement. It builds the graph, so the
-// readers of a definition share one graph (d-11f8). It does not build a prompt:
+// member may hire, and the team template's own agreement. It builds the graph, so the
+// readers of a template share one graph (d-11f8). It does not build a prompt:
 // that is a projection (prompt.Member), and this package does not import it.
-// A definition whose turns cannot hold comes back with a GraphError and with
-// the definition itself: a caller that reads the parts of a prompt a change
+// A template whose turns cannot hold comes back with a GraphError and with
+// the template itself: a caller that reads the parts of a prompt a change
 // moves may use it (監査 R11), and every other caller stops on the error.
 func Read(in Input) (*templatefile.File, error) {
 	version, err := profileyaml.ReadVersion(in.YAML, "team.yaml", in.TeamYAMLPath)
 	if err != nil {
 		return nil, err
 	}
-	var raw rawTeam
+	var raw rawTemplate
 	if err := profileyaml.StrictDecode(in.YAML, &raw); err != nil {
 		return nil, fmt.Errorf("%s: %s", in.TeamYAMLPath, profileyaml.CleanError(err))
 	}
@@ -170,7 +170,7 @@ func Read(in Input) (*templatefile.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	agreement := teamAgreement(in)
+	agreement := templateAgreement(in)
 	prompt, err := promptOf(raw.Prompt)
 	if err != nil {
 		return nil, err
@@ -208,27 +208,27 @@ func Read(in Input) (*templatefile.File, error) {
 		Agreement:    agreement,
 		HasAgreement: in.Reader.IsFile(agreement),
 	}
-	// A graph whose turns the definition cannot hold stops every command that
-	// reads it (I12a, I12b, d-edd4): no team runs without a turn out of each
-	// member and of the human, and a turn reaching the human. The definition is
+	// A graph whose turns the template cannot hold stops every command that
+	// reads it (I12a, I12b, d-edd4): no team template runs without a turn out of each
+	// member and of the human, and a turn reaching the human. The template is
 	// handed back with the error, because the parts of a prompt a change moves
 	// are readable from a graph that cannot hold: a screen's card shows the line
-	// a change would take away even when the change is what stops the definition
-	// (spec-teams 1.4.4, 監査 R11). A caller that stops, stops on the error.
+	// a change would take away even when the change is what stops the template
+	// (spec-team templates 1.4.4, 監査 R11). A caller that stops, stops on the error.
 	if problems := graph.Check(); len(problems) > 0 {
 		return def, &GraphError{Path: in.TeamYAMLPath, Problems: problems}
 	}
 	return def, nil
 }
 
-// teamAgreement is where a team's own agreement sits: agreement.md in the
-// definition's own folder. It is not read here; the reader is asked whether it
+// templateAgreement is where a team template's own agreement sits: agreement.md in the
+// template's own folder. It is not read here; the reader is asked whether it
 // is there, and prompt.Member reads it when it builds a member's prompt.
-func teamAgreement(in Input) document.Doc {
+func templateAgreement(in Input) document.Doc {
 	return document.Doc{Layer: in.Layer, Path: filepath.Join(in.TeamDir, "agreement.md")}
 }
 
-// promptOf is the team's own prompt template: the text it wrote, or "" when it
+// promptOf is the team template's own prompt template: the text it wrote, or "" when it
 // wrote none (the default in the locales is used). An explicitly empty prompt is
 // an error rather than a silent fallback, and so is a template that still writes
 // the old %{spawn}: expanding it would only stop as an unknown part.
@@ -243,7 +243,7 @@ func promptOf(raw *string) (string, error) {
 }
 
 // descriptionOf is the description team.yaml writes: one line saying which case
-// the team is meant for (I15). It is required, so a file that writes none,
+// the team template is meant for (I15). It is required, so a file that writes none,
 // writes an empty one, or writes one over more than one line is stopped here,
 // with the file's path the way the other reading errors carry it. The ends are
 // trimmed first, so a block scalar's trailing newline is not a second line.
@@ -261,13 +261,13 @@ func descriptionOf(raw *string, path string) (string, error) {
 // parseMembers builds the member frames, refusing the ways a member breaks. Each
 // member writes its profile by name (I7); the profile's own fields are read by
 // the caller from the profiles it passed in.
-func parseMembers(raw rawTeam, in Input) ([]settings.MemberNode, error) {
+func parseMembers(raw rawTemplate, in Input) ([]settings.MemberNode, error) {
 	members := make([]settings.MemberNode, 0, len(raw.Members))
 	for i, rm := range raw.Members {
 		label := fmt.Sprintf("members[%d]", i)
-		// The team name is added to every member name automatically, so a
+		// The team template name is added to every member name automatically, so a
 		// literal %{team} is a leftover that would only make the agent name
-		// carry the team twice.
+		// carry the team template twice.
 		if strings.Contains(rm.Name, teamPlaceholder) {
 			return nil, field(label+".name", i18n.Errorf("error.name_team_placeholder", label))
 		}
@@ -295,7 +295,7 @@ func parseMembers(raw rawTeam, in Input) ([]settings.MemberNode, error) {
 // parseWorkers reads the top-level workers: into the worker nodes the graph
 // makes the two edges of each from (I12c). Each one names the member that hires
 // it, the purpose, and the profile the worker runs.
-func parseWorkers(raw rawTeam) ([]settings.WorkerSlot, error) {
+func parseWorkers(raw rawTemplate) ([]settings.WorkerSlot, error) {
 	workers := make([]settings.WorkerSlot, 0, len(raw.Workers))
 	seen := map[string]bool{}
 	for i, rw := range raw.Workers {
@@ -314,8 +314,8 @@ func parseWorkers(raw rawTeam) ([]settings.WorkerSlot, error) {
 			return nil, field(label, i18n.Errorf("error.workers_profile_empty", label))
 		}
 		// A profile profiles.yaml does not hold is not the reading's business
-		// (spec-teams 1.9): the file reads, a screen draws it so a person can
-		// fix the name, and the check reports the name the definition cannot
+		// (spec-team templates 1.9): the file reads, a screen draws it so a person can
+		// fix the name, and the check reports the name the template cannot
 		// resolve.
 		// A worker's identity is the member that hires it and the purpose
 		// (I12c): two workers of the same pair are one node twice.
@@ -384,7 +384,7 @@ const arrow = "->"
 // parseTurnName reads one end of a turns: line. A name written as
 // "<kind>:<name>" is read (so the shape of the file does not change when a kind
 // is added, d-11f8) and stopped: no kind but the human and a member may stand in
-// turns: yet. Any other name is a member's; a name the team has no member for is
+// turns: yet. Any other name is a member's; a name the team template has no member for is
 // kept, and Check reports it.
 func parseTurnName(name string) (settings.NodeID, error) {
 	if strings.Contains(name, ":") {
@@ -396,7 +396,7 @@ func parseTurnName(name string) (settings.NodeID, error) {
 	return settings.NodeID{Kind: settings.KindMember, Name: name}, nil
 }
 
-// memberPrompt is the prompt the member writes over the team's own: an
+// memberPrompt is the prompt the member writes over the team template's own: an
 // explicitly empty one is an error, so a file that would silently fall back is
 // stopped, and so is one that still writes the old %{spawn}. The prompt itself
 // is the template prompt.Member expands.
@@ -447,7 +447,7 @@ func parseMember(rm rawMember, teamCwd string, in Input, index int) (settings.Me
 
 // engineProfile is the profile a member names. kind, args and env are the
 // profile's (I7): a member that writes one of them is stopped here, with the
-// sentence that says where they go, so the file is fixed before a team boots
+// sentence that says where they go, so the file is fixed before a team template boots
 // from it.
 func engineProfile(rm rawMember, label string) (string, error) {
 	if key := inlineEngineKey(rm); key != "" {
@@ -457,7 +457,7 @@ func engineProfile(rm rawMember, label string) (string, error) {
 		return "", field(label+".profile", i18n.Errorf("error.member_needs_profile", rm.Name))
 	}
 	// The name stays as it is written, even when profiles.yaml does not hold it
-	// (spec-teams 1.9): a screen draws the definition so the name can be fixed,
+	// (spec-team templates 1.9): a screen draws the template so the name can be fixed,
 	// and the check reports it.
 	return rm.Profile, nil
 }

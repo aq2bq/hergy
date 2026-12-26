@@ -25,13 +25,13 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// Finding is one thing a check found about a definition.
+// Finding is one thing a check found about a template.
 type Finding struct {
 	// Field is the key of the team.yaml field the sentence belongs beside, so a
 	// screen can put it next to what the person writes. The form is the same in
 	// both languages (N2):
 	//
-	//	description, team, prompt, docs, roles, members  a top-level key
+	//	description, team template, prompt, docs, roles, members  a top-level key
 	//	members[i]                                   the member at i (0-based)
 	//	members[i].name  .role  .profile  .prompt    one of the member's keys
 	//	members[i].kind  .args  .env                 the engine the member writes
@@ -49,8 +49,8 @@ type Finding struct {
 	// Kind is what the finding is about. A reader that has to print one sort
 	// differently from another reads this (the command line does, N1).
 	Kind Kind
-	// Stops says the definition does not read (a break) rather than a warning. A
-	// definition with a finding that stops is one hergy will not run.
+	// Stops says the template does not read (a break) rather than a warning. A
+	// template with a finding that stops is one hergy will not run.
 	Stops bool
 	// Doc is the displayed path of the document the finding stands in.
 	Doc string
@@ -69,12 +69,12 @@ const (
 	// KindRead is a file hergy could not read: broken YAML, a value that does
 	// not hold, a key that is not there.
 	KindRead Kind = iota
-	// KindGraph is a graph the definition cannot hold (I12a, I12b).
+	// KindGraph is a graph the template cannot hold (I12a, I12b).
 	KindGraph
 	// KindPrompt is a prompt that cannot be built: a role document that is not
 	// there, a template that drops a door (I4).
 	KindPrompt
-	// KindOldFile is the warning about a file hergy no longer reads a team's
+	// KindOldFile is the warning about a file hergy no longer reads a team template's
 	// rules from (段 4).
 	KindOldFile
 	// KindDescription is the warning about a description still written as the
@@ -83,7 +83,7 @@ const (
 	// KindTurn is the warning about a turn a rule's text writes and turns: does
 	// not hold (段 5, spec/33 H2).
 	KindTurn
-	// KindHidden is the warning that a global definition of this name is hidden
+	// KindHidden is the warning that a global template of this name is hidden
 	// by the project's own (I11).
 	KindHidden
 	// KindModel is the warning that a role document's rule text names a model
@@ -95,22 +95,22 @@ const (
 	KindStyle
 	// KindRule is a problem with one rule file itself, read as part of its own
 	// unit: a duplicate id, a derived reference that is not there, a style: line
-	// (d-a575). It is not a break of the definition unless it stops the file.
+	// (d-a575). It is not a break of the template unless it stops the file.
 	KindRule
 	// KindBetween is a problem that only the combination of the documents one
 	// member reads can cause: an id two of them hold, a derived rule across them
 	// (d-a575). It belongs to the team template's check.
 	KindBetween
-	// KindSize is the warning that one definition is over the provisional size
+	// KindSize is the warning that one template is over the provisional size
 	// budget of its own unit (d-81c1, d-00a9).
 	KindSize
-	// KindLedger is the warning that a write a member of this team made broke a
-	// rule the definition's ledger: gives (spec-ledger). It does not stop a run
+	// KindLedger is the warning that a write a member of this team template made broke a
+	// rule the template's ledger: gives (spec-ledger). It does not stop a run
 	// (d-db1b).
 	KindLedger
 )
 
-// Input is what one check needs: the catalog to read through, the definition's
+// Input is what one check needs: the catalog to read through, the template's
 // name, and the layer to read. An empty layer is the one way a name is looked up
 // (the project's own first), which is what a screen shows; hergy validate asks
 // one layer at a time, so every file is reported.
@@ -120,9 +120,9 @@ type Input struct {
 	Layer   string
 }
 
-// SharedAgreementText is the sentence a definition's check carries, and the
+// SharedAgreementText is the sentence a template's check carries, and the
 // commands stop with, while a layer still holds agreement.yaml at its top — the
-// agreement every team used to share (d-31ad). It names the files, and the two
+// agreement every team template used to share (d-31ad). It names the files, and the two
 // places a rule goes now, in the layer the first file was found in.
 func SharedAgreementText(cat *catalog.Catalog, docs []document.Doc) string {
 	paths := make([]string, 0, len(docs))
@@ -132,12 +132,12 @@ func SharedAgreementText(cat *catalog.Catalog, docs []document.Doc) string {
 	layer := cat.LayerDir(docs[0].Layer)
 	return i18n.Tf("error.shared_agreement_gone",
 		strings.Join(paths, i18n.T("list.separator")),
-		cat.Display(filepath.Join(layer, "teams", i18n.T("place.team_definition"), "agreement.md")),
+		cat.Display(filepath.Join(layer, "teams", i18n.T("place.team_template"), "agreement.md")),
 		cat.Display(filepath.Join(layer, "roles", i18n.T("place.role"))+".md"))
 }
 
-// sharedAgreementFindings is the one break every definition's check carries
-// while a layer still holds the agreement every team used to share: the screens
+// sharedAgreementFindings is the one break every template's check carries
+// while a layer still holds the agreement every team template used to share: the screens
 // show it on every row and under the figure, so a leftover is not silent there
 // while the commands stop on it (d-31ad, T13 R1).
 func sharedAgreementFindings(cat *catalog.Catalog) []Finding {
@@ -152,15 +152,15 @@ func sharedAgreementFindings(cat *catalog.Catalog) []Finding {
 // a person reads it: what stops it (one finding per thing to fix), then the
 // warnings.
 //
-// A definition that reads is reported whole: every member whose prompt cannot be
+// A template that reads is reported whole: every member whose prompt cannot be
 // built, and every warning, so a screen shows the list at once rather than one
-// more sentence per fixing (N1). A definition that does not read reports what
+// more sentence per fixing (N1). A template that does not read reports what
 // stopped it and the warnings about old files, as it always has. The command
-// line prints a part of what a reading definition gets, so its own output does
+// line prints a part of what a reading template gets, so its own output does
 // not change (see internal/cli).
 func Template(in Input) []Finding {
 	def, err := in.Catalog.Template(in.Name, in.Layer)
-	// The places hergy no longer reads a team's files from are the filesystem's,
+	// The places hergy no longer reads a team template's files from are the filesystem's,
 	// not the reading's: they are named whether or not the file reads.
 	warnings := oldFileFindings(in)
 	if err != nil {
@@ -170,12 +170,12 @@ func Template(in Input) []Finding {
 	breaks = append(breaks, promptFindings(in, def)...)
 	breaks = append(breaks, profileFindings(in, def)...)
 	warnings = append(warnings, descriptionPlaceholderFindings(def)...)
-	warnings = append(warnings, teamSizeFinding(in.Catalog, def)...)
+	warnings = append(warnings, templateSizeFinding(in.Catalog, def)...)
 	warnings = append(warnings, hiddenGlobalFindings(in)...)
 	return append(breaks, warnings...)
 }
 
-// breakFindings is what stops a definition from reading. A graph the definition
+// breakFindings is what stops a template from reading. A graph the template
 // cannot hold is one finding per problem (I12a, I12b): each is a thing to fix,
 // and validate has always printed one detail line each (d-edd4).
 func breakFindings(in Input, err error) []Finding {
@@ -194,7 +194,7 @@ func breakFindings(in Input, err error) []Finding {
 	}}
 }
 
-// problemFinding projects a Settings problem into the team check's report.
+// problemFinding projects a Settings problem into the team template check's report.
 func problemFinding(cat *catalog.Catalog, path string, kind Kind, problem settings.Problem) Finding {
 	return Finding{
 		Field: problem.Field,
@@ -229,7 +229,7 @@ func BreakLine(display func(string) string, path string, err error) string {
 // promptFindings is the break a member's prompt cannot be built from: a role
 // document that is not there (spec/32 D2), a template that drops a door (I4), a
 // rule id two documents of one member both hold, and a agent name that is too
-// long. The definition reads, but no prompt can be handed out, so it stops, as
+// long. The template reads, but no prompt can be handed out, so it stops, as
 // it always has. Every member that cannot be built is reported, so a screen
 // shows the whole list at once (N1). Each prompt is built through the catalog, so
 // a text the screen is editing (C3b, With) is the text that is judged, rather
@@ -253,7 +253,7 @@ func promptFindings(in Input, def *templatefile.File) []Finding {
 			Kind:  KindPrompt,
 			Stops: true,
 		}
-		// A template the whole team writes fails for every member with one
+		// A template the whole team template writes fails for every member with one
 		// sentence beside one field: it is reported once.
 		one := finding.Field + "\x00" + finding.Text
 		if seen[one] {
@@ -266,16 +266,16 @@ func promptFindings(in Input, def *templatefile.File) []Finding {
 }
 
 // profileFindings names a profile a member or a worker writes and profiles.yaml
-// does not hold (spec-teams 1.9): the definition reads — a screen draws it, with
+// does not hold (spec-team templates 1.9): the template reads — a screen draws it, with
 // the description, the numbers and the figure, so a person can fix the name — but
 // hergy does not start the member from it. The reading no longer refuses this
 // name, so the sentence is written here, and it is the same sentence the reading
 // used to stop with.
 // roleNameFindings is the break a member makes whose role is not a role name:
 // the reading of team.yaml holds such a member, but hergy cannot build the
-// definition from it (app.startsOf stops on catalog.RoleNameProblem), so the
-// check says it as the definition's own break rather than leaving the team
-// unbuildable and silent (r-fc16, d-841e). The sentence is the one the team's
+// template from it (app.startsOf stops on catalog.RoleNameProblem), so the
+// check says it as the template's own break rather than leaving the team template
+// unbuildable and silent (r-fc16, d-841e). The sentence is the one the team template's
 // save and the roles screen use, and it says how to fix the name.
 func roleNameFindings(in Input, def *templatefile.File) []Finding {
 	if def.Graph == nil {
@@ -327,7 +327,7 @@ func memberPromptError(def *templatefile.File, node *settings.MemberNode, run pr
 }
 
 // promptField is the field a prompt error is about (N2): the member's role
-// document, the template that dropped a door (the team's own or the member's
+// document, the template that dropped a door (the team template's own or the member's
 // own), or the member's documents taken together.
 func promptField(err error, node *settings.MemberNode, i int) string {
 	var perr *prompt.Error
@@ -352,8 +352,8 @@ func promptField(err error, node *settings.MemberNode, i int) string {
 // oldFileFindings warns about files a team template used to keep where hergy
 // no longer reads them (段 4, spec/32 D1): a protocol.yaml that was not renamed
 // to agreement.yaml, and role documents that were not moved out of the
-// definition's folder. The warning names each file and the place it goes now,
-// and moves no exit code: the definition still reads, but the rules those files
+// template's folder. The warning names each file and the place it goes now,
+// and moves no exit code: the template still reads, but the rules those files
 // hold are read no more.
 func oldFileFindings(in Input) []Finding {
 	layer := in.Layer
@@ -377,7 +377,7 @@ func oldFileFindings(in Input) []Finding {
 	return out
 }
 
-// resolvedLayer is the layer a definition with no layer asked for is in: the way
+// resolvedLayer is the layer a template with no layer asked for is in: the way
 // a name is looked up, the project's own first.
 func resolvedLayer(in Input) string {
 	if isFile(in.Catalog.TeamYAML(in.Name, source.LayerLocal)) {
@@ -386,9 +386,9 @@ func resolvedLayer(in Input) string {
 	return source.LayerGlobal
 }
 
-// descriptionPlaceholderFindings is the one warning a starter team gets: hergy
-// new writes an example description, and a definition that still writes it has
-// not said which case its team is meant for (d-3cae). It moves no exit code.
+// descriptionPlaceholderFindings is the one warning a starter team template gets: hergy
+// new writes an example description, and a template that still writes it has
+// not said which case its team template is meant for (d-3cae). It moves no exit code.
 func descriptionPlaceholderFindings(def *templatefile.File) []Finding {
 	if !scaffold.IsPlaceholderDescription(def.Description) {
 		return nil
@@ -396,7 +396,7 @@ func descriptionPlaceholderFindings(def *templatefile.File) []Finding {
 	return []Finding{{Field: "description", Text: i18n.T("validate.description_placeholder"), Kind: KindDescription}}
 }
 
-// hiddenGlobalFindings says that a global definition of this name is hidden by
+// hiddenGlobalFindings says that a global template of this name is hidden by
 // the project's own (I11), where a person reading the global file finds it.
 func hiddenGlobalFindings(in Input) []Finding {
 	if in.Layer != source.LayerGlobal || !isFile(in.Catalog.TeamYAML(in.Name, source.LayerLocal)) {

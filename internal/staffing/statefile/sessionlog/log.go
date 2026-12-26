@@ -1,4 +1,4 @@
-// Package sessionlog retains the native sessions observed for each team run.
+// Package sessionlog retains the native sessions observed for each team instance run.
 package sessionlog
 
 import (
@@ -16,14 +16,14 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Run identifies the Staffing launch described by a team history.
+// Run identifies the Staffing launch described by a team instance history.
 type Run struct {
 	Instance   domainname.InstanceName
 	Generation staffing.LaunchRef
 	Project    domainplace.Project
 }
 
-// Phase identifies the point in a team or agent's lifetime that was recorded.
+// Phase identifies the point in a team instance or agent's lifetime that was recorded.
 type Phase string
 
 // Phases distinguish the creation of a run, a start, and a close attempt.
@@ -45,7 +45,7 @@ type reference struct {
 	Value  string `json:"value"`
 }
 
-// Record is one observation of a team run or one of its native sessions.
+// Record is one observation of a team instance run or one of its native sessions.
 type Record struct {
 	Instance        string               `json:"team"`
 	Generation      string               `json:"generation"`
@@ -65,21 +65,21 @@ type Record struct {
 	unknownReason   string
 }
 
-// Log stores each team's history separately from its current running state.
+// Log stores each team instance's history separately from its current running state.
 type Log struct{ dir string }
 
-// At selects the directory containing the team's history files.
+// At selects the directory containing the team instance's history files.
 func At(dir string) Log { return Log{dir: dir} }
 
-func (l Log) path(team domainname.InstanceName) (string, error) {
-	if _, err := domainname.ParseInstanceName(team.String()); err != nil {
+func (l Log) path(teamInstance domainname.InstanceName) (string, error) {
+	if _, err := domainname.ParseInstanceName(teamInstance.String()); err != nil {
 		return "", err
 	}
-	return filepath.Join(l.dir, team.String()+".jsonl"), nil
+	return filepath.Join(l.dir, teamInstance.String()+".jsonl"), nil
 }
 
-func (l Log) append(team domainname.InstanceName, record Record) error {
-	return l.update(team, true, func(f *os.File) error { return writeRecord(f, record) })
+func (l Log) append(teamInstance domainname.InstanceName, record Record) error {
+	return l.update(teamInstance, true, func(f *os.File) error { return writeRecord(f, record) })
 }
 
 func writeRecord(f *os.File, record Record) error {
@@ -95,9 +95,9 @@ func writeRecord(f *os.File, record Record) error {
 }
 
 // update serializes writes and lets the watcher verify its reading under the
-// same lock. The append-only history keeps the same inode for a team.
-func (l Log) update(team domainname.InstanceName, create bool, change func(*os.File) error) (err error) {
-	path, err := l.path(team)
+// same lock. The append-only history keeps the same inode for a team instance.
+func (l Log) update(teamInstance domainname.InstanceName, create bool, change func(*os.File) error) (err error) {
+	path, err := l.path(teamInstance)
 	if err != nil {
 		return err
 	}
@@ -121,8 +121,8 @@ func (l Log) update(team domainname.InstanceName, create bool, change func(*os.F
 
 // Read returns the records in append order. Added JSON fields are optional
 // for readers of either older or newer records.
-func (l Log) Read(team domainname.InstanceName) ([]Record, error) {
-	path, err := l.path(team)
+func (l Log) Read(teamInstance domainname.InstanceName) ([]Record, error) {
+	path, err := l.path(teamInstance)
 	if err != nil {
 		return nil, err
 	}
@@ -134,10 +134,10 @@ func (l Log) Read(team domainname.InstanceName) ([]Record, error) {
 		return nil, err
 	}
 	defer func() { _ = f.Close() }()
-	return readRecords(f, team)
+	return readRecords(f, teamInstance)
 }
 
-func readRecords(f *os.File, team domainname.InstanceName) ([]Record, error) {
+func readRecords(f *os.File, teamInstance domainname.InstanceName) ([]Record, error) {
 	decoder := json.NewDecoder(f)
 	var records []Record
 	for {
@@ -149,7 +149,7 @@ func readRecords(f *os.File, team domainname.InstanceName) ([]Record, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: record %d: %w", f.Name(), len(records)+1, err)
 		}
-		if record.Instance != team.String() || record.Generation == "" {
+		if record.Instance != teamInstance.String() || record.Generation == "" {
 			return nil, fmt.Errorf("%s: record %d has an invalid run", f.Name(), len(records)+1)
 		}
 		records = append(records, record)

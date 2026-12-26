@@ -78,11 +78,11 @@ func TestImportLegacyAgentRestAndStops(t *testing.T) {
 			old.Instance = "demo"
 			old.Roster = LegacyRoster{Launch: member.Launch, Name: old.Instance, ReadAt: signal,
 				Members: []staffing.Participation{{Label: name, Member: member, Agent: ref}}}
-			team, err := ImportLegacy(old)
+			teamInstance, err := ImportLegacy(old)
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := team.Record().Participations[0].Agent
+			got := teamInstance.Record().Participations[0].Agent
 			if got.LastStart != tc.wantStart || got.LegacySignalAt != tc.wantSignal {
 				t.Errorf("start and hook read = %v, %v; want %v, %v", got.LastStart, got.LegacySignalAt, tc.wantStart, tc.wantSignal)
 			}

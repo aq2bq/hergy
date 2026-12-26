@@ -41,7 +41,7 @@ func (s NodeState) Term() words.TermID {
 	}
 }
 
-// Slug is one node's state in the running-team state summaries: blocked,
+// Slug is one node's state in the running-team instance state summaries: blocked,
 // handed, active, idle or absent.
 func (s NodeState) Slug() string {
 	switch s {

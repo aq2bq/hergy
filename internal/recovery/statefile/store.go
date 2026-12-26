@@ -92,9 +92,9 @@ func (a agentRef) restore() staffing.AgentRef {
 	}
 }
 
-// Path is the per-team recovery record in hergy's state directory.
-func Path(dir, team string) string {
-	return filepath.Join(dir, "recovery", team+".json")
+// Path is the per-team instance recovery record in hergy's state directory.
+func Path(dir, teamInstance string) string {
+	return filepath.Join(dir, "recovery", teamInstance+".json")
 }
 
 // Load reads a whole recovery record or initializes an empty one.
@@ -232,9 +232,9 @@ func Save(path string, record recovery.Record) error {
 	return atomicfile.Write(path, ".recovery-*", append(raw, '\n'))
 }
 
-// Clear removes the record when the team stops.
-func Clear(dir, team string) error {
-	err := os.Remove(Path(dir, team))
+// Clear removes the record when the team instance stops.
+func Clear(dir, teamInstance string) error {
+	err := os.Remove(Path(dir, teamInstance))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}

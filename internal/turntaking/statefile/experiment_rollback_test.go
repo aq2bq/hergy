@@ -13,7 +13,7 @@ import (
 )
 
 // Run all rollback cuts even when the first-difference comparison stopped
-// before the cut. Check the obligations in the source Team against what the
+// before the cut. Check the obligations in the source Team instance against what the
 // actual legacy decoder has, then continue with the real Step.
 func TestTurnsRollbackCompletes(t *testing.T) {
 	// The cuts follow worker down (1), include a queued O1 question (3),

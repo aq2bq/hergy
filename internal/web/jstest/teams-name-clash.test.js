@@ -9,7 +9,7 @@ import { expect, test } from 'bun:test';
 import { layout, serve, settle } from './page.js';
 import { click, island } from './teams-page.js';
 
-// definition is a team with a spec: the member whose name a person would type
+// template is a team with a spec: the member whose name a person would type
 // into the new member's field, one letter at a time, to make a spec-2.
 const definition = {
   members: [
@@ -28,8 +28,8 @@ test('typing a name another member holds leaves that member, its turns and its w
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  const S = await import('../src/teams/state');
-  await import('../src/teams/main');
+  const S = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
 
   const row = () => document.querySelector('.tdef[data-name="core"]');

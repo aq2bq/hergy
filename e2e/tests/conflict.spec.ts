@@ -45,7 +45,7 @@ test.describe('the role screen', () => {
 test.describe('the team screen', () => {
   test.use({ reads: 'teams' });
 
-  test('R3C77-3 the definition’s description is kept and written over', async ({ page, app }) => {
+  test('R3C77-3 the template’s description is kept and written over', async ({ page, app }) => {
     const file = path.join(app.proj, '.hergy', 'teams', 'core', 'team.yaml');
     const shape = '.tdef[data-name="core"] .panel.team-p';
     await page.goto(`${app.base}/teams?open=core`);

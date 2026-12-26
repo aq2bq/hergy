@@ -8,7 +8,7 @@ import (
 
 func TestTargetPrefersRexObservationThenTemplateAndWorker(t *testing.T) {
 	bandInJapanese(t)
-	team, err := domainname.ParseInstanceName("demo")
+	teamInstance, err := domainname.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestTargetPrefersRexObservationThenTemplateAndWorker(t *testing.T) {
 		{"", "scroll", "demo-scroll", domainname.MemberName{}},
 		{"", "1", "", domainname.MemberName{}},
 	} {
-		target, err := Target(team, domainname.Observe(tc.rex), tc.member, tc.short)
+		target, err := Target(teamInstance, domainname.Observe(tc.rex), tc.member, tc.short)
 		if tc.want == "" {
 			if target != nil || err == nil {
 				t.Errorf("invalid recipient %q became %v, %v", tc.short, target, err)

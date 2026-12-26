@@ -74,8 +74,8 @@ func workersProject(t *testing.T, f *fixture) {
 }
 
 // descriptionTeam writes one local team template whose team.yaml writes the given
-// description line (empty for a definition that writes none), over the starter
-// team's own files, so show, up --dry and validate read a definition. The
+// description line (empty for a template that writes none), over the starter
+// team's own files, so show, up --dry and validate read a template. The
 // starter files are written the first time only; every later call rewrites
 // team.yaml alone.
 func descriptionTeam(t *testing.T, f *fixture, description string) {

@@ -23,7 +23,7 @@ import (
 
 // p2Island is the JSON the profile pages carry (spec-boundary 5): the profile
 // list in the boundary's shape, and, on the 割り当て tab, the assignment cards
-// (the team kind stays in the shape that tab reads).
+// (the team template kind stays in the shape that tab reads).
 type p2Island struct {
 	KindChoices    []agentcli.KindChoice `json:"kindChoices"`
 	InitialProfile p2Draft               `json:"initialProfile"`

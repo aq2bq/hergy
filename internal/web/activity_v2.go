@@ -20,7 +20,7 @@ type a2PageData struct {
 	Nav navData
 	// Token is the write token of this serve, for the band's send and the sheet
 	// (r-a8fa). The activity page's template writes it as data-token; the page
-	// itself is read-only, but the changed-definition sheet is a write.
+	// itself is read-only, but the changed-template sheet is a write.
 	Token string
 	// Words holds the empty-list message. The API returns state term IDs and
 	// numeric times. The client turns them into Japanese labels and time text

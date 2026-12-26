@@ -17,20 +17,20 @@ type Store struct {
 
 // Operation holds one accepted start or apply and the context that cancels it.
 type Operation struct {
-	mu       sync.Mutex
-	launch   Launch
-	teams    []string
-	cancel   func()
-	finished time.Time
+	mu            sync.Mutex
+	launch        Launch
+	teamInstances []string
+	cancel        func()
+	finished      time.Time
 }
 
 // Start assigns the operation's ID and makes its initial progress available to pollers.
-func (s *Store) Start(launch Launch, teams []string, cancel func(), initialStep string) *Operation {
+func (s *Store) Start(launch Launch, teamInstances []string, cancel func(), initialStep string) *Operation {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.seq++
 	launch.ID = fmt.Sprintf("l-%d", s.seq)
-	op := &Operation{launch: launch, teams: slices.Clone(teams), cancel: cancel}
+	op := &Operation{launch: launch, teamInstances: slices.Clone(teamInstances), cancel: cancel}
 	if initialStep != "" {
 		op.step("stage", initialStep)
 	}
@@ -92,23 +92,23 @@ func (s *Store) Cancel(id string) (Launch, bool) {
 	return op.snapshot(), true
 }
 
-// CancelInstance cancels active starts and applies that include team.
-func (s *Store) CancelInstance(team string, now func() time.Time) {
+// CancelInstance cancels active starts and applies that include team instance.
+func (s *Store) CancelInstance(teamInstance string, now func() time.Time) {
 	if now == nil {
 		now = time.Now
 	}
 	s.visit(func(op *Operation) {
-		if op.activeFor(team) {
+		if op.activeFor(teamInstance) {
 			op.cancelAt(now)
 		}
 	})
 }
 
-// ActiveInstance finds the first active operation including team.
-func (s *Store) ActiveInstance(team string) (string, bool) {
+// ActiveInstance finds the first active operation including team instance.
+func (s *Store) ActiveInstance(teamInstance string) (string, bool) {
 	var id string
 	s.visit(func(op *Operation) {
-		if id == "" && op.activeFor(team) {
+		if id == "" && op.activeFor(teamInstance) {
 			id = op.launch.ID
 		}
 	})
@@ -119,8 +119,8 @@ func (op *Operation) active() bool {
 	return op.launch.Phase == "starting" || op.launch.Phase == "awaiting"
 }
 
-func (op *Operation) activeFor(team string) bool {
-	return op.active() && (op.launch.Instance == team || slices.Contains(op.teams, team))
+func (op *Operation) activeFor(teamInstance string) bool {
+	return op.active() && (op.launch.Instance == teamInstance || slices.Contains(op.teamInstances, teamInstance))
 }
 
 func (op *Operation) cancelAt(now func() time.Time) {

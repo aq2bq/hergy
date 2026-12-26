@@ -16,7 +16,7 @@ test('switching running teams drops late answers and carries each unsaved figure
     }
     return { problems: [] };
   });
-  const s = await import('../src/teams/state');
+  const s = await import('../src/templates/state');
   await s.boot();
   const parent = s.byName('core');
   const choose = (team) => s.chooseFigure(parent, { team, project });

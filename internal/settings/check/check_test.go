@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// fixture is a small project a check reads: one definition named demo, the
+// fixture is a small project a check reads: one template named demo, the
 // profiles it runs, and the role documents it names. It is written to a
 // temporary directory, so a test never reads the person's own hergy settings.
 type fixture struct {
@@ -58,7 +58,7 @@ func (f *fixture) write(path, text string) {
 	}
 }
 
-// teamPath is where the fixture's definition sits.
+// teamPath is where the fixture's template sits.
 func (f *fixture) teamPath() string {
 	return filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
 }
@@ -69,12 +69,12 @@ func (f *fixture) leadRolePath() string {
 }
 
 // teamHead is the part of a team.yaml before its members: everything the
-// fixture's definitions share.
+// fixture's templates share.
 const teamHead = "version: 1\ndescription: a team for the test\nmembers:\n"
 
-// team writes the definition: members lead and spec, both on the claude profile.
+// template writes the template: members lead and spec, both on the claude profile.
 // turns is written as it stands (a test writes turns: itself, or none).
-func (f *fixture) team(turns string) {
+func (f *fixture) template(turns string) {
 	f.t.Helper()
 	f.write(f.teamPath(), teamHead+leadMember+specMember+"turns:\n"+turns)
 }
@@ -103,7 +103,7 @@ func (f *fixture) roleText(name, rules string) string {
 	return text
 }
 
-// findings is the definition's findings, by the one way a name is looked up.
+// findings is the template's findings, by the one way a name is looked up.
 func (f *fixture) findings() []Finding {
 	f.t.Helper()
 	return Template(Input{Catalog: f.cat, Name: "demo"})
@@ -114,7 +114,7 @@ const (
 	specMember = "  - name: spec\n    role: spec\n    profile: claude\n"
 )
 
-// TestDefinitionWarnsAboutTheStarterDescription: a definition whose description is still
+// TestTemplateWarnsAboutTheStarterDescription: a template whose description is still
 // the starter's example reads, and warns once. The finding names the description
 // field, so a screen can put the sentence beside what the person writes.
 func TestTemplateWarnsAboutTheStarterDescription(t *testing.T) {
@@ -135,12 +135,12 @@ func TestTemplateWarnsAboutTheStarterDescription(t *testing.T) {
 	}
 }
 
-// TestDefinitionStopsOnAGraphProblem: a definition whose graph cannot hold stops,
+// TestTemplateStopsOnAGraphProblem: a template whose graph cannot hold stops,
 // with one finding per problem, and the finding names the field the problem is
-// about. A definition that stops is not a warning list.
+// about. A template that stops is not a warning list.
 func TestTemplateStopsOnAGraphProblem(t *testing.T) {
 	f := newFixture(t)
-	f.team("")
+	f.template("")
 	f.role("lead", "      - id: PAAF\n        text: 何かをする。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 
@@ -150,7 +150,7 @@ func TestTemplateStopsOnAGraphProblem(t *testing.T) {
 	}
 	for _, finding := range got {
 		if !finding.Stops {
-			t.Errorf("finding %+v warns; a graph problem stops the definition", finding)
+			t.Errorf("finding %+v warns; a graph problem stops the template", finding)
 		}
 		if finding.Kind != KindGraph {
 			t.Errorf("finding %+v is not a graph problem", finding)
@@ -167,12 +167,12 @@ func TestTemplateStopsOnAGraphProblem(t *testing.T) {
 	}
 }
 
-// TestDefinitionSaysWhenTheGlobalOneIsHidden: a name in both layers is read from
+// TestTemplateSaysWhenTheGlobalOneIsHidden: a name in both layers is read from
 // the project's own; the global one is reported where a person reading it finds
 // it (I11). The one way a name is looked up reports nothing.
 func TestTemplateSaysWhenTheGlobalOneIsHidden(t *testing.T) {
 	f := newFixture(t)
-	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
+	f.template("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.role("lead", "      - id: PAAF\n        text: 何かをする。\n")
 	f.role("spec", "      - id: SPEC-1\n        text: 何かをする。\n")
 	global := filepath.Join(f.global, "teams", "demo", "team.yaml")
@@ -192,9 +192,9 @@ func TestTemplateSaysWhenTheGlobalOneIsHidden(t *testing.T) {
 	}
 }
 
-// TestDefinitionReportsEveryMemberThatCannotBeBuilt: a definition whose two
+// TestTemplateReportsEveryMemberThatCannotBeBuilt: a template whose two
 // members have no role document is reported whole, with a stop for each member
-// and the definition's warnings beside them, so a screen shows the list at once
+// and the template's warnings beside them, so a screen shows the list at once
 // rather than one more sentence per fixing (N1).
 func TestTemplateReportsEveryMemberThatCannotBeBuilt(t *testing.T) {
 	f := newFixture(t)
@@ -408,7 +408,7 @@ func fields(findings []Finding) []string {
 }
 
 // TestUnknownProfileIsAProblemNotABreak: a profile profiles.yaml does not hold
-// no longer stops the file reading (spec-teams 1.9). The definition reads — a
+// no longer stops the file reading (spec-team templates 1.9). The template reads — a
 // screen draws its figure, its description and its numbers — and the check names the
 // profile at the member and at the worker that write it, as a problem that stops
 // hergy from starting them (監査 R10).
@@ -434,13 +434,13 @@ func TestUnknownProfileIsAProblemNotABreak(t *testing.T) {
 	}
 	for _, finding := range named {
 		if !finding.Stops || finding.Kind != KindRead {
-			t.Errorf("the finding at %s does not stop the definition: %+v", finding.Field, finding)
+			t.Errorf("the finding at %s does not stop the template: %+v", finding.Field, finding)
 		}
 	}
 	if text := named[0].Text + named[1].Text; !strings.Contains(text, "absent") || !strings.Contains(text, "gone") {
 		t.Errorf("the findings read %q, want the profiles' own names", text)
 	}
-	// The rest of the definition still checks: no break about the figure itself,
+	// The rest of the template still checks: no break about the figure itself,
 	// so a screen has a figure to draw and a person a name to fix.
 	for _, finding := range got {
 		if finding.Stops && finding.Field != "members[0].profile" && finding.Field != "workers[0]" {

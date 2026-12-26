@@ -11,7 +11,7 @@ const (
 	RequireWholeSelection
 )
 
-// ApplySelectionInput names the requested members, team and selection policy.
+// ApplySelectionInput names the requested members, team instance and selection policy.
 type ApplySelectionInput struct {
 	Names    []string
 	Instance string
@@ -125,38 +125,38 @@ func selectWholeApply(candidates map[string]ApplyCandidate, names []string) Appl
 	return out
 }
 
-func resolveApplyName(candidates map[string]ApplyCandidate, name, team string) (ApplyCandidate, ApplyRefusal) {
-	matches := func(m ApplyCandidate) bool { return team == "" || m.Instance == team }
+func resolveApplyName(candidates map[string]ApplyCandidate, name, teamInstance string) (ApplyCandidate, ApplyRefusal) {
+	matches := func(m ApplyCandidate) bool { return teamInstance == "" || m.Instance == teamInstance }
 	if candidate, ok := candidates[name]; ok && matches(candidate) {
 		return candidate, ApplyRefusal{}
 	}
 	var found ApplyCandidate
-	var teams []string
+	var teamInstances []string
 	for _, candidate := range candidates {
 		if matches(candidate) && candidate.Short == name {
 			found = candidate
-			teams = append(teams, candidate.Instance)
+			teamInstances = append(teamInstances, candidate.Instance)
 		}
 	}
-	switch len(teams) {
+	switch len(teamInstances) {
 	case 0:
 		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyUnknownMember, Name: name}
 	case 1:
 		return found, ApplyRefusal{}
 	default:
-		slices.Sort(teams)
-		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyAmbiguousMember, Name: name, Instances: teams}
+		slices.Sort(teamInstances)
+		return ApplyCandidate{}, ApplyRefusal{Cause: ApplyAmbiguousMember, Name: name, Instances: teamInstances}
 	}
 }
 
-// ApplyBatch groups the selected member indexes for one team. Placements are
+// ApplyBatch groups the selected member indexes for one team instance. Placements are
 // executed before resends, while Members retains the original reporting order.
 type ApplyBatch struct {
 	Instance                     string
 	Members, Placements, Resends []int
 }
 
-// ApplyBatches processes teams in first-selected order, preserving selection
+// ApplyBatches processes team instances in first-selected order, preserving selection
 // order within each phase.
 func ApplyBatches(selected []ApplyCandidate) []ApplyBatch {
 	var batches []ApplyBatch

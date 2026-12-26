@@ -20,7 +20,7 @@ import (
 	turnrex "github.com/aq2bq/hergy/internal/turntaking/rexadapter"
 )
 
-// InstanceStatus contains every value a CLI or DTO needs to display one team.
+// InstanceStatus contains every value a CLI or DTO needs to display one team instance.
 type InstanceStatus struct {
 	Instance          RunningInstance
 	Rows              []status.Row
@@ -33,13 +33,13 @@ type InstanceStatus struct {
 	RexResumeWarnings []display.RexResumeWarning
 }
 
-// StatusInput gives status the same unresolved team selection and an injectable clock.
+// StatusInput gives status the same unresolved team instance selection and an injectable clock.
 type StatusInput struct {
 	MemberInput
 	Now func() time.Time
 }
 
-// Status reads live teams, rows and turn state and updates screen observations.
+// Status reads live team instances, rows and turn state and updates screen observations.
 func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	reader, err := openRex(ctx)
 	if err != nil {

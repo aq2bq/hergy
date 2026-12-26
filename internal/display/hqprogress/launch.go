@@ -3,8 +3,8 @@ package hqprogress
 
 import domainplace "github.com/aq2bq/hergy/internal/domain/place"
 
-// Workspace is one Rex workspace: its id, its label, and the team that is in
-// it (one team to a workspace, d-73fc).
+// Workspace is one Rex workspace: its id, its label, and the team instance that is in
+// it (one team instance to a workspace, d-73fc).
 type Workspace struct {
 	ID              string              `json:"id"`
 	Label           string              `json:"label"`
@@ -14,7 +14,7 @@ type Workspace struct {
 	LastInstance    string              `json:"last_team,omitempty"`
 }
 
-// Tab is one team's tab.
+// Tab is one team instance's tab.
 type Tab struct {
 	ID    string `json:"id"`
 	Label string `json:"label"`
@@ -36,7 +36,7 @@ type Launch struct {
 	Waiting     *Waiting            `json:"waiting"`
 	Error       string              `json:"error"`
 	// Members are the members a refresh starts, by short name: empty for a start,
-	// whose members the start sheet reads from the definition.
+	// whose members the start sheet reads from the template.
 	Members []string `json:"members,omitempty"`
 }
 

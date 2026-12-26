@@ -14,20 +14,20 @@ import (
 )
 
 // WatcherPane identifies an independently started watcher by its process and
-// its Rex block. It is observational and does not register a block to the team.
+// its Rex block. It is observational and does not register a block to the team instance.
 type WatcherPane struct {
 	PID   int
 	Block rexid.Block
 }
 
-func watcherPaneDir(stateDir string, team name.InstanceName) string {
-	return filepath.Join(stateDir, "turns", team.String()+".watcher-panes")
+func watcherPaneDir(stateDir string, teamInstance name.InstanceName) string {
+	return filepath.Join(stateDir, "turns", teamInstance.String()+".watcher-panes")
 }
 
 // HoldWatcherPane makes this watcher observable for as long as it holds its
 // marker. A failure only affects resume reporting for this watcher.
-func HoldWatcherPane(stateDir string, team name.InstanceName, block rexid.Block) func() {
-	dir := watcherPaneDir(stateDir, team)
+func HoldWatcherPane(stateDir string, teamInstance name.InstanceName, block rexid.Block) func() {
+	dir := watcherPaneDir(stateDir, teamInstance)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return func() {}
 	}
@@ -44,10 +44,10 @@ func HoldWatcherPane(stateDir string, team name.InstanceName, block rexid.Block)
 
 // WatcherPanes returns only markers held by live watchers. Abrupt exits leave
 // unlocked files, so a reused PID does not make a stale marker live.
-func WatcherPanes(stateDir string, team name.InstanceName) []WatcherPane {
-	dir := watcherPaneDir(stateDir, team)
+func WatcherPanes(stateDir string, teamInstance name.InstanceName) []WatcherPane {
+	dir := watcherPaneDir(stateDir, teamInstance)
 	entries, err := os.ReadDir(dir)
-	if err != nil || !Watching(stateDir, team) {
+	if err != nil || !Watching(stateDir, teamInstance) {
 		return nil
 	}
 	var panes []WatcherPane

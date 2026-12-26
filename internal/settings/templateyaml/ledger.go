@@ -16,7 +16,7 @@ func ledgerWords() string {
 
 // parseLedger reads the ledger: lines, each "- <write> by <member>[, <member>...]",
 // into rules. A line hergy cannot read, a write it does not know, a name that is
-// no member, and a worker's name all stop the definition, the way a broken
+// no member, and a worker's name all stop the template, the way a broken
 // turns: line does (spec-ledger: 形の検査).
 func parseLedger(entries *stringList, members []settings.MemberNode, workers []settings.WorkerSlot) ([]settings.Ledger, error) {
 	if entries == nil {

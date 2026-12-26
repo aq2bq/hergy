@@ -40,7 +40,7 @@ func prepareApplyWithNewMember(t *testing.T) (environment.Env, string) {
 	oneMember = strings.ReplaceAll(oneMember, "  - lead -> builder\n", "")
 	oneMember = strings.ReplaceAll(oneMember, "  - builder -> lead\n", "")
 	if oneMember == original {
-		t.Fatal("fixture definition has no builder to remove")
+		t.Fatal("fixture template has no builder to remove")
 	}
 	writeFile(t, teamYAML, oneMember)
 
@@ -239,7 +239,7 @@ func TestRexRefreshRefusesMissingPanesAfterCheckingTeamTab(t *testing.T) {
 	builder := "  - name: builder\n    role: builder\n    profile: added\n"
 	withZulu := strings.Replace(template, builder, "  - name: zulu\n    role: builder\n    profile: added\n"+builder, 1)
 	if withZulu == template {
-		t.Fatal("fixture definition has no builder")
+		t.Fatal("fixture template has no builder")
 	}
 	writeFile(t, teamYAML, strings.Replace(withZulu, "  - lead -> builder\n", "  - lead -> builder\n  - builder -> zulu\n  - zulu -> lead\n", 1))
 	trace := filepath.Join(root, "calls")

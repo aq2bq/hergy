@@ -30,7 +30,7 @@ func TestCommandWordsKeepTheirUnresolvedMeaning(t *testing.T) {
 			target = input.Target.String()
 		}
 		if template != tc.template || team != tc.team || target != tc.target {
-			t.Fatalf("%v: definition=%q team=%q target=%q", tc.argv, template, team, target)
+			t.Fatalf("%v: template=%q team=%q target=%q", tc.argv, template, team, target)
 		}
 	}
 }

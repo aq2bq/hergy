@@ -10,7 +10,7 @@ func PlacementEnv(values map[string]string) map[string]string {
 			env[key] = val
 		}
 	}
-	// Members and the watcher use the launcher's server to find their team.
+	// Members and the watcher use the launcher's server to find their team instance.
 	for key, val := range values {
 		if key != "REX_SERVER" {
 			env[key] = val

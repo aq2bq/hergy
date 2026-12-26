@@ -36,7 +36,7 @@ func cacheCatalog(t *testing.T) (*Catalog, *source.Memo) {
 	return New(global, local, projectPath(filepath.Join(root, "proj")), memo, func(p string) string { return p }), memo
 }
 
-// TestADefinitionIsParsedOnceAndAgainWhenAFileChanges: a second request parses
+// TestATemplateIsParsedOnceAndAgainWhenAFileChanges: a second request parses
 // nothing and opens no file; a team.yaml written again is read, and only it, on
 // the next answer (d-e00b).
 func TestATemplateIsParsedOnceAndAgainWhenAFileChanges(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
-// WorkerPreview selects the hiring member from a definition and builds the worker prompt.
+// WorkerPreview selects the hiring member from a template and builds the worker prompt.
 func WorkerPreview(def *templatefile.File, names domainname.Naming, from, purpose, worker, task string) (*Built, error) {
 	member, err := hiringMember(def, purpose, from)
 	if err != nil {

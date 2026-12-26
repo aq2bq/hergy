@@ -1,5 +1,5 @@
 import { promptClock } from './prompt-clock.js';
-// CANVAS-PROMPT, the blocked definition (d-20ac): a definition hergy will not
+// CANVAS-PROMPT, the blocked template (d-20ac): a template hergy will not
 // build a prompt for shows the reason and no lines; when the last problem goes,
 // the lines with the unsaved ops appear. ⑤ r-ba9b: the answer is the comparison
 // owner's, and the check no longer carries a second copy of the lines.
@@ -47,7 +47,7 @@ test('a definition with a problem says why, keeps the history entry available af
     return undefined;
   });
   await promptClock();
- await import('../src/teams/main');
+ await import('../src/templates/main');
   await flush();
 
   // (a) the new member hands the turn to no one: the lead's column says why and

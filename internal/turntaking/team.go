@@ -1,4 +1,4 @@
-// Package turntaking models a running team's handoffs without terminal I/O.
+// Package turntaking models a running team instance's handoffs without terminal I/O.
 package turntaking
 
 import (
@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Outside identifies the origin of input from outside this team.
+// Outside identifies the origin of input from outside this team instance.
 type Outside uint8
 
 // Outside parties include the human, a foreign member, and an unidentified sender.
@@ -20,7 +20,7 @@ const (
 	OutsideAgent
 )
 
-// Party is a member participation or someone outside the team.
+// Party is a member participation or someone outside the team instance.
 type Party struct {
 	member        *Member
 	outside       Outside
@@ -30,7 +30,7 @@ type Party struct {
 // Party returns the member side of a handoff.
 func (m *Member) Party() Party { return Party{member: m} }
 
-// FromOutside returns a party outside the team.
+// FromOutside returns a party outside the team instance.
 func FromOutside(who Outside) Party { return Party{outside: who} }
 
 // Label preserves the existing projection, which uses human for the outside.
@@ -59,7 +59,7 @@ const (
 
 func (r Readiness) acceptsBox() bool { return r == Idle || r == Done }
 
-// Agent is a single invocation of a team member.
+// Agent is a single invocation of a team instance member.
 type Agent struct {
 	member                         *Member
 	ref                            staffing.AgentRef
@@ -106,7 +106,7 @@ func (m *Member) Ref() staffing.MemberRef { return m.ref }
 // Agent returns the current invocation.
 func (m *Member) Agent() *Agent { return m.agent }
 
-// EdgeKind distinguishes a definition edge from a hire.
+// EdgeKind distinguishes a template edge from a hire.
 type EdgeKind uint8
 
 // Edge kinds identify the continuing source of a handoff route.
@@ -202,7 +202,7 @@ func (t *Instance) addMember(ref staffing.MemberRef, label string) *Member {
 	return member
 }
 
-// SetRegisteredTurnEdges applies Staffing's definition edges to the current participants.
+// SetRegisteredTurnEdges applies Staffing's template edges to the current participants.
 func (t *Instance) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
 	var defined []Edge
 	for _, route := range routes {
@@ -214,7 +214,7 @@ func (t *Instance) SetRegisteredTurnEdges(routes []staffing.TurnEdge) bool {
 	return t.SetDefinedEdges(defined)
 }
 
-// SetDefinedEdges updates the definition routes for future handoff questions.
+// SetDefinedEdges updates the template routes for future handoff questions.
 // Hire edges continue to follow the registered participation.
 func (t *Instance) SetDefinedEdges(defined []Edge) bool {
 	var edges []*Edge

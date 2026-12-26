@@ -1,5 +1,5 @@
 // The only owner of an edited resource's saved value, draft, file basis,
-// validation and recovery. Definitions and request constructors are private;
+// validation and recovery. Templates and request constructors are private;
 // screens can choose an editing operation, but cannot supply a request builder.
 import { term } from './terms.generated.js';
 import { signal, computed } from './preact.js';
@@ -82,13 +82,13 @@ const ROLE_DOC: Shape<RoleDoc> = { fields: [
   { key: 'text', label: '本文', get: (v) => v.text },
 ] };
 
-type TeamWritten = {
+type TemplateWritten = {
   description: string;
   turns: [string, string][];
   members: { name: string; role: string; profile: string }[];
   workers: { from: string; purpose: string; profile: string }[];
 };
-const TEAM: Shape<TeamWritten> = { fields: [
+const TEAM: Shape<TemplateWritten> = { fields: [
   { key: 'description', label: term('description'), get: (v) => v.description },
   { key: 'turns', label: term('turn'), get: (v) => v.turns },
   { key: 'members', label: term('member'), get: (v) => v.members.map((m) => ({ name: m.name, role: m.role, profile: m.profile })) },
@@ -574,35 +574,35 @@ export function editRoleAssignments(identity: ResourceIdentity<'team'>, picks: R
 }
 
 // A team's figure edits a document. These actions are intentions, not API
-// payloads; only the definition below turns their resulting value into ops.
+// payloads; only the template below turns their resulting value into ops.
 declare const actionBrand: unique symbol;
-type TeamActionKind = 'description' | 'addTurn' | 'removeTurn' | 'addWorker' | 'removeWorker' | 'workerProfile' | 'workerPurpose' | 'memberRole' | 'memberProfile' | 'addMember' | 'removeMember' | 'renameMember' | 'moveWorker';
-export type TeamAction = Readonly<{ kind: TeamActionKind } & Record<string, string>> & { readonly [actionBrand]: true };
-function teamAction(kind: TeamActionKind, fields: Record<string, string>): TeamAction { return { kind, ...fields } as TeamAction; }
+type TemplateActionKind = 'description' | 'addTurn' | 'removeTurn' | 'addWorker' | 'removeWorker' | 'workerProfile' | 'workerPurpose' | 'memberRole' | 'memberProfile' | 'addMember' | 'removeMember' | 'renameMember' | 'moveWorker';
+export type TemplateAction = Readonly<{ kind: TemplateActionKind } & Record<string, string>> & { readonly [actionBrand]: true };
+function templateAction(kind: TemplateActionKind, fields: Record<string, string>): TemplateAction { return { kind, ...fields } as TemplateAction; }
 // These constructors are shared by the figure and both assignment screens.
-export const teamActions = {
-  description: (text: string) => teamAction('description', { text }),
-  addTurn: (from: string, to: string) => teamAction('addTurn', { from, to }),
-  removeTurn: (from: string, to: string) => teamAction('removeTurn', { from, to }),
-  addMember: (member: string, role: string, profile: string) => teamAction('addMember', { member, role, profile }),
-  removeMember: (member: string) => teamAction('removeMember', { member }),
-  renameMember: (member: string, next: string) => teamAction('renameMember', { member, new: next }),
-  memberRole: (member: string, role: string) => teamAction('memberRole', { member, role }),
-  memberProfile: (member: string, profile: string) => teamAction('memberProfile', { member, profile }),
-  addWorker: (from: string, purpose: string, profile: string) => teamAction('addWorker', { from, purpose, profile }),
-  removeWorker: (from: string, purpose: string) => teamAction('removeWorker', { from, purpose }),
-  workerProfile: (from: string, purpose: string, profile: string) => teamAction('workerProfile', { from, purpose, profile }),
-  workerPurpose: (from: string, old: string, next: string) => teamAction('workerPurpose', { from, old, new: next }),
-  moveWorker: (from: string, purpose: string, to: string) => teamAction('moveWorker', { from, purpose, to }),
+export const templateActions = {
+  description: (text: string) => templateAction('description', { text }),
+  addTurn: (from: string, to: string) => templateAction('addTurn', { from, to }),
+  removeTurn: (from: string, to: string) => templateAction('removeTurn', { from, to }),
+  addMember: (member: string, role: string, profile: string) => templateAction('addMember', { member, role, profile }),
+  removeMember: (member: string) => templateAction('removeMember', { member }),
+  renameMember: (member: string, next: string) => templateAction('renameMember', { member, new: next }),
+  memberRole: (member: string, role: string) => templateAction('memberRole', { member, role }),
+  memberProfile: (member: string, profile: string) => templateAction('memberProfile', { member, profile }),
+  addWorker: (from: string, purpose: string, profile: string) => templateAction('addWorker', { from, purpose, profile }),
+  removeWorker: (from: string, purpose: string) => templateAction('removeWorker', { from, purpose }),
+  workerProfile: (from: string, purpose: string, profile: string) => templateAction('workerProfile', { from, purpose, profile }),
+  workerPurpose: (from: string, old: string, next: string) => templateAction('workerPurpose', { from, old, new: next }),
+  moveWorker: (from: string, purpose: string, to: string) => templateAction('moveWorker', { from, purpose, to }),
 };
-export type TeamDocument = TeamWritten;
-type TeamInput = { description?: string; members?: ReadonlyDeep<TeamDocument['members']> | null; workers?: ReadonlyDeep<TeamDocument['workers']> | null; turns?: readonly (readonly [string, string] | { readonly from: string; readonly to: string })[] | null };
-export function teamDocument(t: TeamInput | null | undefined): TeamDocument {
+export type TemplateDocument = TemplateWritten;
+type TemplateInput = { description?: string; members?: ReadonlyDeep<TemplateDocument['members']> | null; workers?: ReadonlyDeep<TemplateDocument['workers']> | null; turns?: readonly (readonly [string, string] | { readonly from: string; readonly to: string })[] | null };
+export function templateDocument(t: TemplateInput | null | undefined): TemplateDocument {
   return { description: t?.description || '', members: (t?.members || []).map((m) => ({ ...m })), workers: (t?.workers || []).map((w) => ({ ...w })),
     turns: (t?.turns || []).map((x) => 'from' in x ? [x.from, x.to] : [x[0], x[1]]) };
 }
-function applyTeamActions(saved: ReadonlyDeep<TeamDocument>, actions: readonly TeamAction[]): TeamDocument {
-  const t = teamDocument(saved);
+function applyTemplateActions(saved: ReadonlyDeep<TemplateDocument>, actions: readonly TemplateAction[]): TemplateDocument {
+  const t = templateDocument(saved);
   const hasTurn = (from: string, to: string) => t.turns.some(([a, b]) => a === from && b === to);
   for (const op of actions) switch (op.kind) {
     case 'description': t.description = op.text; break;
@@ -625,25 +625,25 @@ function applyTeamActions(saved: ReadonlyDeep<TeamDocument>, actions: readonly T
   }
   return t;
 }
-// All three assignment views and the figure use this one operation definition.
-function assignmentAction(kind: 'memberRole' | 'memberProfile' | 'workerProfile', target: string, value: string, purpose = ''): TeamAction {
-  if (kind === 'memberRole') return teamActions.memberRole(target, value);
-  if (kind === 'memberProfile') return teamActions.memberProfile(target, value);
-  return teamActions.workerProfile(target, purpose, value);
+// All three assignment views and the figure use this one operation template.
+function assignmentAction(kind: 'memberRole' | 'memberProfile' | 'workerProfile', target: string, value: string, purpose = ''): TemplateAction {
+  if (kind === 'memberRole') return templateActions.memberRole(target, value);
+  if (kind === 'memberProfile') return templateActions.memberProfile(target, value);
+  return templateActions.workerProfile(target, purpose, value);
 }
-function teamOperations(before: ReadonlyDeep<TeamDocument>, after: ReadonlyDeep<TeamDocument>): TeamAction[] {
-  const out: TeamAction[] = [];
-  if (before.description !== after.description) out.push(teamActions.description(after.description));
+function templateOperations(before: ReadonlyDeep<TemplateDocument>, after: ReadonlyDeep<TemplateDocument>): TemplateAction[] {
+  const out: TemplateAction[] = [];
+  if (before.description !== after.description) out.push(templateActions.description(after.description));
   // Membership/order changes rebuild the figure; no transient intermediate
   // state is checked or saved, and the result preserves the person's order.
   const rebuild = !same(before.members.map((m) => m.name), after.members.map((m) => m.name));
   if (rebuild) {
-    before.turns.forEach(([from, to]) => out.push(teamActions.removeTurn(from, to)));
-    before.workers.forEach((w) => out.push(teamActions.removeWorker(w.from, w.purpose)));
-    before.members.forEach((m) => out.push(teamActions.removeMember(m.name)));
-    after.members.forEach((m) => out.push(teamActions.addMember(m.name, m.role, m.profile)));
-    after.workers.forEach((w) => out.push(teamActions.addWorker(w.from, w.purpose, w.profile)));
-    after.turns.forEach(([from, to]) => out.push(teamActions.addTurn(from, to)));
+    before.turns.forEach(([from, to]) => out.push(templateActions.removeTurn(from, to)));
+    before.workers.forEach((w) => out.push(templateActions.removeWorker(w.from, w.purpose)));
+    before.members.forEach((m) => out.push(templateActions.removeMember(m.name)));
+    after.members.forEach((m) => out.push(templateActions.addMember(m.name, m.role, m.profile)));
+    after.workers.forEach((w) => out.push(templateActions.addWorker(w.from, w.purpose, w.profile)));
+    after.turns.forEach(([from, to]) => out.push(templateActions.addTurn(from, to)));
     return out;
   }
   after.members.forEach((m, i) => {
@@ -652,30 +652,30 @@ function teamOperations(before: ReadonlyDeep<TeamDocument>, after: ReadonlyDeep<
   });
   const sameWorkers = same(before.workers.map((w) => [w.from, w.purpose]), after.workers.map((w) => [w.from, w.purpose]));
   if (sameWorkers) after.workers.forEach((w, i) => { if (before.workers[i].profile !== w.profile) out.push(assignmentAction('workerProfile', w.from, w.profile, w.purpose)); });
-  else { before.workers.forEach((w) => out.push(teamActions.removeWorker(w.from, w.purpose))); after.workers.forEach((w) => out.push(teamActions.addWorker(w.from, w.purpose, w.profile))); }
+  else { before.workers.forEach((w) => out.push(templateActions.removeWorker(w.from, w.purpose))); after.workers.forEach((w) => out.push(templateActions.addWorker(w.from, w.purpose, w.profile))); }
   // Rebuild turns when their order changes too: order is part of team.yaml.
   if (!same(before.turns, after.turns)) {
-    before.turns.forEach(([from, to]) => out.push(teamActions.removeTurn(from, to)));
-    after.turns.forEach(([from, to]) => out.push(teamActions.addTurn(from, to)));
+    before.turns.forEach(([from, to]) => out.push(templateActions.removeTurn(from, to)));
+    after.turns.forEach(([from, to]) => out.push(templateActions.addTurn(from, to)));
   }
   return out;
 }
-type TeamOptions = { name: string; fresh: boolean; how: string; base: ResourceIdentity<'team'> | null; seeded: boolean;
+type TemplateOptions = { name: string; fresh: boolean; how: string; base: ResourceIdentity<'team'> | null; seeded: boolean;
   starterRoles: boolean; starterProfile: boolean; carry: { roles: string[]; profiles: string[]; chosenRoles: string[]; chosenProfiles: string[] } | null;
   writes: string[]; hasRoles: boolean; hasProfiles: boolean; teamPath: string; agreementPath: string; renameDraft: string | null;
-  born: { name: string; team: TeamDocument; agreement: string } | null };
-export type TeamCarry = { actions: TeamAction[]; folder: TeamOptions; team: CompleteCarry<TeamDocument>; agreement: CompleteCarry<RoleDraft>; teamYaml: CompleteCarry<string>; agreementYaml: CompleteCarry<string> };
-type TeamInitial = { modified?: boolean; name: string; team: TeamInput; hash: string; agreement: RoleDraft | null; agreementHash: string; teamText?: string; agreementText?: string;
+  born: { name: string; team: TemplateDocument; agreement: string } | null };
+export type TemplateCarry = { actions: TemplateAction[]; folder: TemplateOptions; team: CompleteCarry<TemplateDocument>; agreement: CompleteCarry<RoleDraft>; teamYaml: CompleteCarry<string>; agreementYaml: CompleteCarry<string> };
+type TemplateInitial = { modified?: boolean; name: string; team: TemplateInput; hash: string; agreement: RoleDraft | null; agreementHash: string; teamText?: string; agreementText?: string;
   teamPath?: string; agreementPath?: string; how?: string; base?: ResourceIdentity<'team'> | null; seeded?: boolean; readable?: boolean; draftId?: string; agreementDraftId?: string };
-export type TeamChanges = ReadonlyDeep<{
+export type TemplateChanges = ReadonlyDeep<{
   members: Record<string, '' | 'new' | 'changed'>;
   workers: { from: string; purpose: string; added: boolean }[];
   turns: { from: string; to: string; added: boolean }[];
   list: ['a' | 'c' | 'd', string][];
 }>;
-function teamChanges(s: ReadonlyDeep<TeamDocument>, t: ReadonlyDeep<TeamDocument>): TeamChanges {
+function templateChanges(s: ReadonlyDeep<TemplateDocument>, t: ReadonlyDeep<TemplateDocument>): TemplateChanges {
   const out: ['a' | 'c' | 'd', string][] = [];
-  const hasTurn = (team: ReadonlyDeep<TeamDocument>, from: string, to: string) => team.turns.some(([a, b]) => a === from && b === to);
+  const hasTurn = (team: ReadonlyDeep<TemplateDocument>, from: string, to: string) => team.turns.some(([a, b]) => a === from && b === to);
   const nodeName = (name: string) => name === 'human' ? term('human') : name;
   const sm = new Map(s.members.map((m) => [m.name, m])), cm = new Map(t.members.map((m) => [m.name, m]));
   if (s.description !== t.description) out.push(['c', `${term('description')}: ${t.description}`]);
@@ -710,35 +710,35 @@ function teamChanges(s: ReadonlyDeep<TeamDocument>, t: ReadonlyDeep<TeamDocument
     list: out,
   };
 }
-export type TeamEditing = {
+export type TemplateEditing = {
   readonly modified: { readonly value: boolean };
   resetTopology: () => Promise<boolean>;
-  readonly changes: { readonly value: TeamChanges };
-  readonly read: { readonly value: ReadonlyDeep<TeamOptions> };
-  readonly team: Editing<'team', TeamDocument, TeamDocument>;
+  readonly changes: { readonly value: TemplateChanges };
+  readonly read: { readonly value: ReadonlyDeep<TemplateOptions> };
+  readonly team: Editing<'team', TemplateDocument, TemplateDocument>;
   readonly agreement: Editing<'team', RoleDraft, { text: string }>;
   readonly teamYaml: YamlEditing; readonly agreementYaml: YamlEditing;
-  readonly operations: { readonly value: readonly TeamAction[] };
+  readonly operations: { readonly value: readonly TemplateAction[] };
   readonly validation: { readonly value: ReadonlyDeep<Answer<'team', 'check'>> };
   readonly agreementValidation: { readonly value: ReadonlyDeep<Answer<'team', 'check'>> };
   readonly grew: { readonly value: readonly Problem[] }; readonly agreementBlocked: { readonly value: boolean };
   readonly bornTouched: { readonly value: boolean }; readonly bornLost: { readonly value: string[] };
-  act: (actions: readonly TeamAction[]) => void; replaceOperations: (actions: readonly TeamAction[]) => void;
-  moveTo: (identity: ResourceIdentity<'team'>) => TeamEditing;
+  act: (actions: readonly TemplateAction[]) => void; replaceOperations: (actions: readonly TemplateAction[]) => void;
+  moveTo: (identity: ResourceIdentity<'team'>) => TemplateEditing;
   changeName: (name: string) => void; renameInput: (name: string | null) => void;
   starter: (kind: 'role' | 'profile') => void; chooseCarry: (kind: 'role' | 'profile', name: string) => void;
   refresh: () => Promise<void>;
-  checkTeam: () => Promise<void>; checkAgreement: () => Promise<void>;
+  checkTemplate: () => Promise<void>; checkAgreement: () => Promise<void>;
   save: (part: 'team' | 'agreement', overwrite?: boolean) => Promise<RawAnswer<Answer<'team', 'save'>> | undefined>;
   checkRename: (name: string, signal: AbortSignal) => Promise<Schemas['TeamRenamePreview'] | null>;
   workerPreview: (worker: { from: string; purpose: string; name: string; task: string; runningInstance: string }, signal: AbortSignal) => Promise<Answer<'team', 'check'> | null>;
   promptInput: () => Omit<Schemas['PromptComparisonRequest'], 'member'>;
-  take: () => TeamCarry; restore: (carry: TeamCarry) => boolean; matches: (carry: TeamCarry) => boolean; dispose: () => void;
+  take: () => TemplateCarry; restore: (carry: TemplateCarry) => boolean; matches: (carry: TemplateCarry) => boolean; dispose: () => void;
 };
-export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial): TeamEditing {
-  const meta = signal<TeamOptions>({ name: input.name, fresh: !!input.how, how: input.how || '', base: input.base || null, seeded: input.seeded ?? !input.how,
+export function editTemplate(identity: ResourceIdentity<'team'>, input: TemplateInitial): TemplateEditing {
+  const meta = signal<TemplateOptions>({ name: input.name, fresh: !!input.how, how: input.how || '', base: input.base || null, seeded: input.seeded ?? !input.how,
     starterRoles: false, starterProfile: false, carry: null, writes: [], hasRoles: false, hasProfiles: false, teamPath: input.teamPath || '', agreementPath: input.agreementPath || '', renameDraft: null, born: null });
-  const set = (next: Partial<TeamOptions>) => { meta.value = { ...meta.value, ...next }; };
+  const set = (next: Partial<TemplateOptions>) => { meta.value = { ...meta.value, ...next }; };
   const modified = signal(!!input.modified);
   const scope = () => ({ place: identity.place, project: identity.project, name: meta.value.name, ...(identity.run ? { run: identity.run } : {}) });
   const figure = identity.run ? 'topology' : 'team';
@@ -750,19 +750,19 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
       ...(s.carry ? { carry_roles: s.carry.chosenRoles, carry_profiles: s.carry.chosenProfiles } : {}) };
   };
   const origin = () => meta.value.fresh ? null : meta.value.name;
-  const initialTeam = teamDocument(input.team);
+  const initialTeam = templateDocument(input.team);
   // Keep operation provenance as well as the written value. Rebuilding an
   // unchanged YAML node would lose its comments; ordinary edits keep the exact
   // semantic actions the person made. A replaced baseline uses a value delta.
-  const actions = signal<TeamAction[]>([]);
-  const operations = (s: ReadonlyDeep<EditingState<TeamDocument>>) => same(applyTeamActions(s.saved || initialTeam, actions.value), s.draft) ? snapshot(actions.value) : teamOperations(s.saved || initialTeam, s.draft);
+  const actions = signal<TemplateAction[]>([]);
+  const operations = (s: ReadonlyDeep<EditingState<TemplateDocument>>) => same(applyTemplateActions(s.saved || initialTeam, actions.value), s.draft) ? snapshot(actions.value) : templateOperations(s.saved || initialTeam, s.draft);
   let agreement: Control<'team', RoleDraft, { text: string }>;
-  const body = (s: EditingState<TeamDocument>): Request<'team', 'save'> => ({ ...scope(), ...creation(), part: meta.value.fresh ? 'folder' : figure, hash: s.hash,
+  const body = (s: EditingState<TemplateDocument>): Request<'team', 'save'> => ({ ...scope(), ...creation(), part: meta.value.fresh ? 'folder' : figure, hash: s.hash,
     ...(meta.value.fresh ? { agreement_hash: agreement.read.value.hash } : {}), doc: { ops: operations(s), ...(meta.value.fresh ? { doc: roleDoc(agreement.read.value.draft) } : {}) } });
-  const team = editing<'team', TeamDocument, TeamDocument>({ identity, part: 'team', origin, shape: TEAM, written: snapshot, name: () => meta.value.name,
+  const team = editing<'team', TemplateDocument, TemplateDocument>({ identity, part: 'team', origin, shape: TEAM, written: snapshot, name: () => meta.value.name,
     check: (s) => ({ ...scope(), ...creation(), part: figure, ...(identity.run ? { hash: s.hash } : {}), doc: { ops: operations(s) } }), save: body,
     remove: identity.run ? undefined : (s) => apiDel('team', meta.value.name, identity.place, s.hash, agreement.read.value.hash, identity.project),
-    recovered: (c) => c.file.doc ? teamDocument(c.file.doc as TeamInput) : null,
+    recovered: (c) => c.file.doc ? templateDocument(c.file.doc as TemplateInput) : null,
     saved: (_answer, sent) => sent,
   }, { saved: initialTeam, draft: initialTeam, hash: input.hash, text: input.teamText, path: input.teamPath, readable: input.readable, draftId: input.draftId });
   const empty = { name: '', title: input.name, text: '' };
@@ -773,18 +773,18 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
   }, { saved: input.agreement, draft: input.agreement || empty, born: input.agreement || empty, hash: input.agreementHash, text: input.agreementText, path: input.agreementPath, draftId: input.agreementDraftId });
   const teamYaml = textEditing('team', { ...scope(), text: input.teamText || '', hash: input.hash, part: 'team', problem: input.readable === false ? 'unreadable' : '' }, () => meta.value.name);
   const agreementYaml = textEditing('team', { ...scope(), text: input.agreementText ?? input.agreement?.text ?? '', hash: input.agreementHash, part: 'agreement' }, () => meta.value.name);
-  const bornValue = () => ({ name: meta.value.name, team: teamDocument(team.read.value.draft), agreement: agreement.read.value.draft.text });
+  const bornValue = () => ({ name: meta.value.name, team: templateDocument(team.read.value.draft), agreement: agreement.read.value.draft.text });
   const bornShape: Shape<ReturnType<typeof bornValue>> = { fields: [ { key: 'name', label: '名前（保存先のファイルも変わる）', get: (v) => v.name }, { key: 'team', label: term('team-template'), get: (v) => v.team }, { key: 'agreement', label: term('team-template-agreement'), get: (v) => v.agreement } ] };
   if (meta.value.seeded) set({ born: bornValue() });
-  function changedOptions(next: Partial<TeamOptions>): void { set(next); team.change(teamDocument(team.read.value.draft)); }
-  async function checkTeam(): Promise<void> {
+  function changedOptions(next: Partial<TemplateOptions>): void { set(next); team.change(templateDocument(team.read.value.draft)); }
+  async function checkTemplate(): Promise<void> {
     const version = team.version(), name = meta.value.name;
     await Promise.all([team.checkOriginal(), team.check()]);
     const json = team.read.value.checked as Answer<'team', 'check'> | undefined;
     if (!json || version !== team.version() || name !== meta.value.name || team.checkingError.value) return;
     if (meta.value.fresh && !meta.value.seeded && json.draft && json.doc) {
-      const seed = teamDocument(json.doc), ag = json.doc.agreement;
-      team.initialize(seed, applyTeamActions(seed, teamOperations(initialTeam, team.read.value.draft)), json.draft.hash || '', seed);
+      const seed = templateDocument(json.doc), ag = json.doc.agreement;
+      team.initialize(seed, applyTemplateActions(seed, templateOperations(initialTeam, team.read.value.draft)), json.draft.hash || '', seed);
       if (ag?.doc) { const d = readRole(ag.doc); d.__path = ag.path; agreement.initialize(d, agreement.version() > 0 ? snapshot(agreement.read.value.draft) : d, ag.hash || '', d); }
       set({ seeded: true, born: meta.value.born || { name: meta.value.name, team: seed, agreement: ag?.doc?.text || '' } });
     }
@@ -805,7 +805,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     if (!answer?.json) return answer;
     const json = answer.json;
     if (identity.run) modified.value = !!json.modified;
-    if (fresh || part === 'team') actions.value = same(actions.value.slice(0, sentActions.length), sentActions) ? actions.value.slice(sentActions.length) : teamOperations(team.read.value.saved || initialTeam, team.read.value.draft);
+    if (fresh || part === 'team') actions.value = same(actions.value.slice(0, sentActions.length), sentActions) ? actions.value.slice(sentActions.length) : templateOperations(team.read.value.saved || initialTeam, team.read.value.draft);
     if (fresh) {
       const name = json.name || sentName;
       const place = json.items?.find((item) => item.name === name)?.places?.[identity.place];
@@ -824,7 +824,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     const save = async (overwrite = false) => {
       const version = one.version(); const answer = await (overwrite ? raw.overwrite() : raw.save()); const json = answer?.json;
       if (json && 'doc' in json) {
-        if (part === 'team' && json.doc && 'members' in json.doc) team.accept(teamDocument(json.doc), json.hash || '', json.text || '', version, json.path);
+        if (part === 'team' && json.doc && 'members' in json.doc) team.accept(templateDocument(json.doc), json.hash || '', json.text || '', version, json.path);
         if (part === 'agreement' && json.doc && 'text' in json.doc) agreement.accept(readRole(json.doc), json.hash || '', json.text || '', version, json.path);
       }
       return answer;
@@ -844,7 +844,7 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     const before = new Set(team.read.value.baseProblems.filter((p) => p.sev === 'err').map((p) => p.text));
     return team.read.value.problems.filter((p) => p.sev === 'err' && !(p.at || p.field || '').startsWith('node:') && !before.has(p.text));
   });
-  const take = (): TeamCarry => snapshot({ actions: operations(team.read.value), folder: meta.value, team: team.take(), agreement: agreement.take(), teamYaml: teamYaml.take(), agreementYaml: agreementYaml.take() });
+  const take = (): TemplateCarry => snapshot({ actions: operations(team.read.value), folder: meta.value, team: team.take(), agreement: agreement.take(), teamYaml: teamYaml.take(), agreementYaml: agreementYaml.take() });
   async function resetTopology(): Promise<boolean> {
     if (!identity.run || team.dirty.value || team.saving.value) return false;
     const payload = request<'team', 'save'>('team', meta.value.name, { ...scope(), part: 'topology', reset: true, hash: team.read.value.hash, doc: { ops: [] } });
@@ -852,24 +852,24 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     const { json } = await apiSave('team', payload);
     if (!json?.doc || !('members' in json.doc)) return false;
     actions.value = [];
-    team.accept(teamDocument(json.doc), json.hash, json.text, sent, json.path);
+    team.accept(templateDocument(json.doc), json.hash, json.text, sent, json.path);
     modified.value = false;
     return true;
   }
-  return { modified, resetTopology, changes: computed(() => teamChanges(team.read.value.saved || initialTeam, team.read.value.draft)), read: computed(() => snapshot(meta.value)), team: { ...team, save: () => save('team'), overwrite: () => save('team', true), readConflict: () => recover('team'), undoConflict: () => recover('team', true) }, agreement: { ...agreement, save: () => save('agreement'), overwrite: () => save('agreement', true), readConflict: () => recover('agreement'), undoConflict: () => recover('agreement', true) }, teamYaml: rawEditor(teamYaml, 'team'), agreementYaml: rawEditor(agreementYaml, 'agreement'),
+  return { modified, resetTopology, changes: computed(() => templateChanges(team.read.value.saved || initialTeam, team.read.value.draft)), read: computed(() => snapshot(meta.value)), team: { ...team, save: () => save('team'), overwrite: () => save('team', true), readConflict: () => recover('team'), undoConflict: () => recover('team', true) }, agreement: { ...agreement, save: () => save('agreement'), overwrite: () => save('agreement', true), readConflict: () => recover('agreement'), undoConflict: () => recover('agreement', true) }, teamYaml: rawEditor(teamYaml, 'team'), agreementYaml: rawEditor(agreementYaml, 'agreement'),
     operations: computed(() => operations(team.read.value)),
     validation: computed(() => (team.read.value.checked || {}) as Answer<'team', 'check'>), agreementValidation: computed(() => (agreement.read.value.checked || {}) as Answer<'team', 'check'>),
     grew, agreementBlocked: computed(() => { const s = agreement.read.value; const before = new Set(s.baseProblems.filter((p) => p.sev === 'err').map((p) => p.text)); return !s.saved && !s.draft.text || !agreement.dirty.value || s.problems.some((p) => p.sev === 'err' && (!s.saved || !before.has(p.text))); }),
     bornTouched: computed(() => meta.value.seeded ? !meta.value.born || dirty(bornShape, meta.value.born, bornValue()) : meta.value.name !== input.name || team.dirty.value || agreement.version() > 0), bornLost: computed(() => lost(bornShape, meta.value.born, bornValue())),
-    act: (next) => { actions.value = [...operations(team.read.value), ...snapshot(next)]; team.change(applyTeamActions(team.read.value.draft, next)); },
-    replaceOperations: (next) => { actions.value = snapshot([...next]); team.change(applyTeamActions(team.read.value.saved || initialTeam, next)); },
+    act: (next) => { actions.value = [...operations(team.read.value), ...snapshot(next)]; team.change(applyTemplateActions(team.read.value.draft, next)); },
+    replaceOperations: (next) => { actions.value = snapshot([...next]); team.change(applyTemplateActions(team.read.value.saved || initialTeam, next)); },
     moveTo: (target) => {
       if (!meta.value.fresh || target.name !== null) throw new Error(`保存前の${term('team-template')}だけ${term('place')}を変えられます`);
-      const next = editTeam(target, { name: meta.value.name, team: teamDocument(null), hash: '', agreement: null, agreementHash: '', how: meta.value.how, base: meta.value.base, seeded: false });
+      const next = editTemplate(target, { name: meta.value.name, team: templateDocument(null), hash: '', agreement: null, agreementHash: '', how: meta.value.how, base: meta.value.base, seeded: false });
       const carry = next.take();
       carry.folder = { ...snapshot(meta.value), seeded: false, teamPath: '', agreementPath: '' };
       carry.actions = operations(team.read.value);
-      carry.team.draft = applyTeamActions(teamDocument(null), carry.actions);
+      carry.team.draft = applyTemplateActions(templateDocument(null), carry.actions);
       carry.agreement.draft = snapshot(agreement.read.value.draft);
       next.restore(carry);
       return next;
@@ -877,8 +877,8 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     changeName: (name) => changedOptions({ name }), renameInput: (renameDraft) => set({ renameDraft }),
     starter: (kind) => changedOptions(kind === 'role' ? { starterRoles: !meta.value.starterRoles } : { starterProfile: !meta.value.starterProfile }),
     chooseCarry: (kind, name) => { const carry = meta.value.carry; if (!carry) return; const key = kind === 'role' ? 'chosenRoles' : 'chosenProfiles'; changedOptions({ carry: { ...carry, [key]: carry[key].includes(name) ? carry[key].filter((n) => n !== name) : [...carry[key], name] } }); },
-    refresh: async () => { team.invalidateOriginal(); agreement.invalidateOriginal(); await checkTeam(); await Promise.all([agreement.checkOriginal(), agreement.check()]); },
-    checkTeam, checkAgreement: async () => { if (!agreement.read.value.saved && !agreement.read.value.draft.text) return; await Promise.all([agreement.checkOriginal(), agreement.check()]); }, save,
+    refresh: async () => { team.invalidateOriginal(); agreement.invalidateOriginal(); await checkTemplate(); await Promise.all([agreement.checkOriginal(), agreement.check()]); },
+    checkTemplate, checkAgreement: async () => { if (!agreement.read.value.saved && !agreement.read.value.draft.text) return; await Promise.all([agreement.checkOriginal(), agreement.check()]); }, save,
     checkRename: async (name, signal) => (await apiCheck('team', request('team', meta.value.name, { ...scope(), rename_to: name }), { signal })).json?.rename || null,
     workerPreview: async (worker, signal) => (await apiCheck('team', request('team', meta.value.name, { ...scope(), ...creation(), part: 'worker', hash: team.read.value.hash, running_team: worker.runningInstance,
       doc: { name: worker.name, purpose: worker.purpose, task: worker.task, from: worker.from, preview: true, ops: operations(team.read.value) } }), { signal })).json,
@@ -901,9 +901,9 @@ export function editTeam(identity: ResourceIdentity<'team'>, input: TeamInitial)
     dispose: () => { team.dispose(); agreement.dispose(); teamYaml.dispose(); agreementYaml.dispose(); },
   };
 }
-export function restoreTeam(identity: ResourceIdentity<'team'>, carry: TeamCarry): TeamEditing | undefined {
+export function restoreTemplate(identity: ResourceIdentity<'team'>, carry: TemplateCarry): TemplateEditing | undefined {
   if (!carry.folder.fresh || identity.name !== null || carry.team.target.kind !== 'team' || carry.team.target.place !== identity.place || carry.team.target.project !== identity.project || carry.team.target.name !== null) return undefined;
-  const e = editTeam(identity, { name: carry.folder.name, team: carry.team.saved || carry.team.born, hash: carry.team.hash, agreement: carry.agreement.saved, agreementHash: carry.agreement.hash,
+  const e = editTemplate(identity, { name: carry.folder.name, team: carry.team.saved || carry.team.born, hash: carry.team.hash, agreement: carry.agreement.saved, agreementHash: carry.agreement.hash,
     how: carry.folder.how, seeded: carry.folder.seeded, draftId: carry.team.target.draftId, agreementDraftId: carry.agreement.target.draftId });
   if (!e.restore(carry)) { e.dispose(); return undefined; }
   return e;

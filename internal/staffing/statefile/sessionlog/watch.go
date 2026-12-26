@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 )
 
-// LiveAgent is an agent assigned to this team by its tab, including workers.
+// LiveAgent is an agent assigned to this team instance by its tab, including workers.
 type LiveAgent struct {
 	Agent  rexadapter.Agent
 	Worker bool

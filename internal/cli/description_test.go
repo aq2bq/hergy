@@ -10,8 +10,8 @@ import (
 )
 
 // descriptionTeam writes one local team template whose team.yaml writes the given
-// description line (empty for a definition that writes none), over the starter
-// team's own files, so show, up --dry and validate read a definition. The
+// description line (empty for a template that writes none), over the starter
+// team's own files, so show, up --dry and validate read a template. The
 // starter files are written the first time only; every later call rewrites
 // team.yaml alone.
 func descriptionTeam(t *testing.T, f *fixture, description string) {
@@ -27,7 +27,7 @@ func descriptionTeam(t *testing.T, f *fixture, description string) {
 }
 
 // TestShowPrintsTheDescriptionAndATeamCommandDoesNot: show is where a person
-// reads one definition, so it prints the description; a team command's header
+// reads one template, so it prints the description; a team command's header
 // shows a running team, and the description is not there (d-5f55, ac-29f3).
 func TestShowPrintsTheDescriptionAndATeamCommandDoesNot(t *testing.T) {
 	f := newFixture(t)
@@ -53,7 +53,7 @@ func TestShowPrintsTheDescriptionAndATeamCommandDoesNot(t *testing.T) {
 }
 
 // TestValidateStopsOnABadDescription: the description is required (I15), so a
-// definition that writes none, writes an empty one, or writes one over more
+// template that writes none, writes an empty one, or writes one over more
 // than one line does not read, and hergy validate reports the file broken. One
 // line reads, and validate says nothing about the description.
 func TestValidateStopsOnABadDescription(t *testing.T) {
@@ -72,7 +72,7 @@ func TestValidateStopsOnABadDescription(t *testing.T) {
 			descriptionTeam(t, f, tc.description)
 			stdout, _, code := run("validate")
 			if code == 0 {
-				t.Fatalf("validate accepted a definition with %s:\n%s", tc.name, stdout)
+				t.Fatalf("validate accepted a template with %s:\n%s", tc.name, stdout)
 			}
 
 			want := i18n.Tf(tc.key, ".hergy/teams/demo/team.yaml")
@@ -83,7 +83,7 @@ func TestValidateStopsOnABadDescription(t *testing.T) {
 				t.Errorf("the refusal does not tell the person to write description:: %q", want)
 			}
 			if _, _, code := run("show", "demo"); code == 0 {
-				t.Errorf("show read a definition with %s", tc.name)
+				t.Errorf("show read a template with %s", tc.name)
 			}
 		})
 	}
@@ -108,7 +108,7 @@ func TestValidateStopsOnABadDescription(t *testing.T) {
 }
 
 // TestValidateWarnsAboutTheStarterDescription: the starter team's description is an
-// example, so a definition that still writes it reads and boots, and hergy
+// example, so a template that still writes it reads and boots, and hergy
 // validate warns that its team has not said what it is for (d-3cae). The
 // warning moves no exit code, and rewriting the line clears it.
 func TestValidateWarnsAboutTheStarterDescription(t *testing.T) {

@@ -22,7 +22,7 @@ import (
 )
 
 // TellInput names an unresolved recipient and optional sender. Dry mode keeps
-// the existing definition-only contract: it reads neither Rex nor workers.
+// the existing template-only contract: it reads neither Rex nor workers.
 type TellInput struct {
 	MemberInput
 	From, Body string
@@ -179,12 +179,12 @@ func tellRecoveryHint(r *Resolved, driver *rexdriver.Rex, recipient staffing.Age
 	if _, err := r.Member(member); err != nil {
 		return ""
 	}
-	team := r.Instance.Name.String()
+	teamInstance := r.Instance.Name.String()
 	if paneRemains {
-		return " " + i18n.Tf("send.recovery_refresh", member, team)
+		return " " + i18n.Tf("send.recovery_refresh", member, teamInstance)
 	}
 	if _, found, err := driver.LocatePane(recipient.Pane); err == nil && !found {
-		return " " + i18n.Tf("send.recovery_apply", member, team)
+		return " " + i18n.Tf("send.recovery_apply", member, teamInstance)
 	}
 	return ""
 }
@@ -205,10 +205,10 @@ func resolveTell(ctx context.Context, in TellInput) (*Resolved, session, error) 
 // tellParties supplies configured members and registered workers. A moved
 // worker stays selectable so tell can explain how to return its pane.
 func tellParties(r *Resolved, read session) turntaking.TellParties {
-	team := r.Instance.Name.Observation()
+	teamInstance := r.Instance.Name.Observation()
 	parties := make(turntaking.TellParties, 0, len(r.Starts))
 	for _, s := range r.Starts {
-		parties = append(parties, tellPartyName(team, s.Name.Observation()))
+		parties = append(parties, tellPartyName(teamInstance, s.Name.Observation()))
 	}
 	if read.Err != nil || read.state.Generation() != r.generation {
 		return parties
@@ -218,18 +218,18 @@ func tellParties(r *Resolved, read session) turntaking.TellParties {
 		return parties
 	}
 	for _, worker := range rexadapter.TellWorkers(launch, read.Agents) {
-		parties = append(parties, tellPartyName(team, worker))
+		parties = append(parties, tellPartyName(teamInstance, worker))
 	}
 	for _, hire := range launch.Hires() {
 		if _, moved := read.movedPane(hire.Name); moved {
-			parties = append(parties, tellPartyName(team, domainname.Observe(hire.Name)))
+			parties = append(parties, tellPartyName(teamInstance, domainname.Observe(hire.Name)))
 		}
 	}
 	return parties
 }
 
-func tellPartyName(team, label domainname.Seen) turntaking.TellPartyName {
-	return turntaking.TellPartyName{Full: label.String(), Short: domainname.ShortIn(label, team).String()}
+func tellPartyName(teamInstance, label domainname.Seen) turntaking.TellPartyName {
+	return turntaking.TellPartyName{Full: label.String(), Short: domainname.ShortIn(label, teamInstance).String()}
 }
 
 func recordTell(teamName domainname.Seen, sender TellResult, to, body string, now func() time.Time) error {

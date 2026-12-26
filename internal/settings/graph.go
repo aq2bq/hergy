@@ -4,7 +4,7 @@ import (
 	"fmt"
 )
 
-// Graph is one definition's nodes and edges: who is in the team, what they may
+// Graph is one template's nodes and edges: who is in the team template, what they may
 // hire, and who hands the turn to whom. It is read, never written, by every
 // projection (the figure, the activity, the lists, a member's prompt, validate).
 type Graph struct {
@@ -244,7 +244,7 @@ func (g *Graph) exampleReturning(about NodeID) string {
 }
 
 // exampleTarget is the name a fix's example writes: the first member, or the
-// first member other than the one the sentence is about; when the team has no
+// first member other than the one the sentence is about; when the team template has no
 // other member, the human. A person reading the sentence can copy the example
 // and then write the party they mean.
 func (g *Graph) exampleTarget(about NodeID) string {

@@ -83,16 +83,16 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 			if !writeModel {
 				writeOld(mixed)
 			} else {
-				team, legacy, err := turnfile.ReadInstance(mixed)
+				teamInstance, legacy, err := turnfile.ReadInstance(mixed)
 				if err != nil {
 					t.Fatal(err)
 				}
-				if team == nil {
+				if teamInstance == nil {
 					if legacy == nil {
 						legacy = &turnfile.LegacyState{Instance: "demo", Holder: "human"}
 					}
 					legacy.Roster = turnfile.LegacyRoster{Launch: launch.Ref(), Name: "demo", Members: roster, ReadAt: at}
-					team, err = turnfile.ImportLegacy(*legacy)
+					teamInstance, err = turnfile.ImportLegacy(*legacy)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -101,7 +101,7 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 					Before: []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, rexclient.ParseStatus(before), step-1, time.Time{}, false)},
 					Now:    []turntaking.PaneReading{rexadapter.ReadPane(dev.Ref, rexclient.ParseStatus(status), step, time.Time{}, false)}}
 				for _, note := range old.Tells {
-					(turnfile.Tell{From: note.From, To: note.To, Body: note.Body, At: note.At}).Record(team, staffing.AcceptedTellOrigin{})
+					(turnfile.Tell{From: note.From, To: note.To, Body: note.Body, At: note.At}).Record(teamInstance, staffing.AcceptedTellOrigin{})
 				}
 				for _, note := range old.Signals {
 					fact, result := launch.AcceptTurnDone(staffing.TurnDoneSignal{Launch: launch.Ref(), Label: "dev", ID: dev.Ref.ID, Pane: dev.Ref.Pane, At: note.At, Text: note.Text})
@@ -110,8 +110,8 @@ func TestMixedTurnWritersKeepLegacyKeys(t *testing.T) {
 					}
 					reading.Signals = append(reading.Signals, fact)
 				}
-				team.ReadPanes(reading)
-				if err := turnfile.Write(mixed, "demo", team); err != nil {
+				teamInstance.ReadPanes(reading)
+				if err := turnfile.Write(mixed, "demo", teamInstance); err != nil {
 					t.Fatal(err)
 				}
 			}

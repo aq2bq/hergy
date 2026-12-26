@@ -9,7 +9,7 @@ import (
 )
 
 // Version is the version of every settings file this catalog reads: both
-// layers' profiles.yaml, each team's team.yaml and agreement.yaml, and each role
+// layers' profiles.yaml, each team template's team.yaml and agreement.yaml, and each role
 // document and role Markdown. A screen that keeps what it built from them keys
 // it by this string, so a file written again gives a new key and the next answer
 // is built again; a request with the same files finds what was built (d-e00b).

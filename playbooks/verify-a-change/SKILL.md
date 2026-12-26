@@ -19,6 +19,16 @@ gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は
    - テストを消した、または弱めたら、「テストを消す・弱めるとき」を済ませる。
 4. **push のあと**　PR の `gh pr checks <番号> --watch` が全部 pass になったら merge する。main の CI も全部成功したら終わり。失敗したら、次の作業の前に直す。
 
+## 識別子を改名するとき
+
+差分をステージしてから、製品の改名前後で JSON・YAML タグの値を照合する。タグ付き行はフィールド名や桁揃えでも変わるため、同じファイルと構造体の対応するタグを比べる。積んだ PR では `origin/main` を PR のベースに置き換える。
+
+```sh
+git diff origin/main -- '*.go' ':(exclude,glob)**/*_test.go' | grep -E '^[-+][^-+].*(json|yaml):"'
+git grep -nE '(json|yaml)\.(Unmarshal|NewDecoder)|\.Decode\(' -- ':(glob)**/*_test.go'
+```
+デコーダーが読むテスト構造体で改名するフィールドにタグがなければ、従来のキーをタグに書き、対象テストを実行する。
+
 ## テストを置く層
 
 確かめたいことを、確かめられる最も下の層に置く。

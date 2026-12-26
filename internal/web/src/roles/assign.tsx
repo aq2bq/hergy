@@ -15,8 +15,8 @@ import type { ComponentChildren } from 'preact';
 import { Vm } from '../lib/ruledoc.js';
 import { movePage } from '../lib/page-position.js';
 
-type TeamCard = (typeof teams.value)[number];
-type TeamMember = TeamCard['members'][number];
+type TemplateCard = (typeof teams.value)[number];
+type TemplateMember = TemplateCard['members'][number];
 
 function roleOptions(curRole: string): ComponentChildren {
   const rs = savedRoles().filter((r) => !r.group || r.group === CURRENT || r.group === 'global');
@@ -27,7 +27,7 @@ function roleOptions(curRole: string): ComponentChildren {
   })}</>;
 }
 
-function ARow({ t, m, i }: { t: TeamCard; m: TeamMember; i: number }) {
+function ARow({ t, m, i }: { t: TemplateCard; m: TemplateMember; i: number }) {
   const r = roleByName(m.draft);
   const hi = state.value.roleHi;
   const dim = hi && m.draft !== hi;
@@ -41,7 +41,7 @@ function ARow({ t, m, i }: { t: TeamCard; m: TeamMember; i: number }) {
     </div>;
 }
 
-function Team({ t }: { t: TeamCard }) {
+function TemplateCardView({ t }: { t: TemplateCard }) {
   const el = useRef<HTMLElement | null>(null);
   // A person's chip sent the cursor here (P11): the row is brought into the
   // window, lit, and the select takes the focus — the press that asked is the
@@ -84,5 +84,5 @@ function RoleBar() {
 export function AssignPage() {
   const list = teams.value;
   if (!list.length) return <><ProjectView projects={HQ?.projects} /><p class="none">{noTeamTemplates()}</p></>;
-  return <><ProjectView projects={HQ?.projects} /><RoleBar /><div class="teams">{list.map((t) => <Team key={t.id} t={t} />)}</div></>;
+  return <><ProjectView projects={HQ?.projects} /><RoleBar /><div class="teams">{list.map((t) => <TemplateCardView key={t.id} t={t} />)}</div></>;
 }

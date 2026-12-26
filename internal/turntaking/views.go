@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// Handoff exposes one team's live handoff without exposing its storage.
+// Handoff exposes one team instance's live handoff without exposing its storage.
 type Handoff interface {
 	From() Party
 	To() Party
@@ -187,7 +187,7 @@ func (m *Member) Question() Question { return m.question.view() }
 func (m *Member) Box() []Message { return messageViews(m.box) }
 
 // RecordTell accepts the outcome of the direct input attempt. A nil result
-// rejects self-tells and parties that do not belong to this team.
+// rejects self-tells and parties that do not belong to this team instance.
 func (t *Instance) RecordTell(origin staffing.AcceptedTellOrigin, to Party, text string, at time.Time, disposition recovery.RecipientDisposition) *Tell {
 	from, ok := t.tellParty(origin)
 	if !ok {

@@ -15,24 +15,24 @@ import (
 
 func TestWatcherPanesUsesOnlyLiveMarkersWithoutReplacingOtherWatchers(t *testing.T) {
 	dir := t.TempDir()
-	team, err := name.ParseInstanceName("demo")
+	teamInstance, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	shared, err := HoldWatcher(dir, team)
+	shared, err := HoldWatcher(dir, teamInstance)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = shared.Close() }()
-	if got := WatcherPanes(dir, team); len(got) != 0 {
+	if got := WatcherPanes(dir, teamInstance); len(got) != 0 {
 		t.Fatalf("a watcher from an older version acquired a location: %v", got)
 	}
 	first := watcherTestBlock(t, "block:11111111-1111-4111-8111-111111111111")
 	second := watcherTestBlock(t, "block:22222222-2222-4222-8222-222222222222")
 	stale := watcherTestBlock(t, "block:33333333-3333-4333-8333-333333333333")
-	firstClose := HoldWatcherPane(dir, team, first)
+	firstClose := HoldWatcherPane(dir, teamInstance, first)
 	t.Cleanup(firstClose)
-	secondClose := HoldWatcherPane(dir, team, second)
+	secondClose := HoldWatcherPane(dir, teamInstance, second)
 	t.Cleanup(secondClose)
 
 	pid := os.Getpid()
@@ -46,11 +46,11 @@ func TestWatcherPanesUsesOnlyLiveMarkersWithoutReplacingOtherWatchers(t *testing
 		t.Fatal(err)
 	}
 	want := []WatcherPane{{PID: pid, Block: first}, {PID: pid, Block: second}}
-	if got := WatcherPanes(dir, team); !slices.Equal(got, want) {
+	if got := WatcherPanes(dir, teamInstance); !slices.Equal(got, want) {
 		t.Fatalf("watcher panes = %v, want %v", got, want)
 	}
 	firstClose()
-	if got := WatcherPanes(dir, team); !slices.Equal(got, want[1:]) {
+	if got := WatcherPanes(dir, teamInstance); !slices.Equal(got, want[1:]) {
 		t.Fatalf("closing one watcher changed the other: %v", got)
 	}
 }

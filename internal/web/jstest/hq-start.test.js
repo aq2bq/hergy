@@ -1,5 +1,5 @@
 // r-df61 / d-b023: the 動き column's start button says what it does, and the
-// sheet it opens always takes the team's name (empty for the definition's name)
+// sheet it opens always takes the team's name (empty for the template's name)
 // and a name the server may refuse beside the name's own field.
 //
 // The answers are the test's, so what the sheet makes of them is what is read;
@@ -52,7 +52,7 @@ test('the start button says what it does, and a team of its own name is shown', 
   expect(host.querySelector('[data-hq=start]').textContent).toBe('プロジェクトを選んで起動する');
 
   // A team started under a name of its own stands in the 動き column, beside
-  // the definition's row (r-df61).
+  // the template's row (r-df61).
   setRunning({
     rex: { ok: true, text: '' },
     teams: [{

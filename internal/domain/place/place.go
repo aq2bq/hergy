@@ -187,7 +187,7 @@ type Ref struct {
 	profile  name.ProfileName
 }
 
-// TemplateRef identifies a definition with its typed name.
+// TemplateRef identifies a template with its typed name.
 func TemplateRef(at Place, n name.TemplateName) Ref {
 	return Ref{kind: Template, place: at, template: n}
 }

@@ -74,12 +74,12 @@ func TestYAMLTypeErrorsExplainTheExpectedValue(t *testing.T) {
 	}
 }
 
-// TestReadHandsBackADefinitionWhoseTurnsCannotHold: a member that hands its turn
-// to nobody stops the definition (I12a, I12b), and every command that reads it
-// stops on the sentence. The definition itself comes back beside the error,
+// TestReadHandsBackATemplateWhoseTurnsCannotHold: a member that hands its turn
+// to nobody stops the template (I12a, I12b), and every command that reads it
+// stops on the sentence. The template itself comes back beside the error,
 // because the parts of a prompt a change moves are readable from a graph that
 // cannot hold: a screen's card shows the line a change takes away even when the
-// change is what stops the definition (spec-teams 1.4.4, 監査 R11).
+// change is what stops the template (spec-team templates 1.4.4, 監査 R11).
 func TestReadHandsBackATemplateWhoseTurnsCannotHold(t *testing.T) {
 	l := newLayer(t)
 	text := "version: 1\ndescription: 何かをする。\nmembers:\n" +
@@ -104,14 +104,14 @@ func TestReadHandsBackATemplateWhoseTurnsCannotHold(t *testing.T) {
 		t.Errorf("the problems read %+v, want b handing its turn to nobody", gerr.Problems)
 	}
 	if def == nil || def.Graph == nil {
-		t.Fatalf("the definition came back as %v, want it with its graph, for the parts a change moves", def)
+		t.Fatalf("the template came back as %v, want it with its graph, for the parts a change moves", def)
 	}
 	if def.Name.String() != "t" {
-		t.Errorf("the definition came back named %q, want t", def.Name.String())
+		t.Errorf("the template came back named %q, want t", def.Name.String())
 	}
 	b := settings.NodeID{Kind: settings.KindMember, Name: "b"}
 	if _, ok := def.Graph.Member("b"); !ok {
-		t.Error("the definition came back without b, want its members")
+		t.Error("the template came back without b, want its members")
 	}
 	if got := def.Graph.Out(b); len(got) != 0 {
 		t.Errorf("b hands its turn to %+v, want nobody", got)
@@ -298,9 +298,9 @@ func TestTurnsBrokenLineNamesTheLine(t *testing.T) {
 }
 
 // TestParseKeepsAnUnknownProfile: a profile profiles.yaml does not hold is not
-// the reading's business (spec-teams 1.9): the file reads with the name as it is
-// written, so a screen draws the definition and a person fixes the name, and
-// the check reports the name the definition cannot resolve.
+// the reading's business (spec-team templates 1.9): the file reads with the name as it is
+// written, so a screen draws the template and a person fixes the name, and
+// the check reports the name the template cannot resolve.
 func TestParseKeepsAnUnknownProfile(t *testing.T) {
 	got, err := readTeam(newLayer(t), "version: 1\ndescription: a description for the test\nteam: t\nmembers:\n  - name: a\n    role: r\n    profile: absent\nturns:\n  - human -> a\n  - a -> human\n")
 	if err != nil {
@@ -314,7 +314,7 @@ func TestParseKeepsAnUnknownProfile(t *testing.T) {
 // TestMemberCannotWriteItsOwnEngine: kind, args and env are the profile's, so a
 // member that writes one of them is stopped with the sentence that says where it
 // goes (I7). The three are refused the same way, so a file that reads a member
-// with one of them is fixed before the team boots.
+// with one of them is fixed before the team template boots.
 func TestMemberCannotWriteItsOwnEngine(t *testing.T) {
 	cases := []struct{ name, member, want string }{
 		{"kind", "    kind: claude\n", "kind"},
@@ -350,7 +350,7 @@ func TestMemberNeedsAProfile(t *testing.T) {
 	}
 }
 
-// TestMemberNameWithTeamPlaceholderStops: the team name is added for the writer,
+// TestMemberNameWithTeamPlaceholderStops: the team template name is added for the writer,
 // so a literal %{team} left in a member name is refused.
 func TestMemberNameWithTeamPlaceholderStops(t *testing.T) {
 	_, err := readTeam(newLayer(t), "version: 1\ndescription: a description for the test\nteam: t\nmembers:\n  - name: \"%{team}-lead\"\n    role: r\n    profile: claude-default\n")
@@ -363,7 +363,7 @@ func TestMemberNameWithTeamPlaceholderStops(t *testing.T) {
 }
 
 // TestParseReadsTheDescription: team.yaml's description: is required (d-5f55) and
-// is the one line saying which case the team is meant for. The ends of what it
+// is the one line saying which case the team template is meant for. The ends of what it
 // wrote are trimmed, so a block scalar's trailing newline is not a second line.
 func TestParseReadsTheDescription(t *testing.T) {
 	l := newLayer(t)
@@ -407,9 +407,9 @@ func TestParseReadsTheDescription(t *testing.T) {
 	}
 }
 
-// TestParseStopsOnADescriptionThatIsNotOneLine: a definition that writes none,
+// TestParseStopsOnADescriptionThatIsNotOneLine: a template that writes none,
 // writes an empty one, or writes one over more than one line does not read
-// (d-5f55). A definition that still writes the old mission: is stopped too, with
+// (d-5f55). A template that still writes the old mission: is stopped too, with
 // the sentence that says to write description: instead, and is not read as one.
 func TestParseStopsOnADescriptionThatIsNotOneLine(t *testing.T) {
 	l := newLayer(t)
@@ -428,7 +428,7 @@ func TestParseStopsOnADescriptionThatIsNotOneLine(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := readTeam(l, teamWith(tc.description))
 			if err == nil {
-				t.Fatalf("a definition with %s did not stop the parse", tc.name)
+				t.Fatalf("a template with %s did not stop the parse", tc.name)
 			}
 			// The error carries the file's path, the way the other reading
 			// errors do (D2).

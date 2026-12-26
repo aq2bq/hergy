@@ -104,7 +104,7 @@ func mustRun(t *testing.T, argv ...string) string {
 }
 
 // profilesYAML is one profiles.yaml with a used profile (fast, read by the dev
-// definition's lead) and one nobody reads (slow), each with the args given.
+// template's lead) and one nobody reads (slow), each with the args given.
 func profilesYAML(fast, slow string) string {
 	return "version: 1\nprofiles:\n" +
 		"  fast:\n    kind: claude\n    args: [" + fast + "]\n" +

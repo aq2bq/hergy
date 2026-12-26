@@ -25,10 +25,10 @@ func TestWorkspaceHistorySurvivesLaterOperations(t *testing.T) {
 					t.Fatalf("latest project launch = %+v found=%t; want workspace w1", got, found)
 				}
 			})
-			t.Run("definition", func(t *testing.T) {
+			t.Run("template", func(t *testing.T) {
 				got, found, err := launchlog.Latest(path)
 				if err != nil || !found || got.WorkspaceID != hqProjectSession {
-					t.Fatalf("latest definition launch = %+v found=%t err=%v; want workspace w1", got, found, err)
+					t.Fatalf("latest template launch = %+v found=%t err=%v; want workspace w1", got, found, err)
 				}
 			})
 			t.Run("start sheet", func(t *testing.T) {
@@ -49,7 +49,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 	before, _ := launchlog.Projects(h.launchRecords())
 	for _, project := range []string{f.proj, t.TempDir()} {
 		// These old entries carry real launch identity fields. Skipping empty team
-		// or definition names is insufficient to keep them out of history.
+		// or template names is insufficient to keep them out of history.
 		if err := log.Append(launchlog.Record{Command: "hire", Instance: "legacy-alias", Project: project, TeamYAML: path.String(), Workspace: "proj-dev", WorkspaceID: hqProjectSession}); err != nil {
 			t.Fatal(err)
 		}
@@ -64,7 +64,7 @@ func TestLegacyHireCannotBecomeProjectTeamOrWorkspaceHistory(t *testing.T) {
 		t.Fatalf("hire replaced workspace team: %q", got)
 	}
 	if got := h.lastWorkspaceOf(session{}, path); got == nil || got.ID != hqProjectSession {
-		t.Fatalf("hire replaced definition workspace: %+v", got)
+		t.Fatalf("hire replaced template workspace: %+v", got)
 	}
 	r, err := ReadTemplate(env.Catalog(source.Disk{}), env.ProjectRoot, "core", "core")
 	if err != nil {

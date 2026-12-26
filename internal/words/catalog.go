@@ -20,8 +20,8 @@ var labels = map[string]Text{
 	"value.port":                  english("<port>"),
 	"value.run":                   english("<number>"),
 	"rule.refusal":                english("Refusal: "),
-	"argument.definition":         english("definition"),
-	"argument.up-definition":      english("The {{team-template}} to {{start}}\n(left out: the lone {{project}} one)"),
+	"argument.template":           english("template"),
+	"argument.up-template":        english("The {{team-template}} to {{start}}\n(left out: the lone {{project}} one)"),
 	"argument.team-or-worker":     english("team|{{worker}}"),
 	"argument.down-target":        english("A {{team-instance-name}}, or a {{worker}} of one (short or {{agent-name}})"),
 	"argument.team":               english("team"),
@@ -44,10 +44,10 @@ var labels = map[string]Text{
 	"argument.turn-done-member":   english("The {{member}}'s or {{worker}}'s short name"),
 	"argument.payload":            english("payload"),
 	"argument.turn-done-payload":  english("Codex's JSON (left out: read from stdin)"),
-	"argument.show-definition":    english("The {{team-template}} to show"),
+	"argument.show-template":      english("The {{team-template}} to show"),
 	"argument.directory":          english("directory"),
 	"argument.projects-directory": english("A directory of the {{project}} (. is where you are)"),
-	"argument.new-definition":     english("The name of the {{team-template}} to write ([a-z][a-z0-9_-]{0,24})"),
+	"argument.new-template":       english("The name of the {{team-template}} to write ([a-z][a-z0-9_-]{0,24})"),
 	"up.summary":                  english("{{start|cap}} a {{team-instance}} or resume its {{member}}s"),
 	"down.summary":                english("Stop a {{team-instance}}, or one of its {{worker}}s"),
 	"status.summary":              english("Show how the {{member}}s and {{worker}}s are doing"),
@@ -65,7 +65,7 @@ var labels = map[string]Text{
 	"ls.summary":                  english("List the {{team-template}}s"),
 	"show.summary":                english("Show the final {{team-template}} and where each value came from"),
 	"new.summary":                 english("Write a starter {{team-template}}"),
-	"migrate.summary":             english("Migrate legacy YAML definitions to Markdown {{rule}}s"),
+	"migrate.summary":             english("Migrate legacy YAML rule documents to Markdown"),
 	"validate.summary":            english("Check the settings files"),
 	"serve.summary":               english("Open the web UI in a browser"),
 	"projects.summary":            english("List a {{project}} in config.yaml, so hergy serve shows it"),
@@ -76,7 +76,7 @@ var labels = map[string]Text{
 	// The two sections under the command list. A row is "label<TAB>text"; the
 	// help lines its second column up with the command list's.
 	"usage.options": english("Common options\n--dry\tShow what would happen, and do nothing\n--as <team>\tRun the same {{team-template}} under another {{team-instance-name}} (up only)\n--team <team>\tThe {{team-instance}} for apply, refresh, reprompt, hire, focus, nudge, stop and tell\n-C <dir>\tUse this directory as the {{project}}\n%s\t[[flag.lang]]\n--port <port>\tThe port hergy serve listens on (default 8787)\n"),
-	"usage.places":  english("Where {{team-template}}s live\n{{project|cap}}\t.hergy/teams/<definition>/team.yaml\nOutside the {{project}}\t~/.config/hergy/teams/<definition>/team.yaml\n"),
+	"usage.places":  english("Where {{team-template}}s live\n{{project|cap}}\t.hergy/teams/<template>/team.yaml\nOutside the {{project}}\t~/.config/hergy/teams/<template>/team.yaml\n"),
 	"usage.detail":  english("Details of one command: hergy <command> --help\n"),
 }
 

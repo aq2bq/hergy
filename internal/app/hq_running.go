@@ -17,10 +17,10 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// This file is the running teams and the workspaces as the headquarters reads
-// them (d-73fc). Both stand on the activity reading: the teams, their states and
+// This file is the running team instances and the workspaces as the headquarters reads
+// them (d-73fc). Both stand on the activity reading: the team instances, their states and
 // their waiting members are judged once, by internal/activity, so the activity
-// screen and the headquarters cannot disagree about a team (lead's addition 1).
+// screen and the headquarters cannot disagree about a team instance (lead's addition 1).
 
 // Running is GET /api/hq/running.
 func (h *hqRead) Running(ctx context.Context) display.HQRunning {
@@ -37,7 +37,7 @@ func (h *hqRead) Running(ctx context.Context) display.HQRunning {
 	return out
 }
 
-// runningOf is one running team as the headquarters names it.
+// runningOf is one running team instance as the headquarters names it.
 func (h *hqRead) runningOf(one RunningInstance, read session, now time.Time) display.HQRunningInstance {
 	judged := judgeRead(one, read, now)
 	teamName := one.Name
@@ -90,18 +90,18 @@ func protocolWorkerTab(teamName, worker domainname.Seen) string {
 	return domainname.RunningNames(domainname.InstanceFromObservation(teamName)).WorkerTab(worker.String())
 }
 
-// Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team in each, and
-// the team that last ran there.
+// Workspaces is GET /api/hq/workspaces: Rex's workspaces, the team instance in each, and
+// the team instance that last ran there.
 func (h *hqRead) Workspaces(ctx context.Context) display.HQWorkspaces {
 	read := h.act.readLayout(ctx)
 	out := display.HQWorkspaces{Workspaces: []hqprogress.Workspace{}}
 	if read.Err != nil {
 		return out
 	}
-	teams := h.visibleWorkspaceInstances(read)
+	teamInstances := h.visibleWorkspaceInstances(read)
 	last := launchlog.LastInstancesByWorkspace(h.launchRecords())
 	for _, space := range read.Workspaces {
-		out.Workspaces = append(out.Workspaces, display.WorkspaceFrom(space, teams[space.ID], last[space.Label]))
+		out.Workspaces = append(out.Workspaces, display.WorkspaceFrom(space, teamInstances[space.ID], last[space.Label]))
 	}
 	return out
 }
@@ -109,20 +109,20 @@ func (h *hqRead) Workspaces(ctx context.Context) display.HQWorkspaces {
 // visibleWorkspaceInstances projects Staffing's matching tab registrations into the
 // workspaces visible to this headquarters.
 func (h *hqRead) visibleWorkspaceInstances(read session) map[string]hqprogress.Workspace {
-	teams := make(map[string]hqprogress.Workspace)
+	teamInstances := make(map[string]hqprogress.Workspace)
 	views := h.act.projectViews()
 	for _, run := range read.Runs {
 		workspace := run.State.Launch().Workspace.ID
 		if project, ok := projectOf(run, views); ok && workspace != "" {
-			teams[workspace] = hqprogress.Workspace{Instance: run.Instance.String(), InstanceProject: project.Path}
+			teamInstances[workspace] = hqprogress.Workspace{Instance: run.Instance.String(), InstanceProject: project.Path}
 		}
 	}
-	return teams
+	return teamInstances
 }
 
-// lastWorkspaceOf is the workspace the definition last ran in, when it is still
-// free: the start sheet offers it first (spec 5 章). A definition is told by the
-// team.yaml its launch read, so two projects' same-named definitions do not take
+// lastWorkspaceOf is the workspace the template last ran in, when it is still
+// free: the start sheet offers it first (spec 5 章). A template is told by the
+// team.yaml its launch read, so two projects' same-named templates do not take
 // each other's launch (M1).
 func (h *hqRead) lastWorkspaceOf(read session, teamYAML domainplace.Project) *hqprogress.Workspace {
 	record, ok, err := launchlog.Latest(teamYAML)

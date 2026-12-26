@@ -2,7 +2,7 @@ package staffing
 
 import "github.com/aq2bq/hergy/internal/domain/name"
 
-// RecoveryStart identifies the definition or saved hire that can be rebuilt.
+// RecoveryStart identifies the template or saved hire that can be rebuilt.
 type RecoveryStart struct {
 	Configured *MemberStart
 	Hired      *RecoveryHire
@@ -14,14 +14,14 @@ type RecoveryHire struct {
 }
 
 // RecoveryStart prefers the current team template to retained hire data.
-func (l *Launch) RecoveryStart(team name.InstanceName, starts []MemberStart, member string) RecoveryStart {
+func (l *Launch) RecoveryStart(teamInstance name.InstanceName, starts []MemberStart, member string) RecoveryStart {
 	for _, start := range starts {
 		if start.Name.String() == member {
 			return RecoveryStart{Configured: &start}
 		}
 	}
 	if hire, found := l.HiredWorker(member); found {
-		short := name.ShortIn(name.Observe(member), team.Observation()).String()
+		short := name.ShortIn(name.Observe(member), teamInstance.Observation()).String()
 		return RecoveryStart{Hired: &RecoveryHire{Short: short, Purpose: hire.Purpose, From: hire.From}}
 	}
 	return RecoveryStart{}

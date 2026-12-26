@@ -14,7 +14,7 @@ import (
 // sizedTeam is what writeSizedTeam wrote, so a test can build the lines validate
 // must print from the files themselves.
 type sizedTeam struct {
-	dir       string // the definition directory, as a person writes it
+	dir       string // the template directory, as a person writes it
 	agreement string
 	role      string
 	teamChars int
@@ -97,9 +97,9 @@ func TestValidateCountsTheSizeAndWarnsWithoutFailing(t *testing.T) {
 	}
 }
 
-// TestValidateTellsTwoDefinitionsOfTheSameNameApart: hergy allows one definition
-// name in both layers, so each definition's size line names the file it belongs
-// to, and a warning stands under the definition it is about (S1).
+// TestValidateTellsTwoTemplatesOfTheSameNameApart: hergy allows one template
+// name in both layers, so each template's size line names the file it belongs
+// to, and a warning stands under the template it is about (S1).
 func TestValidateTellsTwoTemplatesOfTheSameNameApart(t *testing.T) {
 	f := newFixture(t)
 	initLocales(t)
@@ -114,27 +114,27 @@ func TestValidateTellsTwoTemplatesOfTheSameNameApart(t *testing.T) {
 		t.Errorf("validate does not head the size list:\n%s", got)
 	}
 	if want := i18n.Tf("validate.size_team", local.dir, i18n.Number(local.teamChars), i18n.Number(check.TeamCharLimit)); !strings.Contains(got, want+"\n") {
-		t.Errorf("validate does not print the effective definition's size %q:\n%s", want, got)
+		t.Errorf("validate does not print the effective template's size %q:\n%s", want, got)
 	}
 	if hidden := i18n.Tf("validate.size_team", global.dir, i18n.Number(global.teamChars), i18n.Number(check.TeamCharLimit)); strings.Contains(got, hidden) {
-		t.Errorf("validate prints the hidden definition's size %q:\n%s", hidden, got)
+		t.Errorf("validate prints the hidden template's size %q:\n%s", hidden, got)
 	}
 	warning := i18n.Tf("size.team_chars", i18n.Number(local.teamChars), i18n.Number(check.TeamCharLimit))
 	if n := strings.Count(got, warning); n != 1 {
-		t.Errorf("the local definition's warning stands %d times, want once:\n%s", n, got)
+		t.Errorf("the local template's warning stands %d times, want once:\n%s", n, got)
 	}
 	if !strings.Contains(blockOf(t, got, "file: .hergy/teams/dup/team.yaml"), warning) {
-		t.Errorf("the local definition's block does not hold its warning:\n%s", got)
+		t.Errorf("the local template's block does not hold its warning:\n%s", got)
 	}
 	if strings.Contains(blockOf(t, got, "file: "+filepath.Join(global.dir, "team.yaml")), warning) {
-		t.Errorf("the global definition's block holds the local warning:\n%s", got)
+		t.Errorf("the global template's block holds the local warning:\n%s", got)
 	}
 }
 
-// TestValidateSizesADefinitionThatDoesNotRead: a team template whose check
+// TestValidateSizesATemplateThatDoesNotRead: a team template whose check
 // stops (a worker names a profile that is not there) still has its size in the
 // list: the file reads, so the size can be measured (T13 R1). The size is the
-// effective definition's, the one the screen's list shows.
+// effective template's, the one the screen's list shows.
 func TestValidateSizesATemplateThatDoesNotRead(t *testing.T) {
 	f := newFixture(t)
 	initLocales(t)
@@ -147,7 +147,7 @@ func TestValidateSizesATemplateThatDoesNotRead(t *testing.T) {
 		t.Fatalf("a worker with a missing profile is not a break:\n%s", got)
 	}
 	if want := i18n.Tf("validate.size_team", team.dir, i18n.Number(team.teamChars), i18n.Number(check.TeamCharLimit)); !strings.Contains(got, want+"\n") {
-		t.Errorf("validate does not print the broken definition's size %q:\n%s", want, got)
+		t.Errorf("validate does not print the broken template's size %q:\n%s", want, got)
 	}
 }
 
@@ -176,7 +176,7 @@ func blockOf(t *testing.T, output, header string) string {
 	return strings.Join(lines[start:end], "\n")
 }
 
-// TestValidateHidesWarningsOfAnUnusedDefinition: a definition the project's
+// TestValidateHidesWarningsOfAnUnusedTemplate: a template the project's
 // own hides gets only the line that says it is not used, and what stops it when
 // it is broken; its warnings are not printed, because a person cannot fix them
 // there (T13 R3).
@@ -193,17 +193,17 @@ func TestValidateHidesWarningsOfAnUnusedTemplate(t *testing.T) {
 
 	got, _, code := run("validate")
 	if code == 0 {
-		t.Fatalf("a hidden definition with a missing worker profile is not a break:\n%s", got)
+		t.Fatalf("a hidden template with a missing worker profile is not a break:\n%s", got)
 	}
 	hidden := blockOf(t, got, "file: "+filepath.Join(global.dir, "team.yaml"))
 	if !strings.Contains(hidden, i18n.Tf("validate.global_hidden", "dup")) {
-		t.Errorf("the hidden definition does not say it is not used:\n%s", hidden)
+		t.Errorf("the hidden template does not say it is not used:\n%s", hidden)
 	}
 	if !strings.Contains(hidden, "workers[0]") {
-		t.Errorf("the hidden definition does not show what stops it:\n%s", hidden)
+		t.Errorf("the hidden template does not show what stops it:\n%s", hidden)
 	}
 	if strings.Contains(hidden, "G-1") {
-		t.Errorf("the hidden definition shows a warning that cannot be fixed there:\n%s", hidden)
+		t.Errorf("the hidden template shows a warning that cannot be fixed there:\n%s", hidden)
 	}
 }
 

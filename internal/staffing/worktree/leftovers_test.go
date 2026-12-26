@@ -76,7 +76,7 @@ func TestGitLeftoversReadsThePanesWorktrees(t *testing.T) {
 	}
 }
 
-// TestGitLeftoversIsEmptyForTheProjectRoot: a team that worked in the project
+// TestGitLeftoversIsEmptyForTheProjectRoot: a team instance that worked in the project
 // itself leaves no worktree, so down says nothing about one.
 func TestGitLeftoversIsEmptyForTheProjectRoot(t *testing.T) {
 	root := t.TempDir()
@@ -93,10 +93,10 @@ func TestGitLeftoversIsEmptyForTheProjectRoot(t *testing.T) {
 }
 
 // TestGitLeftoversReadsTheWorktreesThatCameWhileTheTeamRan: hergy cannot tell
-// which worktree a team made, so it reads when each one was made — from git's
+// which worktree a team instance made, so it reads when each one was made — from git's
 // own .git/worktrees/<id>/gitdir — and lists the ones that came at or after the
-// team started, whether or not a pane stood in them. A worktree that was there
-// before the start is not the team's leftover; one a pane stood in is marked
+// team instance started, whether or not a pane stood in them. A worktree that was there
+// before the start is not the team instance's leftover; one a pane stood in is marked
 // (d-970c).
 func TestGitLeftoversReadsTheWorktreesThatCameWhileTheTeamRan(t *testing.T) {
 	root := t.TempDir()
@@ -107,7 +107,7 @@ func TestGitLeftoversReadsTheWorktreesThatCameWhileTheTeamRan(t *testing.T) {
 	gitRun(t, root, "add", "base.txt")
 	gitRun(t, root, "commit", "-q", "-m", "base")
 
-	// A worktree that was there before the team started: git made it, and the
+	// A worktree that was there before the team instance started: git made it, and the
 	// time of its gitdir says so.
 	before := filepath.Join(t.TempDir(), "before")
 	gitRun(t, root, "worktree", "add", "-q", "-b", "before", before, "main")
@@ -133,7 +133,7 @@ func TestGitLeftoversReadsTheWorktreesThatCameWhileTheTeamRan(t *testing.T) {
 }
 
 // TestGitLeftoversMarksAWorktreeAPaneStoodIn: a worktree that came while the
-// team ran but no pane stood in is still listed, without the mark: an agent cds
+// team instance ran but no pane stood in is still listed, without the mark: an agent cds
 // into a worktree for one command, so its pane's directory is only one way to
 // know (d-970c).
 func TestGitLeftoversMarksAWorktreeAPaneStoodIn(t *testing.T) {

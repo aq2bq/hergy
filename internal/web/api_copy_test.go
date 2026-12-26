@@ -24,7 +24,7 @@ import (
 // be pressed at all, and it wrote a role copy from another project's lines.
 
 // copyFixture is a fixture with a second listed project: the serve's own project
-// holds one definition, and the other project holds one of its own.
+// holds one template, and the other project holds one of its own.
 type copyFixture struct {
 	*fixture
 	other string
@@ -47,7 +47,7 @@ func newCopyFixture(t *testing.T) copyFixture {
 		t.Fatal(err)
 	}
 	// The other project holds a role document and a profile of its own: what a
-	// copy of its definition can bring into the global layer (r-7e4a).
+	// copy of its template can bring into the global layer (r-7e4a).
 	writeUnder(t, other, ".hergy/roles/lead.md", "# 仕切る\n\n- ほかのプロジェクトの lead。\n")
 	writeUnder(t, other, ".hergy/profiles.yaml", "version: 1\nprofiles:\n  planner:\n    kind: codex\n")
 
@@ -107,7 +107,7 @@ func post(t *testing.T, server *Server, target, body string) (int, string) {
 }
 
 // TestCopyReadsTheBaseFromItsOwnProject: a copy of another listed project's
-// definition answers the draft its save would write, and that draft stands in
+// template answers the draft its save would write, and that draft stands in
 // the global layer rather than in the project serve was started in.
 func TestCopyReadsTheBaseFromItsOwnProject(t *testing.T) {
 	c := newCopyFixture(t)
@@ -119,9 +119,9 @@ func TestCopyReadsTheBaseFromItsOwnProject(t *testing.T) {
 		t.Fatalf("check of a copy answers %d: %s", status, said)
 	}
 	var got struct {
-		Problems []apiProblem   `json:"problems"`
-		Draft    *apiCheckDraft `json:"draft"`
-		Doc      *apiTeamDoc    `json:"doc"`
+		Problems []apiProblem    `json:"problems"`
+		Draft    *apiCheckDraft  `json:"draft"`
+		Doc      *apiTemplateDoc `json:"doc"`
 	}
 	if err := json.Unmarshal([]byte(said), &got); err != nil {
 		t.Fatal(err)
@@ -135,13 +135,13 @@ func TestCopyReadsTheBaseFromItsOwnProject(t *testing.T) {
 	// The row stands on the other project's description, which is the file the
 	// base names.
 	if got.Doc == nil || got.Doc.Description != "ほかのプロジェクトの定義" {
-		t.Errorf("the copy stands on %+v, want the other project's definition", got.Doc)
+		t.Errorf("the copy stands on %+v, want the other project's template", got.Doc)
 	}
 	// The copy is read as the global layer holds it: the role and the profile
 	// the project holds are what it can bring, and the sentences say where they
 	// are rather than that there is none (r-7e4a).
 	if got.Draft.Carry == nil {
-		t.Fatal("the copy of a project's definition answers no carry")
+		t.Fatal("the copy of a project's template answers no carry")
 	}
 	if want := []string{"lead"}; !slices.Equal(got.Draft.Carry.Roles, want) {
 		t.Errorf("the copy can bring roles %v, want %v", got.Draft.Carry.Roles, want)
@@ -233,19 +233,19 @@ func TestRoleCopyReadsTheBaseFromItsOwnProject(t *testing.T) {
 	}
 }
 
-// TestCopyCarriesOnlyWhatThePersonChose: a copy of a project's definition into
-// the global layer writes the definition alone; a profile or a role the person
+// TestCopyCarriesOnlyWhatThePersonChose: a copy of a project's template into
+// the global layer writes the template alone; a profile or a role the person
 // chose is written with it, as the project it came from holds it, and a name the
 // global layer already holds is not written over (r-7e4a, d-dc81).
 func TestCopyCarriesOnlyWhatThePersonChose(t *testing.T) {
 	c := newCopyFixture(t)
 	server := c.twoProjects(t)
 
-	// The other project's definition names its own profile and the role only it
+	// The other project's template names its own profile and the role only it
 	// holds: both are what the person may bring to the global layer.
 	builder := "# 作る\n\n## 作り方\n\n- ほかのプロジェクトでは、作る前に見積もりを書く。\n"
 	profiles := "version: 1\nprofiles:\n  other-fast:\n    kind: claude\n    args: [\"--model\", \"claude-haiku-5-5\"]\n    env:\n      A: one\n"
-	// The definition names the two, so the copy is what may bring them.
+	// The template names the two, so the copy is what may bring them.
 	team := "version: 1\ndescription: \"ほかのプロジェクトの定義\"\nmembers:\n  - name: lead\n    role: builder\n    profile: other-fast\nturns:\n  - human -> lead\n  - lead -> human\n"
 	writeUnder(t, c.other, ".hergy/roles/builder.md", builder)
 	writeUnder(t, c.other, ".hergy/profiles.yaml", profiles)
@@ -267,7 +267,7 @@ func TestCopyCarriesOnlyWhatThePersonChose(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Draft.Carry == nil {
-		t.Fatal("the copy of a project's definition answers no carry")
+		t.Fatal("the copy of a project's template answers no carry")
 	}
 	if want := []string{"builder"}; !slices.Equal(got.Draft.Carry.Roles, want) {
 		t.Errorf("the copy can bring roles %v, want %v", got.Draft.Carry.Roles, want)
@@ -296,12 +296,12 @@ func TestCopyCarriesOnlyWhatThePersonChose(t *testing.T) {
 		t.Error("a copy a person chose nothing for wrote the role document")
 	}
 	if _, err := os.Stat(filepath.Join(c.global, "teams", "other-dev", "team.yaml")); err != nil {
-		t.Errorf("the copy did not write the definition: %v", err)
+		t.Errorf("the copy did not write the template: %v", err)
 	}
 	_ = hadProfiles
 
 	// The same copy again, with the two names chosen: they are written, the
-	// definition alone is replaced, and the profile keeps the project's own words.
+	// template alone is replaced, and the profile keeps the project's own words.
 	if err := os.RemoveAll(filepath.Join(c.global, "teams", "other-dev")); err != nil {
 		t.Fatal(err)
 	}

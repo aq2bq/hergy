@@ -10,8 +10,8 @@ import (
 
 func TestGlobalProfileRenameSkipsProjectOverride(t *testing.T) {
 	l := newLayers(t)
-	l.writeFullTeam(t, source.LayerLocal, "demo", "project definition")
-	l.writeFullTeam(t, source.LayerGlobal, "demo", "global definition")
+	l.writeFullTeam(t, source.LayerLocal, "demo", "project template")
+	l.writeFullTeam(t, source.LayerGlobal, "demo", "global template")
 	cat := l.catalog()
 	local := filepath.Join(l.local, "teams", "demo", "team.yaml")
 	global := filepath.Join(l.global, "teams", "demo", "team.yaml")
@@ -24,6 +24,6 @@ func TestGlobalProfileRenameSkipsProjectOverride(t *testing.T) {
 	fallback := cat.With(cat.ProjectProfileFile(), "version: 1\nprofiles: {}\n")
 	refs, failures = fallback.ResourceReferences([]*Catalog{fallback, fallback}, source.LayerGlobal, domainplace.Profile, "researcher")
 	if len(failures) != 0 || len(refs) != 2 || refs[0].Path != local || refs[1].Path != global {
-		t.Fatalf("refs = %+v, failures = %v, want each physical definition once", refs, failures)
+		t.Fatalf("refs = %+v, failures = %v, want each physical template once", refs, failures)
 	}
 }

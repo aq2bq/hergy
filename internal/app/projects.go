@@ -6,7 +6,7 @@ import (
 )
 
 // unlistedProjectNote is the line a start prints when config.yaml lists projects
-// and leaves this one out: hergy serve does not show the team, and one command
+// and leaves this one out: hergy serve does not show the team instance, and one command
 // lists the project (n-ab6c). It is empty when the project is listed, when the
 // file lists none (serve then shows the project it is started in), and when the
 // file does not read.

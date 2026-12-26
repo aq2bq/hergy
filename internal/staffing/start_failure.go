@@ -7,7 +7,7 @@ package staffing
 type StartFailure struct {
 	Member  string
 	Started []string
-	// Tab is the team tab's label, and Panes how many panes were made.
+	// Tab is the team instance tab's label, and Panes how many panes were made.
 	Tab    string
 	Panes  int
 	Reason string

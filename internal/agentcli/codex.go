@@ -84,7 +84,7 @@ func readCodexTranscript(ctx context.Context, id string) (transcript.Records, er
 	return transcript.ReadCodex(ctx, CodexHome(), id)
 }
 
-func codex(start LaunchInput, team string, here Here) Signal {
+func codex(start LaunchInput, teamInstance string, here Here) Signal {
 	sig := Signal{Args: codexDefaults(start.Cwd, start.Args)}
 	for i, a := range start.Args {
 		if strings.HasPrefix(a, "notify=") || (a == "-c" && i+1 < len(start.Args) && strings.HasPrefix(start.Args[i+1], "notify=")) {
@@ -93,7 +93,7 @@ func codex(start LaunchInput, team string, here Here) Signal {
 		}
 	}
 	sig.Wired = true
-	sig.Args = append(sig.Args, "-c", "notify="+jsonText([]string{here.Bin, "turn-done", team, start.Short}))
+	sig.Args = append(sig.Args, "-c", "notify="+jsonText([]string{here.Bin, "turn-done", teamInstance, start.Short}))
 	if then, ok := CodexNotify(CodexHome()); ok {
 		sig.Env = map[string]string{EnvNotifyThen: jsonText(then)}
 	}

@@ -31,9 +31,9 @@ func selectApply(plan DeliveryPlan, in staffing.ApplySelectionInput) (ApplySelec
 			Plan: member.Plan}
 	}
 	listed := make([]staffing.ApplyListing, 0, len(plan.Apply.Instances))
-	for _, team := range plan.Apply.Instances {
-		listing := staffing.ApplyListing{Instance: team.Instance, Members: make([]string, 0, len(team.Members))}
-		for _, member := range team.Members {
+	for _, teamInstance := range plan.Apply.Instances {
+		listing := staffing.ApplyListing{Instance: teamInstance.Instance, Members: make([]string, 0, len(teamInstance.Members))}
+		for _, member := range teamInstance.Members {
 			listing.Members = append(listing.Members, member.Name)
 		}
 		listed = append(listed, listing)

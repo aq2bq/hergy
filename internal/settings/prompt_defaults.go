@@ -10,7 +10,7 @@ func PromptExecutable(path string, readingError error) string {
 	return path
 }
 
-// PromptRunName uses the definition name when no run name was supplied.
+// PromptRunName uses the template name when no run name was supplied.
 func PromptRunName(template domainname.TemplateName, runName string) string {
 	if runName == "" {
 		return template.String()

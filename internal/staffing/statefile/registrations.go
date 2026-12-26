@@ -17,12 +17,12 @@ func (s Store) Registrations() *Registrations {
 }
 
 // Read opens this registration and decodes it only if its version changed.
-func (r *Registrations) Read(team domainname.InstanceName) (Reading, bool, error) {
-	state, found, err := r.store.read(team, r.runs[team])
+func (r *Registrations) Read(teamInstance domainname.InstanceName) (Reading, bool, error) {
+	state, found, err := r.store.read(teamInstance, r.runs[teamInstance])
 	if err != nil || !found {
-		delete(r.runs, team)
+		delete(r.runs, teamInstance)
 	} else {
-		r.runs[team] = state
+		r.runs[teamInstance] = state
 	}
 	return state, found, err
 }

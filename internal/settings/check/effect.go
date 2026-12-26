@@ -12,7 +12,7 @@ import (
 )
 
 // EffectLine is one member's part that a change moves, as the lines the prompt
-// writes it with (spec-teams 1.4.4, X3).
+// writes it with (spec-team templates 1.4.4, X3).
 type EffectLine struct {
 	Member  string   `json:"member"` // the agent name "<team>-<member>"
 	Part    string   `json:"part"`   // "turns" or "workers"
@@ -26,32 +26,32 @@ type EffectReport struct {
 	Problems []Finding    `json:"problems"`
 }
 
-// TeamEffect is what one more op would do, on top of the ops already in in.Ops
+// TemplateEffect is what one more op would do, on top of the ops already in in.Ops
 // (C4): the before/after templatediff.Of of the two views, written as the prompt's own
 // lines, and the problems the op would add.
 //
-// The problems are counted whatever the two views read, because a definition a
-// screen draws still has problems a change can add (spec-teams 1.9, 監査 R8): a
-// definition the change makes unreadable has the sentence itself as its one
+// The problems are counted whatever the two views read, because a template a
+// screen draws still has problems a change can add (spec-team templates 1.9, 監査 R8): a
+// template the change makes unreadable has the sentence itself as its one
 // problem. The lines are the parts of a prompt the two views write, and those
-// parts are read from a definition whose turns cannot hold too (監査 R11), so a
-// change that stops the definition still shows the line it takes away. Only a
+// parts are read from a template whose turns cannot hold too (監査 R11), so a
+// change that stops the template still shows the line it takes away. Only a
 // view that does not read at all — a file that does not parse, an op that does
 // not apply — leaves the lines empty.
-func TeamEffect(in TeamInput, op settings.TemplateEdit) EffectReport {
+func TemplateEffect(in TemplateInput, op settings.TemplateEdit) EffectReport {
 	cat := in.Catalog
 	if cat == nil {
 		return EffectReport{}
 	}
 	afterIn := in
 	afterIn.Ops = append(append([]settings.TemplateEdit(nil), in.Ops...), op)
-	report := EffectReport{Problems: addedProblems(Team(in), Team(afterIn))}
+	report := EffectReport{Problems: addedProblems(InspectTemplate(in), InspectTemplate(afterIn))}
 
-	before, err := teamView(cat, in)
+	before, err := templateView(cat, in)
 	if err != nil {
 		return report
 	}
-	after, err := teamView(cat, afterIn)
+	after, err := templateView(cat, afterIn)
 	if err != nil {
 		return report
 	}
@@ -59,13 +59,13 @@ func TeamEffect(in TeamInput, op settings.TemplateEdit) EffectReport {
 	return report
 }
 
-// teamView is one read state of a team template, as templatediff.Of wants it: the
+// templateView is one read state of a team template, as templatediff.Of wants it: the
 // ops applied, laid over the catalog, with the profiles and the facts a prompt
-// is built with. The definition is read the way a screen's card needs it, so a
-// change whose result stops the definition (the last turn a member hands out,
+// is built with. The template is read the way a screen's card needs it, so a
+// change whose result stops the template (the last turn a member hands out,
 // say) still has its parts compared and the line it takes away is shown (監査
 // R11); the sentence itself is the problem the same change adds.
-func teamView(cat *catalog.Catalog, in TeamInput) (templatediff.View, error) {
+func templateView(cat *catalog.Catalog, in TemplateInput) (templatediff.View, error) {
 	path := cat.TeamYAML(in.Name, in.Layer)
 	text, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
@@ -95,7 +95,7 @@ func teamView(cat *catalog.Catalog, in TeamInput) (templatediff.View, error) {
 
 // effectLines is the changes grouped by member and part: one line per member and
 // part, holding what left and what came in.
-func effectLines(team domainname.Naming, before, after templatediff.View, changes []templatediff.Change) []EffectLine {
+func effectLines(teamTemplate domainname.Naming, before, after templatediff.View, changes []templatediff.Change) []EffectLine {
 	var lines []EffectLine
 	index := map[[2]string]int{}
 	add := func(member, part string, removed, added []string) {
@@ -113,11 +113,11 @@ func effectLines(team domainname.Naming, before, after templatediff.View, change
 	}
 	for _, change := range changes {
 		short, _ := domainname.ParseMemberName(change.Member)
-		member := team.Member(short)
+		member := teamTemplate.Member(short)
 		for _, part := range change.Parts {
 			switch part.Part {
 			case templatediff.Turns:
-				add(member, "turns", turnEffectLines(team, part.Removed), turnEffectLines(team, part.Added))
+				add(member, "turns", turnEffectLines(teamTemplate, part.Removed), turnEffectLines(teamTemplate, part.Added))
 			case templatediff.Workers:
 				removed := workerEffectLines(change.Member, part.Removed, before)
 				added := workerEffectLines(change.Member, part.Added, after)
@@ -127,8 +127,8 @@ func effectLines(team domainname.Naming, before, after templatediff.View, change
 				}
 				add(member, "workers", removed, added)
 			case templatediff.Roster, templatediff.RoleDocument, templatediff.Agreements, templatediff.Launch, templatediff.Env:
-				// A part the team screen shows no line for: the figure's cards
-				// only carry the turns and the workers (spec-teams X3).
+				// A part the team template screen shows no line for: the figure's cards
+				// only carry the turns and the workers (spec-team templates X3).
 			}
 		}
 	}
@@ -137,14 +137,14 @@ func effectLines(team domainname.Naming, before, after templatediff.View, change
 
 // turnEffectLines is the "ターンを渡す相手" lines of a change, exactly the prompt's
 // own: the human's one line, or a member's line naming its agent name and role.
-func turnEffectLines(team domainname.Naming, names []templatediff.Named) []string {
+func turnEffectLines(teamTemplate domainname.Naming, names []templatediff.Named) []string {
 	var out []string
 	for _, named := range names {
 		if named.Role == "" {
 			out = append(out, i18n.T("turns.human_item"))
 			continue
 		}
-		out = append(out, i18n.Tf("turns.member_item", team.DisplayMember(named.Name), named.Role))
+		out = append(out, i18n.Tf("turns.member_item", teamTemplate.DisplayMember(named.Name), named.Role))
 	}
 	return out
 }
@@ -163,15 +163,15 @@ func workerEffectLines(from string, names []templatediff.Named, view templatedif
 	return out
 }
 
-// workerItemLine is one worker's line, with the profile read from the definition
-// the name's side stands for: the before definition for one taken away, the
-// after definition for one added.
+// workerItemLine is one worker's line, with the profile read from the template
+// the name's side stands for: the before template for one taken away, the
+// after template for one added.
 func workerItemLine(from, purpose string, view templatediff.View) string {
 	return i18n.Tf("workers.allowed_item", purpose, workerProfile(view, from, purpose))
 }
 
-// workerProfile is the profile a member hires a worker for, from the definition a
-// view holds, or "" when the definition does not hold that worker.
+// workerProfile is the profile a member hires a worker for, from the template a
+// view holds, or "" when the template does not hold that worker.
 func workerProfile(view templatediff.View, from, purpose string) string {
 	if view.Template == nil {
 		return ""
@@ -186,7 +186,7 @@ func workerProfile(view templatediff.View, from, purpose string) string {
 
 // addedProblems is the findings the after check has that the before one does
 // not, compared by sentence, so a screen shows only what the change would add.
-func addedProblems(before, after TeamReport) []Finding {
+func addedProblems(before, after TemplateReport) []Finding {
 	seen := map[string]bool{}
 	for _, finding := range before.Problems {
 		seen[finding.Text] = true

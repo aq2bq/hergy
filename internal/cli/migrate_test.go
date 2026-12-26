@@ -20,7 +20,7 @@ func TestMigrateIsExplicitAndSelectsOneLayer(t *testing.T) {
 	writeFile(t, local, legacy)
 	writeFile(t, global, legacy)
 	if _, _, code := run("up", "demo", "--dry"); code == 0 {
-		t.Fatal("legacy definition booted")
+		t.Fatal("legacy template booted")
 	}
 	if out, _, code := run("validate"); code == 0 || !strings.Contains(out, "lead.yaml") {
 		t.Fatalf("validate did not name legacy: %s", out)

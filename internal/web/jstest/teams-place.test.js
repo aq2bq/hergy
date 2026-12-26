@@ -6,7 +6,7 @@
 // screen's own drawing then reads that map (teams/place.js, teams/state.js's
 // layout) — nothing is worked out while the figure is drawn.
 import { expect, test } from 'bun:test';
-import { boxOf, place } from '../src/teams/place';
+import { boxOf, place } from '../src/templates/place';
 import { layout, serve, settle } from './page.js';
 import { click, island } from './teams-page.js';
 
@@ -103,8 +103,8 @@ test('a point added on the canvas is drawn where the record holds it', async () 
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  const S = await import('../src/teams/state');
-  await import('../src/teams/main');
+  const S = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
 
   click(document.querySelector('.tdef[data-name="core"] [data-cv-act=m-add]'));

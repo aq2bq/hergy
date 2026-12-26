@@ -5,7 +5,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 )
 
-// WorkerInput is what one worker's prompt is built from: the team, the member
+// WorkerInput is what one worker's prompt is built from: the team instance, the member
 // that hires it, its purpose and agent name, and the task the hire gives it.
 type WorkerInput struct {
 	Instance string

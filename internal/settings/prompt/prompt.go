@@ -14,7 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// MemberTemplate is the default bootstrap prompt for a team member, in one
+// MemberTemplate is the default bootstrap prompt for a team instance member, in one
 // language; empty is the language in use.
 func MemberTemplate(lang string) i18n.AgentText { return i18n.Text(lang, "prompt.member") }
 
@@ -92,7 +92,7 @@ type RosterEntry struct {
 	Role  string
 }
 
-// Roster lists the team, marking the reader. lang is the language the prompt is
+// Roster lists the team instance, marking the reader. lang is the language the prompt is
 // written in; empty is the language in use.
 func Roster(lang string, members []RosterEntry, me string) i18n.AgentText {
 	lines := make([]string, 0, len(members))
@@ -107,7 +107,7 @@ func Roster(lang string, members []RosterEntry, me string) i18n.AgentText {
 }
 
 // ContactMember is the contact guide: a member writes its result in its own pane
-// and stops, and hergy's watcher hands it on along the definition's turns
+// and stops, and hergy's watcher hands it on along the template's turns
 // (r-bc26, ac-2d71). A member sends nothing itself. It also names the one way to
 // add a teammate, so a member does not start one with Rex directly and lose it
 // from hergy's roster.

@@ -17,8 +17,8 @@ test('a member added to the canvas leaves the members that stood where they stoo
     if (url.startsWith('/api/role')) return { items: [] };
     return undefined;
   });
-  const S = await import('../src/teams/state');
-  await import('../src/teams/main');
+  const S = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
 
   const at = (name) => {

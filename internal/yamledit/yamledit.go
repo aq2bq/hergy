@@ -5,7 +5,7 @@
 // a value's own quoting all come back byte for byte.
 //
 // It is the one line editor hergy's settings files share (d-7b58, spec/41 S1):
-// definition's team.yaml and a rule document both write this way, and a profiles
+// template's team.yaml and a rule document both write this way, and a profiles
 // file follows, so the same thing is not built twice. A write that cannot be
 // placed (a merge, an anchor, an alias, a shape the lines do not say) is refused
 // with error.edit_shape, and the written lines are read back and compared with

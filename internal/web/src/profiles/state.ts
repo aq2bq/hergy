@@ -15,7 +15,7 @@ import { setDirty } from '../lib/nav.js';
 import type {
   Assign, AssignRow, Carried, Draft, EnvPair, FocusAsk, Island,
   IslandHQ, HQProfileGroup, IslandRow, KindSettings, OpenTarget, Panel,
-  ProfileList, Row, Team, YamlFile,
+  ProfileList, Row, Template, YamlFile,
 } from './types.js';
 
 // mustElement is a node the page always carries: the screen reads it once, and
@@ -699,19 +699,19 @@ export function take(): Carried {
 // picks a person makes are this screen's.
 const assignmentEdits = new Map<string, ProfileAssignments>();
 export const assign = signal<Assign>({ empty: false, teams: [] });
-export function assignTeams(): Team[] { return assign.value.teams || []; }
+export function assignTeams(): Template[] { return assign.value.teams || []; }
 export const assignKind = signal<string | null>(params().get('kind'));
 
 export function initAssign(): void {
   const card = ISLAND.assign;
   assign.value = {
     empty: !!card && !!card.empty,
-    teams: ((card && card.teams) || []).map((team): Team => {
+    teams: ((card && card.teams) || []).map((team): Template => {
       const editing = editProfileAssignments(resourceIdentity('team', { name: team.name, place: team.place, project: CURRENT }), (team.rows || []).map((r) => ({ key: r.id, name: r.name, role: r.role, profile: r.profile })), team.hash);
       assignmentEdits.set(team.name, editing);
       return ({
       name: team.name,
-      // The place the card's save writes: a global definition is saved in the
+      // The place the card's save writes: a global template is saved in the
       // global file, and every project reading it changes (d-0f32, r-f8b9).
       place: placeOf(team.place || 'project'),
       get hash() { return editing.read.value.hash; },
@@ -742,14 +742,14 @@ export function setPick(teamName: string, key: string, profile: string): void {
   assignmentEdits.get(teamName)?.change((rows) => rows.map((row) => row.key === key ? { ...row, profile } : row));
 }
 
-export function teamDirty(team: Team): number {
+export function teamDirty(team: Template): number {
   return (team.rows || []).filter((row) => row.changed).length;
 }
-export function teamMissing(team: Team): number {
+export function teamMissing(team: Template): number {
   return (team.rows || []).filter((row) => row.missing).length;
 }
 
-export async function saveTeam(name: string): Promise<boolean> {
+export async function saveTemplate(name: string): Promise<boolean> {
   const team = assignTeams().find((t) => t.name === name);
   if (!team) return false;
   return !!(await assignmentEdits.get(name)?.save());

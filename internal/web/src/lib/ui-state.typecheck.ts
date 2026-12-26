@@ -1,7 +1,7 @@
-import type { Rec } from '../teams/state.js';
-import type { Selection } from '../teams/selection.js';
-import { select } from '../teams/selection.js';
-import { SIDE_RULES } from '../teams/selection-table.js';
+import type { Rec } from '../templates/state.js';
+import type { Selection } from '../templates/selection.js';
+import { select } from '../templates/selection.js';
+import { SIDE_RULES } from '../templates/selection-table.js';
 declare const row: Rec;
 if (false) {
  // @ts-expect-error Selection is private state, not a screen's signal.
@@ -54,7 +54,7 @@ readPromptComparison({body: promptBody});
 // @ts-expect-error the raw prompt route is not a direct call
 call('POST', '/api/team/prompt-comparison', {member: 'lead'});
 // @ts-expect-error prompt runs have no exported arbitrary-key writer
-import { setRun } from '../teams/prompt-source.js';
+import { setRun } from '../templates/prompt-source.js';
 void setRun;
 
 import { bandCounts, bandActivity } from './band-counts.js';
@@ -82,8 +82,8 @@ if (false) {
  void oldProps;
 }
 
-import type { TeamEditing } from './editing.js';
-declare const teamEditor: TeamEditing;
+import type { TemplateEditing } from './editing.js';
+declare const teamEditor: TemplateEditing;
 if (false) {
  // @ts-expect-error figure marks cannot be written by the drawing
  teamEditor.changes.value.members.lead = 'new';

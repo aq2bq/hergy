@@ -12,11 +12,11 @@ import (
 
 func TestRexLaunchKeepsArgOrderAndReservedEnvironment(t *testing.T) {
 	t.Setenv("REX_SERVER", "fixture-server")
-	team, err := name.ParseInstanceName("demo")
+	teamInstance, err := name.ParseInstanceName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
-	driver := Rex{team: team, generation: "generation"}
+	driver := Rex{team: teamInstance, generation: "generation"}
 	member := staffing.MemberStart{
 		Kind:   agentkind.FromProfile("custom-agent"),
 		Args:   []string{"profile"},

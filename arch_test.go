@@ -103,7 +103,7 @@ func TestImportDirection(t *testing.T) {
 		retired := []string{
 			"catalog", "check", "definition", "effect", "migrate", "profile", "rules", "app/model",
 			"app/internal/catalog", "app/internal/check", "app/internal/effect", "app/internal/name",
-			"app/internal/newteam", "app/internal/place", "app/internal/prompt",
+			"app/internal/newtemplate", "app/internal/place", "app/internal/prompt",
 			"app/internal/migrate", "app/internal/resourcewrite",
 		}
 		for _, file := range files {

@@ -6,8 +6,8 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-func readDelivery(team *Instance, member *Member, readiness Readiness, at time.Time) BoxDelivery {
-	for _, effect := range team.ReadPanes(PaneReadings{
+func readDelivery(teamInstance *Instance, member *Member, readiness Readiness, at time.Time) BoxDelivery {
+	for _, effect := range teamInstance.ReadPanes(PaneReadings{
 		Now: []PaneReading{{Agent: member.Agent().Ref(), Readiness: readiness}}, At: at,
 	}) {
 		if effect.Delivery != nil {
@@ -17,22 +17,22 @@ func readDelivery(team *Instance, member *Member, readiness Readiness, at time.T
 	return nil
 }
 
-func readWorking(team *Instance, agent *Agent, at time.Time, firstReading bool) *turn {
+func readWorking(teamInstance *Instance, agent *Agent, at time.Time, firstReading bool) *turn {
 	input := PaneReadings{Now: []PaneReading{{Agent: agent.Ref(), Readiness: Working}}, At: at}
 	if !firstReading {
 		input.Before = []PaneReading{{Agent: agent.Ref(), Readiness: Idle}}
 	}
-	team.ReadPanes(input)
+	teamInstance.ReadPanes(input)
 	return agent.current
 }
 
-func readHook(team *Instance, notice staffing.AcceptedTurnDone, correlate bool) (*TurnResult, bool) {
+func readHook(teamInstance *Instance, notice staffing.AcceptedTurnDone, correlate bool) (*TurnResult, bool) {
 	input := PaneReadings{Signals: []staffing.AcceptedTurnDone{notice}, At: notice.Signal().At}
-	if agent := team.agent(notice.Agent()); correlate && agent != nil {
+	if agent := teamInstance.agent(notice.Agent()); correlate && agent != nil {
 		input.Now = []PaneReading{{Agent: agent.Ref(), Readiness: agent.readiness, ReportsDone: true}}
 		input.Before = input.Now
 	}
-	for _, effect := range team.ReadPanes(input) {
+	for _, effect := range teamInstance.ReadPanes(input) {
 		if effect.Dropped || effect.Completion != nil {
 			return effect.Completion, effect.Dropped
 		}

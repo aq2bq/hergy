@@ -250,7 +250,7 @@ func TestPROFILES_P7_TheSaveChangesTheTwoLinesAlone(t *testing.T) {
 
 // TestPROFILES_P4_TheRenameChangesTheNameAndThePeopleAlone: renaming the used
 // fable-review to fable-review-2, with the box ticked, changes the name's line
-// in the project's profiles.yaml and the one `profile:` line of the definition
+// in the project's profiles.yaml and the one `profile:` line of the template
 // that named it, and nothing else — the other three team.yaml files come back
 // byte for byte (spec-profiles 2.2).
 func TestPROFILES_P4_TheRenameChangesTheNameAndThePeopleAlone(t *testing.T) {
@@ -284,16 +284,16 @@ func TestPROFILES_P4_TheRenameChangesTheNameAndThePeopleAlone(t *testing.T) {
 
 	coreChanged := pv2ChangedLines(t, coreBefore, readFile(t, corePath))
 	if len(coreChanged) != 1 {
-		t.Fatalf("the definition that named it changed the lines %v, want its profile line alone", coreChanged)
+		t.Fatalf("the template that named it changed the lines %v, want its profile line alone", coreChanged)
 	}
 	was, now := pv2LineAt(t, coreBefore, coreChanged[0]), pv2LineAt(t, readFile(t, corePath), coreChanged[0])
 	if was != "    profile: fable-review" || now != "    profile: fable-review-2" {
-		t.Errorf("the definition's line changed from %q to %q, want the profile renamed", was, now)
+		t.Errorf("the template's line changed from %q to %q, want the profile renamed", was, now)
 	}
 
 	for path, want := range untouched {
 		if got := readFile(t, path); got != want {
-			t.Errorf("the rename wrote the definition %s:\n%s", path, got)
+			t.Errorf("the rename wrote the template %s:\n%s", path, got)
 		}
 	}
 }
@@ -536,7 +536,7 @@ func TestAssignSaveKeepsTheProfilesItWasNotToldAbout(t *testing.T) {
 	}
 }
 
-// TestAssignSaveTakesThePicksAsOps: the picks the assign tabs send as the team
+// TestAssignSaveTakesThePicksAsOps: the picks the assign tabs send as the team template
 // kind's own ops write the one line each names, and no other (r-8e85).
 func TestAssignSaveTakesThePicksAsOps(t *testing.T) {
 	f := newFixture(t)
@@ -583,7 +583,7 @@ func TestAssignSaveTakesARoleOp(t *testing.T) {
 }
 
 // TestAssignSaveRefusesAProfileTheTeamDoesNotRead: a picked profile that is not
-// one the definition reads is refused, whether the pick came as an op or a row
+// one the template reads is refused, whether the pick came as an op or a row
 // (r-8e85).
 func TestAssignSaveRefusesAProfileTheTeamDoesNotRead(t *testing.T) {
 	f := newFixture(t)
@@ -604,7 +604,7 @@ func TestAssignSaveRefusesAProfileTheTeamDoesNotRead(t *testing.T) {
 	}
 }
 
-// TestAssignSaveRefusesAnOpTheTeamDoesNotKnow: an op the team kind does not know
+// TestAssignSaveRefusesAnOpTheTeamDoesNotKnow: an op the team template kind does not know
 // is refused rather than written (r-8e85).
 func TestAssignSaveRefusesAnOpTheTeamDoesNotKnow(t *testing.T) {
 	f := newFixture(t)
@@ -673,8 +673,8 @@ func TestProfilesPageCarriesTheFixtureScale(t *testing.T) {
 
 	assign := f.islandOf(t, server, "/profiles/assign")
 	people := 0
-	for _, team := range assign.Assign.Teams {
-		people += team.Members + team.Workers
+	for _, teamTemplate := range assign.Assign.Teams {
+		people += teamTemplate.Members + teamTemplate.Workers
 	}
 	if people != 18 {
 		t.Errorf("the 割り当て tab reads %d people, want 18", people)
@@ -864,7 +864,7 @@ func copyTree(t *testing.T, from, to string) {
 	}
 }
 
-// TestTheAssignCardSavesThePlaceItStandsIn: a definition that is only in the
+// TestTheAssignCardSavesThePlaceItStandsIn: a template that is only in the
 // global layer stands there — the card carries that place and that file's hash —
 // and its save writes the global file, which every project reading the name
 // changes with it (d-0f32, r-f8b9). The project's layer gets nothing.
@@ -910,7 +910,7 @@ func TestTheAssignCardSavesThePlaceItStandsIn(t *testing.T) {
 		t.Errorf("the save did not write the global file:\n%s", got)
 	}
 	if _, err := os.Stat(filepath.Join(f.proj, ".hergy", "teams", "shared", "team.yaml")); !os.IsNotExist(err) {
-		t.Errorf("the save made a project definition of the global name: %v", err)
+		t.Errorf("the save made a project template of the global name: %v", err)
 	}
 }
 

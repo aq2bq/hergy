@@ -19,8 +19,8 @@ type Participation struct {
 // Participations lists the launch's registered starts in label order. A hire
 // gives the worker its member identity and connects it to a registered hirer.
 func (l *Launch) Participations() []Participation {
-	team := l.Name()
-	naming := name.RunningNames(team.Ref())
+	teamInstance := l.Name()
+	naming := name.RunningNames(teamInstance.Ref())
 	participations := make([]Participation, 0, len(l.registration.Invocations))
 	for label, invocation := range l.registration.Invocations {
 		ref := l.Member(label)

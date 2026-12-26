@@ -37,7 +37,7 @@ type Server struct {
 	// act is how the activity screen reads the running teams, or nil when the
 	// server was built without one (spec-activity 6 A1).
 	act Activity
-	// apply is the drift between the saved definitions and the running teams,
+	// apply is the drift between the saved templates and the running teams,
 	// or nil when the activity reading cannot say what differs.
 	apply Applier
 	// hq is the headquarters reading (d-73fc), or nil when the server was built
@@ -191,7 +191,7 @@ func (s *Server) routes(static fs.FS) http.Handler {
 	// a team of a listed project running (without projects:, a team of this
 	// project) it is the activity screen — what the human is being asked for is
 	// why they came (spec-activity 2.1, S6) — and with none it is the team
-	// definitions. A 302, not a 301: which of the two it is
+	// templates. A 302, not a 301: which of the two it is
 	// changes as teams come and go.
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		if s.activity().List(r.Context()).Running > 0 {
@@ -218,7 +218,7 @@ func (s *Server) routes(static fs.FS) http.Handler {
 	// チームテンプレート (r-0f8c): the list and the YAML tab. The figure's and the
 	// agreement's checks and every write go through /api/team (spec-boundary 5),
 	// so this screen owns only its two pages. The old /teams that moved to
-	// /definitions is gone: /teams is this screen now.
+	// /templates is gone: /teams is this screen now.
 	mux.HandleFunc("GET /teams", func(w http.ResponseWriter, r *http.Request) { s.t2Page(w, r, "list") })
 	mux.HandleFunc("GET /teams/yaml", func(w http.ResponseWriter, r *http.Request) { s.t2Page(w, r, "yaml") })
 
@@ -235,7 +235,7 @@ func (s *Server) routes(static fs.FS) http.Handler {
 	// own paths, not a kind: the count is read on every page and the send is one
 	// write over several running teams.
 	// 反映 (d-36ef): the drift of every running team against its saved
-	// definition, the way hergy would put each member right, and the band's
+	// template, the way hergy would put each member right, and the band's
 	// count. The sheet reads the drift and the apply does the work.
 	mux.HandleFunc("GET /api/apply", s.apiApplyList)
 	mux.HandleFunc("GET /api/apply/count", s.apiApplyCount)
@@ -266,7 +266,7 @@ func (s *Server) routes(static fs.FS) http.Handler {
 	mux.HandleFunc("GET /api/{kind}", s.apiList)
 	mux.HandleFunc("GET /api/{kind}/{name}", s.apiGet)
 	mux.HandleFunc("POST /api/{kind}/check", s.apiCheck)
-	mux.HandleFunc("POST /api/team/{name}/rename", s.apiTeamRename)
+	mux.HandleFunc("POST /api/team/{name}/rename", s.apiTemplateRename)
 	mux.HandleFunc("GET /api/role/{name}/context", s.apiRoleContext)
 	mux.HandleFunc("PUT /api/{kind}/{name}", s.apiSave)
 	mux.HandleFunc("DELETE /api/{kind}/{name}", s.apiDelete)

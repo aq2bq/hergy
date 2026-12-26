@@ -11,11 +11,11 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
 )
 
-// Delete versions both definition documents independently.
+// Delete versions both template documents independently.
 type Delete struct{ Hash, AgreementHash string }
 
 // DeleteResource removes only the resource's owned files. Profiles remove a key
-// from the shared file; definition folders keep files not owned by hergy.
+// from the shared file; template folders keep files not owned by hergy.
 func (s Scope) DeleteResource(target Target, in Delete) *Failure {
 	kind, _, name := target.Values()
 	if kind == domainplace.Profile {
@@ -47,7 +47,7 @@ func (s Scope) DeleteResource(target Target, in Delete) *Failure {
 		if bad != nil {
 			return bad
 		}
-		// Definition deletion historically accepts an omitted hash. Missing files
+		// Template deletion historically accepts an omitted hash. Missing files
 		// have no slot in the removal list, but retain their own version identity.
 		if (kind != domainplace.Template || hashes[i] != "") && before.Hash != hashes[i] {
 			return &Failure{Text: "changed", Path: before.Path, Conflict: true}

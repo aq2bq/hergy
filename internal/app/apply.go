@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// resendPreambles describes definition changes for the members receiving a new
+// resendPreambles describes template changes for the members receiving a new
 // prompt. The original prompt remains available for the receipt.
 func resendPreambles(cat *catalog.Catalog, project domainplace.Project, r *Resolved, members []staffing.MemberStart) map[string]i18n.AgentText {
 	store, err := staffingfile.Open()

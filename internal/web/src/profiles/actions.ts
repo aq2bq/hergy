@@ -7,7 +7,7 @@ import {
   filterKind, query, placeGroups, pathFor, labelOf, classOf, assignKind,
   addRow, duplicateRow, copyPanel, discardPanel, deletePanel, savePanel, checkPanel,
   changeDraft, renamePanel, panelByKey, toggleRow, closeRow, closeAllConfirm, askFocus, syncURL,
-  syncAssignURL, saveTeam, tellDirty, settingsForKind,
+  syncAssignURL, saveTemplate, tellDirty, settingsForKind,
 } from './state.js';
 import type { Place } from '../lib/api.js';
 import type { Row } from './types.js';
@@ -164,7 +164,7 @@ export function pressKind(kind: string): void {
 }
 
 export function pressTeamSave(name: string): Promise<boolean> {
-  return saveTeam(name).then((ok) => { tellDirty(); return ok; });
+  return saveTemplate(name).then((ok) => { tellDirty(); return ok; });
 }
 
 // ---- the fields ---------------------------------------------------------

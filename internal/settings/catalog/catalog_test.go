@@ -109,13 +109,13 @@ func TestTemplatePicksTheProjectThenOutside(t *testing.T) {
 		t.Errorf("Layer = %q, want %q", only.Layer, source.LayerGlobal)
 	}
 	if _, err := l.catalog().Template("absent", ""); err == nil {
-		t.Error("Definition of an unknown name succeeded, want an error")
+		t.Error("Template of an unknown name succeeded, want an error")
 	}
 }
 
-// TestProfilesOverlaysLocalOnGlobal: there is one way to a name (K1). A team
-// definition reads the global layer's profiles with the local layer's laid over
-// them, whatever layer the definition itself sits in.
+// TestProfilesOverlaysLocalOnGlobal: there is one way to a name (K1). A team template
+// template reads the global layer's profiles with the local layer's laid over
+// them, whatever layer the template itself sits in.
 func TestProfilesOverlaysLocalOnGlobal(t *testing.T) {
 	l := newLayers(t)
 	write(t, filepath.Join(l.global, "profiles.yaml"), `version: 1
@@ -169,8 +169,8 @@ func TestProfilesWithoutFilesIsEmpty(t *testing.T) {
 	}
 }
 
-// TestGlobalDefinitionReadsTheProjectProfile: a team template of the global
-// layer reads the project's profiles.yaml, so a definition carried from one
+// TestGlobalTemplateReadsTheProjectProfile: a team template of the global
+// layer reads the project's profiles.yaml, so a template carried from one
 // project to another reads what the project it stands in carries (K1).
 func TestGlobalTemplateReadsTheProjectProfile(t *testing.T) {
 	l := newLayers(t)
@@ -191,20 +191,20 @@ func TestGlobalTemplateReadsTheProjectProfile(t *testing.T) {
 	}
 }
 
-// TestDefinitionWithNoNamePicksTheOneOrNamesTheCandidates: a missing name uses
-// the one project definition, or stops and names what there is to choose from.
+// TestTemplateWithNoNamePicksTheOneOrNamesTheCandidates: a missing name uses
+// the one project template, or stops and names what there is to choose from.
 func TestTemplateWithNoNamePicksTheOneOrNamesTheCandidates(t *testing.T) {
 	l := newLayers(t)
 	l.writeTeam(t, source.LayerLocal, "one")
 	def, err := l.catalog().Template("", "")
 	if err != nil || def.Name.String() != "one" {
-		t.Fatalf("Definition(\"\") = %v, %v; want the one project definition", def, err)
+		t.Fatalf("Template(\"\") = %v, %v; want the one project template", def, err)
 	}
 
 	l.writeTeam(t, source.LayerLocal, "two")
 	_, err = l.catalog().Template("", "")
 	if err == nil {
-		t.Fatal("two project definitions with no name did not stop")
+		t.Fatal("two project templates with no name did not stop")
 	}
 	for _, want := range []string{"one", "two"} {
 		if !strings.Contains(err.Error(), want) {
@@ -249,7 +249,7 @@ func TestRolePrefersLocalOverGlobal(t *testing.T) {
 
 // TestRolePlacesNamesBothLayersInOrder: a missing role document names every
 // place it was looked for, the project's layer first then the global one (K1),
-// so a person moving a definition over sees the whole list (spec/32 D2).
+// so a person moving a template over sees the whole list (spec/32 D2).
 func TestRolePlacesNamesBothLayersInOrder(t *testing.T) {
 	l := newLayers(t)
 	got := l.catalog().RolePlaces("r")
@@ -290,7 +290,7 @@ func TestRoleWithNoDocumentAndOneStillMarkdown(t *testing.T) {
 }
 
 // TestSharedAgreementsNamesEveryLeftover: hergy no longer reads the agreement
-// every team of a place used to share, so the catalog hands back every one left
+// every team template of a place used to share, so the catalog hands back every one left
 // behind, in the order a name is looked up (the project's first), for the
 // sentence that stops a command on it (d-31ad).
 func TestSharedAgreementsNamesEveryLeftover(t *testing.T) {

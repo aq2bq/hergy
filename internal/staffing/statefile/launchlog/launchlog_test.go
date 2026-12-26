@@ -108,9 +108,9 @@ func TestReadNamesABrokenLine(t *testing.T) {
 	}
 }
 
-// TestLatestPicksTheNewestOfOneDefinition: the last launch of a team template
+// TestLatestPicksTheNewestOfOneTemplate: the last launch of a team template
 // with a workspace wins. Later prompt operations and another project's
-// same-named definition cannot hide it.
+// same-named template cannot hide it.
 func TestLatestPicksTheNewestOfOneTemplate(t *testing.T) {
 	log := testLog(t)
 	const (
@@ -122,8 +122,8 @@ func TestLatestPicksTheNewestOfOneTemplate(t *testing.T) {
 		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: demo},
 		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: global},
 		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: other},
-		// The same definition name in another project: the team.yaml tells them
-		// apart, so this one is not the launch of the definition above (M1).
+		// The same template name in another project: the team.yaml tells them
+		// apart, so this one is not the launch of the template above (M1).
 		{Command: CommandUp, Workspace: "workspace", WorkspaceID: "w1", TeamYAML: "/elsewhere/.hergy/teams/demo/team.yaml"},
 		{Command: CommandUp, Workspace: "next-workspace", WorkspaceID: "w2", TeamYAML: demo},
 		{Command: CommandReprompt, TeamYAML: demo},
@@ -140,7 +140,7 @@ func TestLatestPicksTheNewestOfOneTemplate(t *testing.T) {
 		t.Errorf("Latest(%s) = %+v, want the last launch of it", demo, got)
 	}
 	if _, ok, err := log.Latest(projectPath("/nowhere/.hergy/teams/demo/team.yaml")); err != nil || ok {
-		t.Errorf("Latest() found a record for a definition no launch read: %v, %v", ok, err)
+		t.Errorf("Latest() found a record for a template no launch read: %v, %v", ok, err)
 	}
 }
 
@@ -159,7 +159,7 @@ func TestLatestMatchesCanonicalTemplatePath(t *testing.T) {
 		t.Fatal(err)
 	}
 	realFile := filepath.Join(realDir, "team.yaml")
-	if err := os.WriteFile(realFile, []byte("definition"), 0600); err != nil {
+	if err := os.WriteFile(realFile, []byte("template"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	log := At(filepath.Join(root, "launches"))

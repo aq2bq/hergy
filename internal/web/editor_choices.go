@@ -83,7 +83,7 @@ func resolveEditorChoiceOrder(order []int, names [][]string, items []map[string]
 func teamRoleUses(list apiList, group string) []settings.RoleUse {
 	var uses []settings.RoleUse
 	for _, item := range list.Items {
-		summary, ok := item.Summary.(apiTeamSummary)
+		summary, ok := item.Summary.(apiTemplateSummary)
 		if !ok {
 			continue
 		}

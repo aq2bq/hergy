@@ -61,9 +61,9 @@ func byAgentOf(judged activity.Instance) map[string]activity.Node {
 	return out
 }
 
-// planInstance adds one running team's drift to the plan: the members whose prompt,
-// start or env differs, the members the definition has and no agent is live for,
-// and the members the definition no longer has.
+// planInstance adds one running team instance's drift to the plan: the members whose prompt,
+// start or env differs, the members the template has and no agent is live for,
+// and the members the template no longer has.
 func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.Instance, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningInstance) map[string]staffing.ApplyComparison) {
 	row := ApplyInstance{
 		Instance: running.Name.String(), Template: running.Template,
@@ -121,7 +121,7 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 		// distinguished from the one still running.
 		addNote(display.ApplyLegacyNote())
 	}
-	// Activity reports members outside the new definition alongside hired workers.
+	// Activity reports members outside the new template alongside hired workers.
 	for _, hired := range judged.Hired {
 		label := hired.Agent.String()
 		choice, included := plans[label]
@@ -139,9 +139,9 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 	}
 }
 
-func plannedMember(team RunningInstance, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
+func plannedMember(teamInstance RunningInstance, start staffing.MemberStart, state, short string, changes []Change, choice staffing.Plan) PlannedMember {
 	member := PlannedMember{
-		Instance: team, Start: start, State: state,
+		Instance: teamInstance, Start: start, State: state,
 		Plan: choice, Changes: changes,
 	}
 	if !member.CanApply() {
@@ -181,7 +181,7 @@ func compareDelivery(running RunningInstance, cat *catalog.Catalog) map[string]s
 }
 
 // rebuildDeliveryPrompt builds the current settings with the receipt's executable
-// and language and the running team's own project.
+// and language and the running team instance's own project.
 func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningInstance, start staffing.MemberStart, command, language string) (*staffing.RebuiltPrompt, error) {
 	node, ok := running.Built.Instance.Template.Graph.Member(start.Short.String())
 	if !ok {

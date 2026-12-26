@@ -8,17 +8,17 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 )
 
-// GraphError is a definition whose graph cannot hold: the file it was read
+// GraphError is a template whose graph cannot hold: the file it was read
 // from, and every problem, in the order Check reports them. It is one error, so
-// a command that reads the definition stops with all of them, the way a file
+// a command that reads the template stops with all of them, the way a file
 // that does not read does (I12a, I12b, d-edd4).
 type GraphError struct {
-	Path     string // the team.yaml the definition was read from
+	Path     string // the team.yaml the template was read from
 	Problems []settings.Problem
 }
 
 // Error is every problem, one line each, with the file once at the front, the
-// way the other read errors name it: a command that takes a team name does not
+// way the other read errors name it: a command that takes a team template name does not
 // know which team.yaml that name means.
 func (e *GraphError) Error() string {
 	return e.Path + ": " + strings.Join(e.Messages(), "\n")

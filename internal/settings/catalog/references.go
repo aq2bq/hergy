@@ -11,7 +11,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// ResourceReference is a physical definition and its edits for one role or
+// ResourceReference is a physical template and its edits for one role or
 // profile rename. Each edit corresponds to one use of the resource.
 type ResourceReference struct {
 	Catalog *Catalog
@@ -19,9 +19,9 @@ type ResourceReference struct {
 	Ops     []settings.TemplateEdit
 }
 
-// ResourceReferences visits every physical definition that can read a role
-// or profile, including hidden definitions. A project override hides a
-// global resource from that project's definitions.
+// ResourceReferences visits every physical template that can read a role
+// or profile, including hidden templates. A project override hides a
+// global resource from that project's templates.
 func (c *Catalog) ResourceReferences(projects []*Catalog, resourceLayer string, kind domainplace.Kind, name string) ([]ResourceReference, []string) {
 	seen := map[string]bool{}
 	var out []ResourceReference

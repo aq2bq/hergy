@@ -62,7 +62,7 @@ func TestWatcherRestartAfterUnappliedMemberChange(t *testing.T) {
 				}
 			} else {
 				if !hasAgent || builder == nil || builder.Agent() == nil || builder.Agent().Ref() != before.Ref {
-					t.Fatalf("removed definition member lost its running invocation: %+v", builder)
+					t.Fatalf("removed template member lost its running invocation: %+v", builder)
 				}
 				if !watcherRoutesBuilderToLead(reopened) {
 					t.Fatal("the last received edge was lost on restart")
@@ -137,7 +137,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	}
 	watcher.tick()
 	if !watcherRoutesBuilderToLead(watcher) {
-		t.Fatal("a legacy receipt did not use the definition loaded by the watcher")
+		t.Fatal("a legacy receipt did not use the template loaded by the watcher")
 	}
 	if err := store.Resend(run.Name(), run.Generation(), []staffingfile.Receipt{{
 		Name: "demo-builder", Short: "builder", TurnDestinations: []string{},

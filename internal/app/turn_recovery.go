@@ -44,15 +44,15 @@ func (r *turnRecovery) save(run staffingfile.Reading) error {
 	return r.saveGeneration(run.Name(), run.Generation())
 }
 
-func (r *turnRecovery) interrupted(team name.InstanceName, generation staffing.LaunchRef) error {
+func (r *turnRecovery) interrupted(teamInstance name.InstanceName, generation staffing.LaunchRef) error {
 	if !r.watch.Record.ObservationInterrupted(generation) {
 		return nil
 	}
-	return r.saveGeneration(team, generation)
+	return r.saveGeneration(teamInstance, generation)
 }
 
-func (r *turnRecovery) saveGeneration(team name.InstanceName, generation staffing.LaunchRef) error {
-	return r.store.WithGeneration(team, generation, func(staffingfile.Reading) error {
+func (r *turnRecovery) saveGeneration(teamInstance name.InstanceName, generation staffing.LaunchRef) error {
+	return r.store.WithGeneration(teamInstance, generation, func(staffingfile.Reading) error {
 		return r.watch.Save()
 	})
 }
@@ -180,15 +180,15 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 	return nil
 }
 
-func (r *turnRecovery) startFor(team name.InstanceName, launch *staffing.Launch, member string) (staffing.MemberStart, bool) {
-	plan := launch.RecoveryStart(team, r.resolved.Starts, member)
+func (r *turnRecovery) startFor(teamInstance name.InstanceName, launch *staffing.Launch, member string) (staffing.MemberStart, bool) {
+	plan := launch.RecoveryStart(teamInstance, r.resolved.Starts, member)
 	if plan.Configured != nil {
 		return *plan.Configured, true
 	}
 	if plan.Hired == nil {
 		return staffing.MemberStart{}, false
 	}
-	start, err := prepareProfileHire(r.resolved, team,
+	start, err := prepareProfileHire(r.resolved, teamInstance,
 		plan.Hired.Short, plan.Hired.Purpose, "", plan.Hired.From)
 	if err != nil {
 		return staffing.MemberStart{}, false

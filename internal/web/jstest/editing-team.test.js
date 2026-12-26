@@ -1,31 +1,31 @@
 import { expect, test } from 'bun:test';
 import { later, serve } from './page.js';
-import { editTeam, restoreTeam } from '../src/lib/editing';
+import { editTemplate, restoreTemplate } from '../src/lib/editing';
 import { resourceIdentity } from '../src/lib/resource-identity';
 import { Refusal } from '../src/lib/api';
 const team = (description = 'old') => ({ description, members: [{ name: 'lead', role: 'lead', profile: 'first' }], workers: [], turns: [['human', 'lead'], ['lead', 'human']] });
 const id = (name = 'sample', project = '/work/alpha') => resourceIdentity('team', { name, place: 'project', project });
-const open = () => editTeam(id(), { team: team(), hash: 't1', agreement: { name: '', title: 'sample', text: 'old rules' }, agreementHash: 'a1', name: 'sample' });
+const open = () => editTemplate(id(), { team: team(), hash: 't1', agreement: { name: '', title: 'sample', text: 'old rules' }, agreementHash: 'a1', name: 'sample' });
 const answer = (description = 'sent', name = 'sample') => ({ name, hash: 't2', text: 'yaml', path: `${name}/team.yaml`, doc: team(description), items: [{ name, effective: 'project', places: { project: { hash: 't2', path: `${name}/team.yaml`, doc: { ...team(description), agreement: { hash: 'a2', path: `${name}/agreement.md`, has: true, doc: { name: '', title: name, text: 'sent rules' } } } } } }] });
 for (const checkFirst of [false, true]) test(`new team name refusal survives validation, check first ${checkFirst}`, async () => {
  const pending = [], message = 'その名前は既にあります。別のチームテンプレート名を指定してください';
  serve((method) => { if (method === 'PUT') return Promise.reject(new Refusal(422, message, { at: 'name', text: message })); const one = later(); pending.push(one); return one.promise; });
- const e = editTeam(id(''), { name: 'taken', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
- const checking = e.checkTeam();
+ const e = editTemplate(id(''), { name: 'taken', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
+ const checking = e.checkTemplate();
  const answerChecks = async (checking) => { pending.forEach((one) => one.resolve({ problems: [] })); await checking; };
  if (checkFirst) await answerChecks(checking);
  await e.save('team');
  if (!checkFirst) await answerChecks(checking);
  expect(e.team.read.value.refusal).toBe(message);
- await answerChecks(e.checkTeam()); expect(e.team.read.value.refusal).toBe(message);
- e.changeName('available'); await answerChecks(e.checkTeam());
+ await answerChecks(e.checkTemplate()); expect(e.team.read.value.refusal).toBe(message);
+ e.changeName('available'); await answerChecks(e.checkTemplate());
  expect(e.team.read.value.refusal).toBe(''); e.dispose();
 });
 for (const part of ['team', 'agreement']) for (const checkFirst of [false, true]) test(`${part} write refusal survives validation, check first ${checkFirst}`, async () => {
  const pending = [], message = '書き込み先を確認してください';
  serve((method) => { if (method === 'PUT') return Promise.reject(new Refusal(422, message, { at: 'doc', text: message })); const one = later(); pending.push(one); return one.promise; });
  const e = open(), editor = part === 'team' ? e.team : e.agreement;
- const checking = part === 'team' ? e.checkTeam() : e.checkAgreement();
+ const checking = part === 'team' ? e.checkTemplate() : e.checkAgreement();
  const answerChecks = async () => { pending.forEach((one) => one.resolve({ problems: [] })); await checking; };
  if (checkFirst) await answerChecks();
  await e.save(part);
@@ -44,26 +44,26 @@ for (const typed of [false, true]) test(`team save keeps sent basis and later in
 });
 for (const typed of [false, true]) test(`folder save carries a later name into visible rename input ${typed}`, async () => {
  const pending = later(); serve(() => pending.promise);
- const e = editTeam(id(''), { name: 'sent', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
+ const e = editTemplate(id(''), { name: 'sent', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
  const saving = e.save('team'); if (typed) e.changeName('later');
  pending.resolve(answer('sent', 'sent')); await saving;
  expect(e.read.value.name).toBe('sent'); expect(e.read.value.renameDraft).toBe(typed ? 'later' : null);
  expect(e.read.value.fresh).toBe(false); e.dispose();
 });
 test('new and copied folders restore with both files and reject another project or vanished saved file', () => {
- const e = editTeam(id(''), { name: 'copy', team: team(), hash: '', agreement: null, agreementHash: '', how: 'copy', base: id('source'), seeded: true });
+ const e = editTemplate(id(''), { name: 'copy', team: team(), hash: '', agreement: null, agreementHash: '', how: 'copy', base: id('source'), seeded: true });
  e.act([{ kind: 'description', text: 'typed' }]); e.agreement.change({ name: '', title: '', text: 'typed rules' });
  e.teamYaml.change('raw draft'); const carry = e.take();
- const restored = restoreTeam(id(''), carry);
+ const restored = restoreTemplate(id(''), carry);
  expect(restored.team.read.value.draft.description).toBe('typed'); expect(restored.agreement.read.value.draft.text).toBe('typed rules');
  expect(restored.teamYaml.read.value.draft).toBe('raw draft'); expect(restored.read.value.base.name).toBe('source');
- expect(restoreTeam(id('', '/work/beta'), carry)).toBeUndefined();
- const saved = open(); expect(restoreTeam(id(''), saved.take())).toBeUndefined();
+ expect(restoreTemplate(id('', '/work/beta'), carry)).toBeUndefined();
+ const saved = open(); expect(restoreTemplate(id(''), saved.take())).toBeUndefined();
  e.dispose(); restored.dispose(); saved.dispose();
 });
 test('team and agreement retain original check results when draft and original answers arrive backwards', async () => {
  const pending = []; serve(() => { const one = later(); pending.push(one); return one.promise; });
- const e = open(); e.act([{ kind: 'description', text: 'typed' }]); const checking = e.checkTeam();
+ const e = open(); e.act([{ kind: 'description', text: 'typed' }]); const checking = e.checkTemplate();
  pending[1].resolve({ problems: [{ sev: 'err', text: 'existing' }, { sev: 'err', text: 'new' }, { sev: 'err', at: 'node:lead', text: 'node' }] });
  pending[0].resolve({ problems: [{ sev: 'err', text: 'existing' }] }); await checking;
  expect(e.grew.value.map((p) => p.text)).toEqual(['new']); expect(e.team.read.value.baseProblems.map((p) => p.text)).toEqual(['existing']);
@@ -73,8 +73,8 @@ test('team and agreement retain original check results when draft and original a
 });
 test('a copied agreement seeds its original text before the person types', async () => {
  serve(() => ({ problems: [], doc: { ...team(), agreement: { path: 'copy/agreement.md', hash: 'source', has: true, doc: { name: '', title: 'copy', text: 'source rules\n' } } }, draft: { path: 'copy/team.yaml', hash: '', writes: [] } }));
- const e = editTeam(id(''), { name: 'copy', team: team(''), hash: '', agreement: null, agreementHash: '', how: 'copy', base: id('source') });
- await e.checkTeam(); expect(e.agreement.read.value.draft.text).toBe('source rules\n'); e.dispose();
+ const e = editTemplate(id(''), { name: 'copy', team: team(''), hash: '', agreement: null, agreementHash: '', how: 'copy', base: id('source') });
+ await e.checkTemplate(); expect(e.agreement.read.value.draft.text).toBe('source rules\n'); e.dispose();
 });
 test('an allowed save keeps the sent figure when the response cannot build its graph', async () => {
  serve(() => ({ doc: { members: null, turns: null, workers: null, broken: true }, hash: 't2', text: 'saved yaml' }));
@@ -82,7 +82,7 @@ test('an allowed save keeps the sent figure when the response cannot build its g
  expect(e.team.read.value.saved.members.map((m) => m.name)).toEqual(['lead', 'added']); e.dispose();
 });
 test('the two file representations cannot restore each other even at the same hash', () => {
- const e = editTeam(id(), { name: 'sample', team: team(), hash: 'same', agreement: { name: '', title: '', text: 'same' }, agreementHash: 'same', teamText: 'same', agreementText: 'same' });
+ const e = editTemplate(id(), { name: 'sample', team: team(), hash: 'same', agreement: { name: '', title: '', text: 'same' }, agreementHash: 'same', teamText: 'same', agreementText: 'same' });
  e.agreementYaml.change('rules typed');
  expect(e.teamYaml.matches(e.agreementYaml.take())).toBe(false); expect(e.teamYaml.restore(e.agreementYaml.take())).toBe(false); e.dispose();
 });
@@ -111,16 +111,16 @@ for (const part of ['team', 'agreement']) test(`${part} raw save synchronizes on
 });
 test('the visible rename input carried after a new-folder save survives a band visit', async () => {
  const pending = later(); serve(() => pending.promise);
- const e = editTeam(id(''), { name: 'sample', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
+ const e = editTemplate(id(''), { name: 'sample', team: team(), hash: '', agreement: null, agreementHash: '', how: 'new', seeded: true });
  const saving = e.save('team'); e.changeName('later name'); pending.resolve(answer()); await saving;
- const carry = e.take(); const freshReading = editTeam(id(), { name: 'sample', team: team('sent'), hash: 't2', agreement: { name: '', title: 'sample', text: 'sent rules' }, agreementHash: 'a2' });
+ const carry = e.take(); const freshReading = editTemplate(id(), { name: 'sample', team: team('sent'), hash: 't2', agreement: { name: '', title: 'sample', text: 'sent rules' }, agreementHash: 'a2' });
  freshReading.restore(carry); expect(freshReading.read.value.renameDraft).toBe('later name');
  e.dispose(); freshReading.dispose();
 });
 
 test('figure marks and the change list come from the same private saved basis', () => {
  const before = {description: 'old', members: [{name: 'lead', role: 'lead', profile: 'first'}], workers: [{from: 'lead', purpose: 'work', profile: 'first'}], turns: [['human', 'lead']]};
- const e = editTeam(id(), {name: 'sample', team: before, hash: 'h1', agreement: null, agreementHash: ''});
+ const e = editTemplate(id(), {name: 'sample', team: before, hash: 'h1', agreement: null, agreementHash: ''});
  expect(e.changes.value.members.lead).toBe('');
  e.act([{kind: 'memberProfile', member: 'lead', profile: 'second'}, {kind: 'addMember', member: 'new', role: 'helper', profile: 'first'}, {kind: 'workerProfile', from: 'lead', purpose: 'work', profile: 'second'}, {kind: 'addWorker', from: 'lead', purpose: 'new', profile: 'first'}, {kind: 'addTurn', from: 'lead', to: 'human'}]);
  const changes = e.changes.value;
@@ -135,13 +135,13 @@ test('figure marks and the change list come from the same private saved basis', 
 
 test('figure marks retain first-member identity when an invalid document repeats a name', () => {
  const before = {description: '', members: [{name: 'lead', role: 'lead', profile: 'first'}], workers: [], turns: []};
- const e = editTeam(id(), {name: 'sample', team: before, hash: 'h1', agreement: null, agreementHash: ''});
+ const e = editTemplate(id(), {name: 'sample', team: before, hash: 'h1', agreement: null, agreementHash: ''});
  e.team.change({...before, members: [...before.members, {name: 'lead', role: 'other', profile: 'second'}]});
  expect(e.changes.value.members.lead).toBe('');
  expect(e.changes.value.list).toEqual([['c', 'lead のロール lead → other'], ['c', 'lead のプロファイル first → second']]); e.dispose();
 });
 test('a running figure keeps its project, run and version through checks, drafts, save and reset', async () => {
-  const run = (name, project = '/alpha', hash = 'v1') => editTeam(
+  const run = (name, project = '/alpha', hash = 'v1') => editTemplate(
     resourceIdentity('team', { name: 'sample', place: 'global', project, run: name }),
     { name: 'sample', team: team(), hash, agreement: null, agreementHash: '' },
   );
@@ -161,7 +161,7 @@ test('a running figure keeps its project, run and version through checks, drafts
     otherEditor.dispose();
   }
   expect(await alpha.resetTopology()).toBe(false);
-  await alpha.checkTeam();
+  await alpha.checkTemplate();
   await alpha.workerPreview({ name: 'helper', purpose: 'check', task: 'inspect', from: 'lead' });
   const target = { place: 'global', project: '/alpha', run: 'alpha', name: 'sample', hash: 'v1' };
   expect(alpha.promptInput()).toMatchObject(target);

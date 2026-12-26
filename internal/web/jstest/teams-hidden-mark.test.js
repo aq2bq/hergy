@@ -9,8 +9,8 @@ test('team summary and agreement follow the server mark for both, single and unr
   history.replaceState({}, '', '/teams?open=both,local-only,global-only,unreadable-peer');
   layout('teams-data', {team: {items, files: []}, dirs: {}, profiles: []});
   serve((method, url) => url.startsWith('/api/team/check') ? {problems: []} : url.startsWith('/api/role') ? {items: []} : undefined);
-  const state = await import('../src/teams/state');
-  await import('../src/teams/main');
+  const state = await import('../src/templates/state');
+  await import('../src/templates/main');
   await settle();
   const compared = [];
   for (const r of state.allRecs()) {

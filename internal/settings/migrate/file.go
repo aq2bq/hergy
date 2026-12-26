@@ -24,7 +24,7 @@ type File struct {
 func Prepare(path string) (File, error) {
 	f := File{Path: path, Destination: strings.TrimSuffix(path, ".yaml") + ".md", Backup: path + ".bak"}
 	if filepath.Ext(path) != ".yaml" {
-		return File{}, fmt.Errorf("%s: expected a .yaml definition", path)
+		return File{}, fmt.Errorf("%s: expected a .yaml template", path)
 	}
 	original, err := readRegular(path)
 	if errors.Is(err, fs.ErrNotExist) {

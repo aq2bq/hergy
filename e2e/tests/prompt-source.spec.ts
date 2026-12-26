@@ -1,7 +1,7 @@
 import { writeFixtureFile } from '../scripts/fixture.mjs';
 import { registerRunningTeam, receiveRunningPrompts, refreshFixtureAttempts } from './running-state';
 // ⑤ r-ba9b / ac-c7ee / ac-1f12: the prompt's table. What a member or a worker is
-// handed is read by one owner, follows the definition's unsaved edits and the
+// handed is read by one owner, follows the template's unsaved edits and the
 // running teams (no run, one, one alias, two), and matches what the same hergy
 // builds at that moment (`up`/`hire --dry --json`). Nothing is pressed to make
 // it fresh: the screens' own ten-second reading brings it.
@@ -108,12 +108,12 @@ test('a member: the text and the note follow no run, one run and its alias', asy
   await expect(note(page)).toContainText('実行中のチームインスタンス core-hotfix の名前で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core-hotfix')));
 
-  // It stops and the definition's own team starts: the name changes again.
+  // It stops and the template's own team starts: the name changes again.
   setLive(app, ['core']);
   await expect(note(page)).toContainText('実行中のチームインスタンス core の名前で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));
 
-  // Nothing runs: the definition's name is back.
+  // Nothing runs: the template's name is back.
   setLive(app, []);
   await expect(note(page)).toContainText('チームテンプレート名 core で作っています。', { timeout: 15_000 });
   await expect.poll(async () => trimEnd(await showCurrent(page)), { timeout: 15_000 }).toBe(trimEnd(memberPrompt(app, 'core')));

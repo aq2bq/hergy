@@ -19,7 +19,7 @@ func startFailureText(f staffing.StartFailure, project, command string) string {
 	} else {
 		lines = append(lines, i18n.T("launch.failed_none_started"))
 	}
-	// A start that made no pane left no team to put away: it does not count as
+	// A start that made no pane left no team instance to put away: it does not count as
 	// running, and the way on is the start again rather than a stop first.
 	if f.Panes > 0 {
 		lines = append(lines, i18n.Tf("launch.failed_left", f.Tab, f.Panes), i18n.T("launch.failed_running"))

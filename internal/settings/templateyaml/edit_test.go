@@ -35,7 +35,7 @@ func humanID() settings.NodeID {
 type editCase struct {
 	name    string
 	op      settings.TemplateEdit
-	path    string // the team.yaml a member op needs for its team name; "" is "team.yaml"
+	path    string // the team.yaml a member op needs for its team template name; "" is "team.yaml"
 	golden  string
 	removed []string
 	added   []string
