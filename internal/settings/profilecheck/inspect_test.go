@@ -89,8 +89,9 @@ func TestProfileReadersKeepYAMLCompatibility(t *testing.T) {
 			model: agentmodel.Settings{Model: "demo"},
 		},
 		{
-			name: "fractional version",
-			doc:  "version: 1.0\nprofiles:\n  sample: {kind: codex}\n",
+			name:         "fractional version",
+			doc:          "version: 1.0\nprofiles:\n  sample: {kind: codex}\n",
+			editorAccept: true,
 		},
 		{
 			name:         "model field aliases",

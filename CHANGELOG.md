@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Make the Profiles screen use the same YAML values as launch. Since 0.8.0,
+  it could show different arguments or environment variables for the same
+  profile.
+
 - Keep the Rex event feed connected when a newer Rex sends an unrecognized
   event with a different payload shape. This could interrupt the feed since
   0.12.11.
