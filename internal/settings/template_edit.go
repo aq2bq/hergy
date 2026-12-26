@@ -1,0 +1,134 @@
+package settings
+
+import "strings"
+
+// TemplateEditKind identifies the operation in a DefinitionEdit.
+type TemplateEditKind int
+
+const (
+	// OpSetDescription writes team.yaml's description.
+	OpSetDescription TemplateEditKind = iota
+	// OpSetMemberRole changes one member's role.
+	OpSetMemberRole
+	// OpSetMemberProfile changes one member's profile.
+	OpSetMemberProfile
+	// OpAddEdge appends one turns: line.
+	OpAddEdge
+	// OpRemoveEdge removes one turns: line.
+	OpRemoveEdge
+	// OpAddWorker appends one workers: entry.
+	OpAddWorker
+	// OpRemoveWorker removes one workers: entry.
+	OpRemoveWorker
+	// OpSetWorkerProfile changes one worker's profile.
+	OpSetWorkerProfile
+	// OpSetWorkerPurpose changes one worker's purpose.
+	OpSetWorkerPurpose
+	// OpAddMember appends one members: entry.
+	OpAddMember
+	// OpRemoveMember removes one member, with its edges and workers.
+	OpRemoveMember
+	// OpRenameMember changes one member's name, and every edge and worker that
+	// names it.
+	OpRenameMember
+	// OpMoveWorker moves one worker to another member, keeping its place in the
+	// workers: list.
+	OpMoveWorker
+)
+
+// TemplateEdit is one edit to team.yaml: one place, one change. Build it with the
+// constructors below, which name the fields each kind reads.
+//
+// An edit that names a member, an edge or a worker the file does not hold is an
+// error rather than a silent no-op, so a screen that acts on a stale row is
+// told rather than writing nothing (I12).
+type TemplateEdit struct {
+	Kind        TemplateEditKind
+	Description string // OpSetDescription
+	Member      string // OpSetMemberRole, OpSetMemberProfile
+	Role        string // OpSetMemberRole
+	Profile     string // OpSetMemberProfile, OpAddWorker, OpSetWorkerProfile
+	Edge        Edge   // OpAddEdge, OpRemoveEdge
+	From        string // OpAddWorker, OpRemoveWorker, OpSetWorkerProfile, OpSetWorkerPurpose
+	Purpose     string // OpAddWorker, OpRemoveWorker, OpSetWorkerProfile, OpSetWorkerPurpose (the worker's identity)
+	// NewPurpose is the purpose an OpSetWorkerPurpose writes in place of the
+	// worker's own.
+	NewPurpose string // OpSetWorkerPurpose
+	// NewMember is the name an OpRenameMember writes in place of the member's
+	// old name.
+	NewMember string // OpRenameMember
+	// To is the member an OpMoveWorker moves the worker to.
+	To string // OpMoveWorker
+}
+
+// Description is the op that writes team.yaml's description.
+func Description(text string) TemplateEdit {
+	return TemplateEdit{Kind: OpSetDescription, Description: text}
+}
+
+// MemberRole is the op that changes one member's role.
+func MemberRole(member, role string) TemplateEdit {
+	return TemplateEdit{Kind: OpSetMemberRole, Member: member, Role: role}
+}
+
+// MemberProfile is the op that changes one member's profile.
+func MemberProfile(member, profile string) TemplateEdit {
+	return TemplateEdit{Kind: OpSetMemberProfile, Member: member, Profile: profile}
+}
+
+// AddEdge is the op that appends one turns: line.
+func AddEdge(from, to NodeID) TemplateEdit {
+	return TemplateEdit{Kind: OpAddEdge, Edge: Edge{From: from, To: to}}
+}
+
+// RemoveEdge is the op that removes one turns: line.
+func RemoveEdge(from, to NodeID) TemplateEdit {
+	return TemplateEdit{Kind: OpRemoveEdge, Edge: Edge{From: from, To: to}}
+}
+
+// AddWorker is the op that appends one workers: entry.
+func AddWorker(from, purpose, profile string) TemplateEdit {
+	return TemplateEdit{Kind: OpAddWorker, From: from, Purpose: purpose, Profile: profile}
+}
+
+// RemoveWorker is the op that removes one workers: entry.
+func RemoveWorker(from, purpose string) TemplateEdit {
+	return TemplateEdit{Kind: OpRemoveWorker, From: from, Purpose: purpose}
+}
+
+// WorkerProfile is the op that changes one worker's profile.
+func WorkerProfile(from, purpose, profile string) TemplateEdit {
+	return TemplateEdit{Kind: OpSetWorkerProfile, From: from, Purpose: purpose, Profile: profile}
+}
+
+// WorkerPurpose is the op that changes one worker's purpose.
+func WorkerPurpose(from, old, next string) TemplateEdit {
+	return TemplateEdit{Kind: OpSetWorkerPurpose, From: from, Purpose: old, NewPurpose: next}
+}
+
+// AddMember is the op that appends one member. The three fields are required;
+// the name is the short name, and the agent name (<team>-<name>) is checked
+// where the file is written, from the team.yaml's own directory. A role that no
+// role document holds is allowed: the team template's check reports it
+// (d-a575).
+func AddMember(name, role, profile string) TemplateEdit {
+	return TemplateEdit{Kind: OpAddMember, Member: strings.TrimSpace(name), Role: strings.TrimSpace(role), Profile: strings.TrimSpace(profile)}
+}
+
+// RemoveMember is the op that removes one member, its edges in both directions
+// and the workers it hires.
+func RemoveMember(name string) TemplateEdit {
+	return TemplateEdit{Kind: OpRemoveMember, Member: strings.TrimSpace(name)}
+}
+
+// RenameMember is the op that changes one member's name. Every edge and every
+// worker that names the old name is rewritten.
+func RenameMember(old, next string) TemplateEdit {
+	return TemplateEdit{Kind: OpRenameMember, Member: strings.TrimSpace(old), NewMember: strings.TrimSpace(next)}
+}
+
+// MoveWorker is the op that moves one worker to another member. The worker keeps
+// its place in the workers: list; it is not removed and added.
+func MoveWorker(from, purpose, to string) TemplateEdit {
+	return TemplateEdit{Kind: OpMoveWorker, From: strings.TrimSpace(from), Purpose: strings.TrimSpace(purpose), To: strings.TrimSpace(to)}
+}

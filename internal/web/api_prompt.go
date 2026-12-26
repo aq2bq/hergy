@@ -11,20 +11,20 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 	"github.com/aq2bq/hergy/internal/settings/resource"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // PromptReader reads recorded bodies and the live teams of one definition. It
 // never sends or records a prompt.
 type PromptReader interface {
 	// PromptRuns is every team of one definition that runs, in Rex's order.
-	PromptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error)
+	PromptRuns(project domainplace.Project, template, place string) ([]display.PromptRun, error)
 	// PromptHistory is the recorded body of one member of the team named by
 	// running. The team is chosen by promptsFor; this reads the record and says
 	// whether the member is live.
-	PromptHistory(project domainplace.Project, definition, place, member, running string) (display.PromptHistory, error)
+	PromptHistory(project domainplace.Project, template, place, member, running string) (display.PromptHistory, error)
 }
 
 type promptComparisonIn struct {
@@ -80,8 +80,8 @@ type promptAsk struct {
 	WithRuns bool
 	// Cat and Def are what the caller already built (the check's overlay): the
 	// owner assembles with them instead of reading the definition again.
-	Cat *catalog.Catalog
-	Def *definitionfile.File
+	Cat      *catalog.Catalog
+	Template *templatefile.File
 	// Worker asks for one worker's preview (a hire's text) instead of members.
 	Worker *apiWorkerIn
 }
@@ -101,21 +101,21 @@ type promptBuilt struct {
 	Built []promptText
 	// Worker is the one worker's text when the ask named a worker, and WorkerErr
 	// is why it could not be built (no member hires for that purpose, and so on).
-	Worker    *promptText
-	WorkerErr error
-	Problems  []apiProblem
-	Project   domainplace.Project
-	Cat       *catalog.Catalog
-	Def       *definitionfile.File
-	DefErr    error
-	Errors    map[string]error
+	Worker      *promptText
+	WorkerErr   error
+	Problems    []apiProblem
+	Project     domainplace.Project
+	Cat         *catalog.Catalog
+	Template    *templatefile.File
+	TemplateErr error
+	Errors      map[string]error
 }
 
 // promptsFor adapts the HTTP draft and runtime reader to the ops preview,
 // then projects the complete prompt result into the WebUI's existing shape.
 func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	in := ask.In
-	target, bad := s.resourceSeen(domainplace.Definition, in.Place.String(), in.Name)
+	target, bad := s.resourceSeen(domainplace.Template, in.Place.String(), in.Name)
 	if bad != nil {
 		return nil, bad
 	}
@@ -123,13 +123,13 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	if bad != nil {
 		return nil, bad
 	}
-	query := app.ResourcePromptInput{Run: in.Run, Target: resource.ExistingTarget(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Definition: ask.Def, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
+	query := app.ResourcePromptInput{Run: in.Run, Target: resource.ExistingTarget(target), Hash: in.Hash, Ops: body.ops, Pick: in.RunningTeam, Member: in.Member, WithRuns: ask.WithRuns, Catalog: ask.Cat, Template: ask.Template, Executable: promptExecutable(), Language: i18n.HandedLanguage()}
 	if in.New || in.Base != nil {
 		row, bad := s.t2DraftRowOf(in.apiIn)
 		if bad != nil {
 			return nil, bad
 		}
-		query.Draft = &resource.DefinitionDraft{Team: row.Team, Agreement: row.Agree, AgreementExists: row.AgreementExists}
+		query.Draft = &resource.TemplateDraft{Team: row.Team, Agreement: row.Agree, AgreementExists: row.AgreementExists}
 	}
 	if ask.Worker != nil {
 		w := ask.Worker
@@ -147,7 +147,7 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
-	built := &promptBuilt{Names: out.Names, Project: out.Project, Cat: out.Cat, Def: out.Def, DefErr: out.DefErr, WorkerErr: out.WorkerErr, Errors: out.Errors}
+	built := &promptBuilt{Names: out.Names, Project: out.Project, Cat: out.Cat, Template: out.Template, TemplateErr: out.TemplateErr, WorkerErr: out.WorkerErr, Errors: out.Errors}
 	for _, text := range out.Built {
 		built.Built = append(built.Built, promptText{Name: text.Name, Text: text.Text, Segments: text.Segments})
 	}
@@ -158,9 +158,9 @@ func (s *Server) promptsFor(ask promptAsk) (*promptBuilt, *apiErr) {
 	return built, nil
 }
 
-func (s *Server) promptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
+func (s *Server) promptRuns(project domainplace.Project, template, place string) ([]display.PromptRun, error) {
 	if reader, ok := s.act.(PromptReader); ok {
-		return reader.PromptRuns(project, definition, place)
+		return reader.PromptRuns(project, template, place)
 	}
 	return []display.PromptRun{}, nil
 }
@@ -238,8 +238,8 @@ func (s *Server) comparePrompt(in promptComparisonIn) (*promptComparison, *apiEr
 			}
 		}
 	}
-	if built.DefErr != nil {
-		return nil, refuse(422, built.DefErr.Error())
+	if built.TemplateErr != nil {
+		return nil, refuse(422, built.TemplateErr.Error())
 	}
 	if len(built.Built) == 0 {
 		if err := built.Errors[in.Member]; err != nil {

@@ -15,9 +15,9 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/newteam"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -65,7 +65,7 @@ func (s Scope) t2NameProblems(in DraftInput) []settings.Problem {
 	if name == "" {
 		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.T("error.team_name_needed")}}
 	}
-	if _, err := domainname.NewDefinitionName(name); err != nil {
+	if _, err := domainname.NewTemplateName(name); err != nil {
 		return []settings.Problem{{Sev: settings.Error, Field: "name", Text: i18n.Tf("error.new_name_pattern", name)}}
 	}
 	dir := filepath.Join(s.Catalog.LayerDir(in.Place.Layer()), "teams", name)
@@ -106,7 +106,7 @@ func (s Scope) t2DraftWrites(row Draft, in DraftInput, name, team string) []stri
 	return out
 }
 
-func (s Scope) t2StarterFindings(row Draft, cat *catalog.Catalog, def *definitionfile.File, findings []check.Finding) []check.Finding {
+func (s Scope) t2StarterFindings(row Draft, cat *catalog.Catalog, def *templatefile.File, findings []check.Finding) []check.Finding {
 	roles := t2RoleNames(cat)
 	profiles := t2ProfileNames(cat)
 	out := make([]check.Finding, 0, len(findings))
@@ -176,7 +176,7 @@ func t2ChooseProfile(member string, profiles []string) string {
 	return i18n.Tf("error.profile_to_choose", member, strings.Join(profiles, i18n.T("list.separator")))
 }
 
-func t2MemberAt(def *definitionfile.File, field string) *settings.MemberNode {
+func t2MemberAt(def *templatefile.File, field string) *settings.MemberNode {
 	if def == nil || def.Graph == nil {
 		return nil
 	}
@@ -206,7 +206,7 @@ func t2IsCopyToGlobal(in DraftInput, row Draft) bool {
 	return in.Base != nil && row.Layer == source.LayerGlobal && in.Base.Place.Layer() == source.LayerLocal
 }
 
-func (s Scope) t2CarryOf(in DraftInput, row Draft, def *definitionfile.File) *t2Carry {
+func (s Scope) t2CarryOf(in DraftInput, row Draft, def *templatefile.File) *t2Carry {
 	if !t2IsCopyToGlobal(in, row) {
 		return nil
 	}
@@ -287,7 +287,7 @@ func (s Scope) carryIn(in DraftInput) *newteam.Carry {
 	}
 }
 
-func (s Scope) carryFindings(carry *t2Carry, chosen t2Chosen, def *definitionfile.File, findings []check.Finding) []check.Finding {
+func (s Scope) carryFindings(carry *t2Carry, chosen t2Chosen, def *templatefile.File, findings []check.Finding) []check.Finding {
 	if carry == nil || def == nil || def.Graph == nil {
 		return findings
 	}
@@ -328,7 +328,7 @@ type DraftChecked struct {
 	Row                   Draft
 	Findings              []check.Finding
 	NameProblems          []settings.Problem
-	Definition            *definitionfile.File
+	Template              *templatefile.File
 	Draft, Display        string
 	Writes                []string
 	HasRoles, HasProfiles bool
@@ -338,16 +338,16 @@ type DraftChecked struct {
 // CopyCandidates lists dependencies a definition copy can bring.
 type CopyCandidates struct{ Roles, Profiles []string }
 
-// CheckDefinitionDraft inspects the folder and its chosen dependencies together.
-func (s Scope) CheckDefinitionDraft(in DraftInput, ops []settings.DefinitionEdit) (DraftChecked, *Failure) {
+// CheckTemplateDraft inspects the folder and its chosen dependencies together.
+func (s Scope) CheckTemplateDraft(in DraftInput, ops []settings.TemplateEdit) (DraftChecked, *Failure) {
 	row, bad := s.ReadResourceDraft(in)
 	if bad != nil {
 		return DraftChecked{}, bad
 	}
-	return s.checkDefinitionDraft(in, row, ops)
+	return s.checkTemplateDraft(in, row, ops)
 }
 
-func (s Scope) checkDefinitionDraft(in DraftInput, row Draft, ops []settings.DefinitionEdit) (DraftChecked, *Failure) {
+func (s Scope) checkTemplateDraft(in DraftInput, row Draft, ops []settings.TemplateEdit) (DraftChecked, *Failure) {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"
@@ -360,8 +360,8 @@ func (s Scope) checkDefinitionDraft(in DraftInput, row Draft, ops []settings.Def
 	display := base.Display(base.TeamYAML(in.Name, row.Layer))
 	cat := base.With(path, row.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), row.Agree)
 	report := check.Team(check.TeamInput{Catalog: cat, Name: name, Layer: row.Layer, Ops: ops})
-	def, _ := cat.Definition(name, row.Layer)
-	draft, err := definitionyaml.ApplyEdits(row.Team, display, ops)
+	def, _ := cat.Template(name, row.Layer)
+	draft, err := templateyaml.ApplyEdits(row.Team, display, ops)
 	if err != nil {
 		return DraftChecked{}, &Failure{Text: err.Error()}
 	}
@@ -369,7 +369,7 @@ func (s Scope) checkDefinitionDraft(in DraftInput, row Draft, ops []settings.Def
 	// members they are read against are that draft's members: a member rewritten
 	// to a profile nobody holds is not the starter's member any more (n-8a71).
 	judged := def
-	if edited, _ := cat.With(path, draft).Definition(name, row.Layer); edited != nil {
+	if edited, _ := cat.With(path, draft).Template(name, row.Layer); edited != nil {
 		judged = edited
 	}
 	findings := report.Problems
@@ -379,15 +379,15 @@ func (s Scope) checkDefinitionDraft(in DraftInput, row Draft, ops []settings.Def
 	carry := s.t2CarryOf(in, row, judged)
 	findings = s.carryFindings(carry, t2ChosenOf(in), judged, findings)
 	hasProfiles, _ := newteam.HasProfiles(cat)
-	out := DraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Definition: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newteam.HasRoles(cat), HasProfiles: hasProfiles}
+	out := DraftChecked{Row: row, Findings: findings, NameProblems: s.t2NameProblems(in), Template: def, Draft: draft, Display: display, Writes: s.t2DraftWrites(row, in, in.Name, draft), HasRoles: newteam.HasRoles(cat), HasProfiles: hasProfiles}
 	if carry != nil {
 		out.Carry = &CopyCandidates{Roles: carry.Roles, Profiles: carry.Profiles}
 	}
 	return out, nil
 }
 
-// SaveDefinitionDraft saves the checked destination through the folder sequence.
-func (s Scope) SaveDefinitionDraft(ref domainplace.Ref, in DraftInput, ops []settings.DefinitionEdit, agreement *string) (Saved, *Failure) {
+// SaveTemplateDraft saves the checked destination through the folder sequence.
+func (s Scope) SaveTemplateDraft(ref domainplace.Ref, in DraftInput, ops []settings.TemplateEdit, agreement *string) (Saved, *Failure) {
 	if ref.Place() != in.Place || ref.Name() != in.Name {
 		return Saved{}, &Failure{Text: "draft and destination identify different resources"}
 	}
@@ -395,7 +395,7 @@ func (s Scope) SaveDefinitionDraft(ref domainplace.Ref, in DraftInput, ops []set
 	if bad != nil {
 		return Saved{}, bad
 	}
-	return s.createDefinition(ref, definitionFolder{Draft: row, Input: in, Ops: ops, Agreement: agreement})
+	return s.createTemplate(ref, templateFolder{Draft: row, Input: in, Ops: ops, Agreement: agreement})
 }
 
 // ReadResourceDraft reads the authoritative starter or copy basis.
@@ -420,11 +420,11 @@ func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
 	if in.Base == nil {
 		return out, &Failure{Status: 400, Text: "team: a new definition needs new or base"}
 	}
-	from, err := Observe(domainplace.Definition, in.Base.Place, in.Base.Name)
+	from, err := Observe(domainplace.Template, in.Base.Place, in.Base.Name)
 	if err != nil {
 		return out, &Failure{Text: err.Error()}
 	}
-	draft, bad := ReadDefinitionDraft(in.Base.Catalog, ExistingTarget(from))
+	draft, bad := ReadTemplateDraft(in.Base.Catalog, ExistingTarget(from))
 	if bad != nil {
 		return out, bad
 	}
@@ -432,16 +432,16 @@ func (s Scope) ReadResourceDraft(in DraftInput) (Draft, *Failure) {
 	return out, nil
 }
 
-// CheckDefinitionDraftAgreement checks the rules beside the same copy/starter basis.
-func (s Scope) CheckDefinitionDraftAgreement(in DraftInput, text string) (check.DocReport, *Failure) {
+// CheckTemplateDraftAgreement checks the rules beside the same copy/starter basis.
+func (s Scope) CheckTemplateDraftAgreement(in DraftInput, text string) (check.DocReport, *Failure) {
 	row, bad := s.ReadResourceDraft(in)
 	if bad != nil {
 		return check.DocReport{}, bad
 	}
-	return s.checkDefinitionDraftAgreement(in, row, text), nil
+	return s.checkTemplateDraftAgreement(in, row, text), nil
 }
 
-func (s Scope) checkDefinitionDraftAgreement(in DraftInput, row Draft, text string) check.DocReport {
+func (s Scope) checkTemplateDraftAgreement(in DraftInput, row Draft, text string) check.DocReport {
 	name := in.Name
 	if name == "" {
 		name = "t2draft"

@@ -82,12 +82,12 @@ test('the headquarters movement field has no dangling separator when the workspa
   });
 
   A.setRunning(answer({ id: '', label: '' }));
-  render(h(RunCell, { definition: 'core', place: 'global' }), mount);
+  render(h(RunCell, { templateName: 'core', place: 'global' }), mount);
   const emptyWhere = mount.querySelector('.hq-wsn');
   expect(emptyWhere.textContent).toBe('alpha');
   expect(emptyWhere.textContent).not.toMatch(/·\s*$/);
 
   A.setRunning(answer({ id: 'w1', label: '本体' }));
-  render(h(RunCell, { definition: 'core', place: 'global' }), mount);
+  render(h(RunCell, { templateName: 'core', place: 'global' }), mount);
   expect(mount.querySelector('.hq-wsn').textContent).toBe('alpha · 本体');
 });

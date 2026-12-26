@@ -73,8 +73,8 @@ func (a *Reader) Running(ctx context.Context) display.HQRunning { return a.hq.Ru
 func (a *Reader) Workspaces(ctx context.Context) display.HQWorkspaces { return a.hq.Workspaces(ctx) }
 
 // LaunchOptions reads the choices for starting a definition.
-func (a *Reader) LaunchOptions(project domainplace.Input, definition, place string) (display.HQLaunchOptions, error) {
-	return a.hq.LaunchOptions(project, definition, place)
+func (a *Reader) LaunchOptions(project domainplace.Input, template, place string) (display.HQLaunchOptions, error) {
+	return a.hq.LaunchOptions(project, template, place)
 }
 
 // StartLaunch accepts a start and retains its progress.
@@ -274,7 +274,7 @@ func (h *hqRead) projectOf(path domainplace.Project, listed bool, sourceName str
 		Path: env.ProjectRoot, Name: filepath.Base(env.ProjectRoot.String()),
 		Display: h.act.env.DisplayPath(env.ProjectRoot.String()),
 		Listed:  listed, Exists: statErr == nil, HasHergy: hergyErr == nil,
-		Defs: defs, Roles: roles, Profiles: profiles,
+		Templates: defs, Roles: roles, Profiles: profiles,
 		Source: sourceName,
 	}
 	one.Running = facts.running[env.ProjectRoot]
@@ -318,7 +318,7 @@ func (h *hqRead) globalCounts(checks source.FileChecks) display.HQGlobal {
 	defs, roles, profiles := h.counts.Read(cat, source.LayerGlobal, checks)
 	return display.HQGlobal{
 		Path: h.act.env.GlobalDir, Display: h.act.env.DisplayPath(h.act.env.GlobalDir),
-		Defs: defs, Roles: roles, Profiles: profiles,
+		Templates: defs, Roles: roles, Profiles: profiles,
 	}
 }
 

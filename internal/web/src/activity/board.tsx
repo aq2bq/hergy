@@ -75,7 +75,7 @@ function Tile({ team: t }: { team: ActivityTeam }): JSX.Element {
   // 定義を組み立てられないチームは、理由も直し方もこの行に出す: 本部の動きの欄と
   // 同じ文で、hergy status が書くもの（r-fc16）。
   const broken = t.error ? <p class="hq-why" data-role="definition-error">{t.error}</p> : '';
-  const defHref = `/teams?open=${encodeURIComponent(A.token(t.definition, t.place === 'global' ? 'global' : t.project))}`;
+  const templateHref = `/teams?open=${encodeURIComponent(A.token(t.templateName, t.place === 'global' ? 'global' : t.project))}`;
   const changed = teamCount(t.name);
   return <article class={'hq-tile ' + t.state + (sel ? ' sel' : '')} data-team={t.name}>
     <button type="button" class="hq-th" data-pick={t.name} aria-pressed={sel ? 'true' : 'false'} onClick={() => pick(t.name)}>
@@ -90,7 +90,7 @@ function Tile({ team: t }: { team: ActivityTeam }): JSX.Element {
     <Waiting team={t} />
     {countsLine(t)}
     <div class="hq-tactions" aria-label={`${t.name} の操作`}>
-      <a class="hq-btn sm" href={defHref}>{`${term('team-template')}を開く`}</a>
+      <a class="hq-btn sm" href={templateHref}>{`${term('team-template')}を開く`}</a>
       {changed > 0 ? <button type="button" class="hq-btn sm" data-hq="apply" data-team={t.name} onClick={() => openSheet(t.name)}>{`${term('apply')}していない変更 `}<b>{changed}</b></button> : ''}
       <button type="button" class="hq-btn sm danger" data-hq="stop" data-team={t.name} onClick={() => A.stopSheet(t.name)}>{stopTeamLabel()}</button>
     </div>

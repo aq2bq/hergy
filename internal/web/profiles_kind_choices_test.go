@@ -65,7 +65,7 @@ func TestDriverRegistrationFeedsProfileChecksChoicesAndPrompt(t *testing.T) {
 				t.Fatalf("profile check = %+v", problems)
 			}
 			cat := f.catalog()
-			def, err := cat.Definition("demo", "")
+			def, err := cat.Template("demo", "")
 			if err != nil {
 				t.Fatal(err)
 			}

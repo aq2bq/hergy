@@ -5,7 +5,7 @@ export function teamStatusReadFailure(): string {
   return `${term('team-instance')}の${term('status')}を読めませんでした`;
 }
 
-export function globalDefinitionNotice(): string {
+export function globalTemplateNotice(): string {
   return `${term('global')}の${term('team-template')}です。直すと、すべての${term('project')}の同じ${term('team-template')}が変わります`;
 }
 
@@ -13,7 +13,7 @@ export function globalPlaceNotice(): string {
   return `どの${term('project')}からも使える。同じ名前があれば、その${term('project')}のほうが使われる`;
 }
 
-export function noTeamDefinitions(): string {
+export function noTeamTemplates(): string {
   return `${term('team-template')}はありません`;
 }
 

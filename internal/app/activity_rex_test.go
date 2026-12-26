@@ -205,14 +205,14 @@ func activityRexWithWatcher(t *testing.T, f *activityFixture, watching bool) str
 		t.Fatal(err)
 	}
 	team, _ := name.ParseTeamName("rex-core")
-	definition, _ := name.ParseDefinitionName("core")
+	template, _ := name.ParseTemplateName("core")
 	const (
 		windowID = "window:01a27827-3a32-7de2-8311-7bab3356b0bd"
 		watchID  = "block:01a27827-3a33-7c5c-b1d2-efc82d98023d"
 	)
 	window, _ := rexid.ParseWindow(windowID)
 	gen, err := store.Reserve(team, staffingfile.LaunchInputs{
-		Definition: definition, Project: projectPath(f.proj),
+		Template: template, Project: projectPath(f.proj),
 		TeamYAML:  projectPath(filepath.Join(f.proj, ".hergy", "teams", "core", "team.yaml")),
 		Workspace: staffingfile.Workspace{ID: testRexSession, Label: "Rex"},
 	}, "", staffing.LaunchDown{})

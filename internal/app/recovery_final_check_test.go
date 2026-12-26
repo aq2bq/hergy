@@ -50,7 +50,7 @@ func TestLiveRecoveryFinalCheckKeepsTheOriginalBlock(t *testing.T) {
 			root := teststate.RexLaunch(t)
 			t.Setenv("TMPDIR", t.TempDir())
 			project := t.TempDir()
-			if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: project, WorkspaceID: teststate.LaunchSession}); err != nil {
+			if err := teststate.Write(teststate.Team{Name: "demo", Template: "demo", Project: project, WorkspaceID: teststate.LaunchSession}); err != nil {
 				t.Fatal(err)
 			}
 			kind := agentkind.FromProfile("claude")

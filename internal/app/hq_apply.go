@@ -83,7 +83,7 @@ func applyLaunch(selected []PlannedMember) hqprogress.Launch {
 	}
 	if same {
 		launch.Team = first.Name.String()
-		launch.Definition = first.Definition
+		launch.Template = first.Template
 		launch.Project = first.Project
 		launch.ProjectName = first.ProjectName
 		launch.Place = first.Place.API()

@@ -173,23 +173,23 @@ type Kind uint8
 
 // Kinds of resource addressed by a Ref.
 const (
-	Definition Kind = iota
+	Template Kind = iota
 	Role
 	Profile
 )
 
 // Ref identifies a resource by kind, place and a name validated for that kind.
 type Ref struct {
-	kind       Kind
-	place      Place
-	definition name.DefinitionName
-	role       name.RoleName
-	profile    name.ProfileName
+	kind     Kind
+	place    Place
+	template name.TemplateName
+	role     name.RoleName
+	profile  name.ProfileName
 }
 
-// DefinitionRef identifies a definition with its typed name.
-func DefinitionRef(at Place, n name.DefinitionName) Ref {
-	return Ref{kind: Definition, place: at, definition: n}
+// TemplateRef identifies a definition with its typed name.
+func TemplateRef(at Place, n name.TemplateName) Ref {
+	return Ref{kind: Template, place: at, template: n}
 }
 
 // RoleRef identifies a role with its typed name.
@@ -212,7 +212,7 @@ func (r Ref) Name() string {
 	case Profile:
 		return r.profile.String()
 	default:
-		return r.definition.String()
+		return r.template.String()
 	}
 }
 

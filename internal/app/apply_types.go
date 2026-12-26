@@ -22,7 +22,7 @@ type ApplyList struct {
 
 // ApplyTeam is one running team's changes and team-wide notes.
 type ApplyTeam struct {
-	Team, Definition   string
+	Team, Template     string
 	Project            domainplace.Project
 	ProjectName, Error string
 	Notes              []string

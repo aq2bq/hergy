@@ -6,9 +6,9 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 )
 
 // Inspection accepts draft names: checking never creates a model name.
@@ -17,8 +17,8 @@ type Inspection struct {
 	Place                domainplace.Place
 	Name, Original, Text string
 	WholeText            bool
-	Ops                  []settings.DefinitionEdit
-	Effect               *settings.DefinitionEdit
+	Ops                  []settings.TemplateEdit
+	Effect               *settings.TemplateEdit
 	Profile              *settings.ProfileDraft
 	Part                 Part
 }
@@ -29,7 +29,7 @@ type Checked struct {
 	Document             check.DocReport
 	Profiles             []settings.Problem
 	Effect               *check.EffectReport
-	Definition           *definitionfile.File
+	Template             *templatefile.File
 	Before, Edited, Path string
 	Size, Limit          int
 	Catalog              *catalog.Catalog
@@ -55,12 +55,12 @@ func (s Scope) CheckResource(in Inspection) (Checked, *Failure) {
 			_, problems = profilecheck.ReadAll(in.Text, s.Catalog.Display(path), s.Catalog.ProfileRules())
 		}
 		return Checked{Profiles: problems, Path: path}, nil
-	case domainplace.Definition:
-		return s.checkDefinition(in)
+	case domainplace.Template:
+		return s.checkTemplate(in)
 	}
 	return Checked{}, &Failure{Text: "unknown resource kind"}
 }
-func (s Scope) checkDefinition(in Inspection) (Checked, *Failure) {
+func (s Scope) checkTemplate(in Inspection) (Checked, *Failure) {
 	path := s.Catalog.TeamYAML(in.Name, in.Place.Layer())
 	out := Checked{Path: path, Limit: check.TeamCharLimit}
 	text, readErr := s.Catalog.Reader().Read(document.Doc{Path: path})
@@ -68,7 +68,7 @@ func (s Scope) checkDefinition(in Inspection) (Checked, *Failure) {
 		return out, &Failure{Text: readErr.Error()}
 	}
 	out.Before = text
-	edited, err := definitionyaml.ApplyEdits(text, s.Catalog.Display(path), in.Ops)
+	edited, err := templateyaml.ApplyEdits(text, s.Catalog.Display(path), in.Ops)
 	if err != nil {
 		return out, &Failure{Text: err.Error()}
 	}
@@ -84,9 +84,9 @@ func (s Scope) checkDefinition(in Inspection) (Checked, *Failure) {
 		out.Catalog = cat
 	}
 	out.Team = check.Team(check.TeamInput{Catalog: cat, Name: in.Name, Layer: in.Place.Layer()})
-	out.Definition, _ = cat.Definition(in.Name, in.Place.Layer())
-	if out.Definition != nil {
-		out.Size = check.TeamSizeChars(cat, out.Definition)
+	out.Template, _ = cat.Template(in.Name, in.Place.Layer())
+	if out.Template != nil {
+		out.Size = check.TeamSizeChars(cat, out.Template)
 	}
 	if in.Effect != nil {
 		report := check.TeamEffect(check.TeamInput{Catalog: s.Catalog, Name: in.Name, Layer: in.Place.Layer(), Ops: in.Ops}, *in.Effect)

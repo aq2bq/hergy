@@ -102,8 +102,8 @@ type ApplyRosterPlan struct {
 // PlanApplyRoster compares defined members with the observed live roster and
 // includes removed members only when their recorded receipt warrants a row.
 // A live member can have no usable readiness report.
-func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[string]MemberReadiness, definitionReadable bool) ApplyRosterPlan {
-	if !definitionReadable {
+func (l *Launch) PlanApplyRoster(defined map[string]ApplyComparison, live map[string]MemberReadiness, templateReadable bool) ApplyRosterPlan {
+	if !templateReadable {
 		return ApplyRosterPlan{Broken: len(live) > 0}
 	}
 	plans := make(map[string]Plan, len(defined))

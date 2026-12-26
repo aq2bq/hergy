@@ -32,12 +32,12 @@ import {
   close,
   send,
   memberStateWord
-} from "../chunk/nav-hrqdkns2.js";
+} from "../chunk/nav-rsdp2c19.js";
 import {
   term
 } from "../chunk/nav-9h2qsf9e.js";
 import"../chunk/nav-mw8xkdfk.js";
-import"../chunk/nav-d8zqqnsx.js";
+import"../chunk/nav-x7g766j3.js";
 
 // lib/apply/view.tsx
 var STATE = {
@@ -175,7 +175,7 @@ function Sheet() {
   });
 }
 function Team({ group }) {
-  const def = group.definition && group.definition !== group.team ? /* @__PURE__ */ u(S, {
+  const templateLabel = group.definition && group.definition !== group.team ? /* @__PURE__ */ u(S, {
     children: [
       "（",
       term("team-template"),
@@ -209,7 +209,7 @@ function Team({ group }) {
           /* @__PURE__ */ u("code", {
             children: group.team
           }),
-          def,
+          templateLabel,
           where
         ]
       }),

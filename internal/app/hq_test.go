@@ -117,7 +117,7 @@ func hqFixture(t *testing.T) (*fixture, environment.Env, string) {
 	for _, one := range []struct{ teamName, project string }{
 		{"core", f.proj}, {"ledger", other},
 	} {
-		if err := teststate.Write(teststate.Team{Name: one.teamName, Definition: one.teamName, Project: one.project,
+		if err := teststate.Write(teststate.Team{Name: one.teamName, Template: one.teamName, Project: one.project,
 			WorkspaceID: map[string]string{f.proj: hqScratchSession, other: hqLedgerSession}[one.project], WorkspaceLabel: map[string]string{f.proj: "scratch", other: "ledger-dev"}[one.project]}); err != nil {
 			t.Fatal(err)
 		}
@@ -157,14 +157,14 @@ func TestProjectsReadsTheListedProjectsAndTheGlobalLayer(t *testing.T) {
 	if projects.Projects[0].Path != env.ProjectRoot || projects.Projects[1].Path.String() != other {
 		t.Errorf("the order is %q, %q", projects.Projects[0].Path, projects.Projects[1].Path)
 	}
-	if projects.Current.Listed != true || projects.Current.Defs != 1 {
+	if projects.Current.Listed != true || projects.Current.Templates != 1 {
 		t.Errorf("the current project = %+v", projects.Current)
 	}
-	if projects.Projects[1].Defs != 1 {
-		t.Errorf("the other project's definitions = %d, want 1", projects.Projects[1].Defs)
+	if projects.Projects[1].Templates != 1 {
+		t.Errorf("the other project's definitions = %d, want 1", projects.Projects[1].Templates)
 	}
-	if projects.Global.Defs != len(catGlobalDefs(t, env)) {
-		t.Errorf("the global definitions = %d", projects.Global.Defs)
+	if projects.Global.Templates != len(catGlobalTemplates(t, env)) {
+		t.Errorf("the global definitions = %d", projects.Global.Templates)
 	}
 }
 
@@ -300,7 +300,7 @@ func TestLaunchOptionsCarriesTheDescription(t *testing.T) {
 
 // catGlobalDefs is how many team templates the global layer holds, for a test
 // that does not want to write the number down.
-func catGlobalDefs(t *testing.T, env environment.Env) []string {
+func catGlobalTemplates(t *testing.T, env environment.Env) []string {
 	t.Helper()
 	dir := filepath.Join(env.GlobalDir, "teams")
 	entries, err := os.ReadDir(dir)
@@ -346,7 +346,7 @@ func TestStartLaunchRefusesANameThatIsRunning(t *testing.T) {
 	read.now = func() time.Time { return activityNow }
 
 	_, err := read.StartLaunch(display.HQLaunchIn{
-		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "project",
+		Project: domainplace.Input(env.ProjectRoot.String()), Template: "core", Place: "project",
 		Workspace: display.HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
@@ -364,7 +364,7 @@ func TestStartLaunchRefusesABusyWorkspace(t *testing.T) {
 	read.now = func() time.Time { return activityNow }
 
 	_, err := read.StartLaunch(display.HQLaunchIn{
-		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "project", Name: "core-second",
+		Project: domainplace.Input(env.ProjectRoot.String()), Template: "core", Place: "project", Name: "core-second",
 		Workspace: display.HQWorkspaceIn{ID: hqScratchSession},
 	})
 	if err == nil {
@@ -377,7 +377,7 @@ func TestStartLaunchRefusesABusyWorkspace(t *testing.T) {
 
 // TestGlobalOptionsSaysWhichProjectsCanTakeTheDefinition: a project that defines
 // the same name itself cannot start the global one (spec 5 章).
-func TestGlobalOptionsSaysWhichProjectsCanTakeTheDefinition(t *testing.T) {
+func TestGlobalOptionsSaysWhichProjectsCanTakeTheTemplate(t *testing.T) {
 	_, env, other := hqFixture(t)
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
@@ -400,13 +400,13 @@ func TestGlobalOptionsSaysWhichProjectsCanTakeTheDefinition(t *testing.T) {
 // TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject: the project's own
 // same-named definition is the one hergy would use, so the start is refused
 // rather than silently starting another team (spec 5 章).
-func TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject(t *testing.T) {
+func TestStartLaunchRefusesAGlobalTemplateInAShadowingProject(t *testing.T) {
 	_, env, _ := hqFixture(t)
 	read := newActivityRead(env)
 	read.now = func() time.Time { return activityNow }
 
 	_, err := read.StartLaunch(display.HQLaunchIn{
-		Project: domainplace.Input(env.ProjectRoot.String()), Definition: "core", Place: "global",
+		Project: domainplace.Input(env.ProjectRoot.String()), Template: "core", Place: "global",
 		Workspace: display.HQWorkspaceIn{ID: hqProjectSession},
 	})
 	if err == nil {
@@ -423,7 +423,7 @@ func TestStartLaunchRefusesAGlobalDefinitionInAShadowingProject(t *testing.T) {
 func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 	var launches hqprogress.Store
 	op := launches.Start(hqprogress.Launch{
-		Team: "core", Definition: "core", Project: projectPath("/p"), ProjectName: "p",
+		Team: "core", Template: "core", Project: projectPath("/p"), ProjectName: "p",
 		Phase: "starting", Steps: []hqprogress.Step{},
 	}, nil, nil, "")
 	display.ObserveLaunch(op, display.Progress{Stage: "起動しています"})

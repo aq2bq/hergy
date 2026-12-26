@@ -33,7 +33,7 @@ type HQ interface {
 	RemoveProject(path string) (display.HQProjects, int, error)
 	Running(context.Context) display.HQRunning
 	Workspaces(context.Context) display.HQWorkspaces
-	LaunchOptions(project domainplace.Input, definition, place string) (display.HQLaunchOptions, error)
+	LaunchOptions(project domainplace.Input, template, place string) (display.HQLaunchOptions, error)
 	StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error)
 	LaunchState(id string) (hqprogress.Launch, bool)
 	CancelLaunch(id string) (hqprogress.Launch, bool)

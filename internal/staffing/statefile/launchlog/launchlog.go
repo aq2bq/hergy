@@ -40,14 +40,14 @@ func RecordsOperation(command string, received int) bool {
 // Record is the identity and workspace of a past launch. Current members,
 // prompts and workers are facts of the current Staffing registration.
 type Record struct {
-	Time                        string `json:"time"`
-	Command                     string `json:"command"`
-	Project                     string `json:"project"`
-	Team                        string `json:"team"`
-	TeamYAML                    string `json:"team_yaml"`
-	Workspace                   string `json:"workspace,omitempty"`
-	WorkspaceID                 string `json:"workspace_id,omitempty"`
-	projectPath, definitionPath domainplace.Project
+	Time                      string `json:"time"`
+	Command                   string `json:"command"`
+	Project                   string `json:"project"`
+	Team                      string `json:"team"`
+	TeamYAML                  string `json:"team_yaml"`
+	Workspace                 string `json:"workspace,omitempty"`
+	WorkspaceID               string `json:"workspace_id,omitempty"`
+	projectPath, templatePath domainplace.Project
 }
 
 // StartedInWorkspace reports a team start with both workspace identifiers.
@@ -184,7 +184,7 @@ func (l Log) Latest(teamYAML domainplace.Project) (Record, bool, error) {
 		if !record.StartedInWorkspace() {
 			continue
 		}
-		path := record.DefinitionPath()
+		path := record.TemplatePath()
 		if path.Compare(teamYAML) == domainplace.Same || (path.IsZero() && teamYAML.IsZero()) {
 			return record, true, nil
 		}

@@ -25,8 +25,8 @@ func TestTeamRowsKeepAFileLeftWithoutTeamYAML(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, cat := range []*Catalog{l.catalog(), held} {
-		if definitions := cat.Definitions(); len(definitions) != 0 {
-			t.Errorf("the removed team.yaml is still a definition: %v", definitions)
+		if templates := cat.Templates(); len(templates) != 0 {
+			t.Errorf("the removed team.yaml is still a definition: %v", templates)
 		}
 		rows := cat.shownRows(KindTeam, source.LayerLocal)
 		if len(rows) != 1 || rows[0].Name != "demo" {
@@ -56,16 +56,16 @@ func TestTeamRowsNoticeChildFilesWithAnUnchangedParent(t *testing.T) {
 	}
 	held := l.catalog()
 	cases := []struct {
-		file        string
-		remove      bool
-		want        []string
-		definitions []string
+		file      string
+		remove    bool
+		want      []string
+		templates []string
 	}{
-		{want: []string{}, definitions: []string{}},
-		{file: "notes.txt", want: []string{"demo"}, definitions: []string{}},
-		{file: "notes.txt", remove: true, want: []string{}, definitions: []string{}},
-		{file: "team.yaml", want: []string{"demo"}, definitions: []string{"demo"}},
-		{file: "team.yaml", remove: true, want: []string{}, definitions: []string{}},
+		{want: []string{}, templates: []string{}},
+		{file: "notes.txt", want: []string{"demo"}, templates: []string{}},
+		{file: "notes.txt", remove: true, want: []string{}, templates: []string{}},
+		{file: "team.yaml", want: []string{"demo"}, templates: []string{"demo"}},
+		{file: "team.yaml", remove: true, want: []string{}, templates: []string{}},
 	}
 	for _, step := range cases {
 		if step.file != "" {
@@ -89,12 +89,12 @@ func TestTeamRowsNoticeChildFilesWithAnUnchangedParent(t *testing.T) {
 			if !reflect.DeepEqual(names, step.want) {
 				t.Fatalf("after %s remove=%v: rows = %v, want %v", step.file, step.remove, names, step.want)
 			}
-			definitions := []string{}
-			for _, definition := range cat.Definitions() {
-				definitions = append(definitions, definition.Name)
+			templates := []string{}
+			for _, template := range cat.Templates() {
+				templates = append(templates, template.Name)
 			}
-			if !reflect.DeepEqual(definitions, step.definitions) {
-				t.Errorf("after %s remove=%v: definitions = %v, want %v", step.file, step.remove, definitions, step.definitions)
+			if !reflect.DeepEqual(templates, step.templates) {
+				t.Errorf("after %s remove=%v: definitions = %v, want %v", step.file, step.remove, templates, step.templates)
 			}
 		}
 	}

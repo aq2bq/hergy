@@ -48,8 +48,8 @@ func TestRexActivityListsOnlyRegisteredTeamsAndReadsTileData(t *testing.T) {
 	var got []string
 	for _, item := range list.Items {
 		got = append(got, item.Name+":"+item.Summary.State)
-		if item.Summary.Definition != "demo" {
-			t.Errorf("wrong definition for %s: %s", item.Name, item.Summary.Definition)
+		if item.Summary.Template != "demo" {
+			t.Errorf("wrong definition for %s: %s", item.Name, item.Summary.Template)
 		}
 	}
 	if !slices.Equal(got, want) {

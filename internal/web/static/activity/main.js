@@ -33,14 +33,14 @@ import {
   setRunning2,
   projectName2,
   runningTeam2,
-  definitionOf2,
+  templateOf2,
   readGroups2,
   stopSheet2,
   teamCount,
   openSheet,
   memberStateWord,
   teamStateWord
-} from "../chunk/nav-hrqdkns2.js";
+} from "../chunk/nav-rsdp2c19.js";
 import {
   rowAddress,
   token2,
@@ -50,11 +50,11 @@ import {
   teamStatusReadFailure,
   launchWaitingLabel,
   stopTeamLabel
-} from "../chunk/nav-d8zqqnsx.js";
+} from "../chunk/nav-x7g766j3.js";
 import {
   TeamFigure2,
   exports_hq
-} from "../chunk/nav-qx1xnw9b.js";
+} from "../chunk/nav-ygderw2e.js";
 import {
   resource
 } from "../chunk/nav-1yheef89.js";
@@ -85,19 +85,19 @@ function openedTeam() {
   const one = readOpen2(new URLSearchParams(location.search))[0];
   return one || { name: "", group: "" };
 }
-function turnsOf(def) {
-  return (def && def.turns || []).map((t) => [t.from, t.to]);
+function turnsOf(template) {
+  return (template && template.turns || []).map((t) => [t.from, t.to]);
 }
-function memberOrderOf(def, nodes) {
-  const named = (def && def.members || []).map((m) => m.name);
+function memberOrderOf(template, nodes) {
+  const named = (template && template.members || []).map((m) => m.name);
   const rest = (nodes || []).map((n) => n.name).filter((n) => named.indexOf(n) < 0);
   return named.concat(rest);
 }
 function sheetOf(item, docs) {
   const doc = docs.get(item.name);
   const run = exports_hq ? runningTeam2(item.name) : null;
-  const defName = item.summary.definition || item.name;
-  const def = exports_hq && definitionOf2(item.project, defName, item.place) || null;
+  const templateName = item.summary.definition || item.name;
+  const template = exports_hq && templateOf2(item.project, templateName, item.place) || null;
   const nodes = doc ? (doc.nodes || []).map((n) => ({
     name: n.name,
     state: nodeStates[n.state],
@@ -107,7 +107,7 @@ function sheetOf(item, docs) {
     state: m.state,
     doing: ""
   }));
-  const order = memberOrderOf(def, nodes);
+  const order = memberOrderOf(template, nodes);
   const byName = new Map(nodes.map((n) => [n.name, n]));
   const crew = order.flatMap((name) => {
     const member = byName.get(name);
@@ -130,14 +130,14 @@ function sheetOf(item, docs) {
     project: item.project,
     projectName: item.project_name || (exports_hq ? projectName2(item.project) : ""),
     workspace: item.workspace && item.workspace.label || run && run.workspace && run.workspace.label || "",
-    definition: defName,
+    templateName,
     place: item.place,
     state,
     since: item.summary.since || null,
     turn: item.summary.turn || null,
     crew,
     workers,
-    turns: turnsOf(def),
+    turns: turnsOf(template),
     starting: !!(run && run.starting),
     error: item.error || "",
     replyTargets: (doc ? doc.reply_targets : run?.reply_targets) || [],
@@ -375,7 +375,7 @@ function Tile({ team: t }) {
     "data-role": "definition-error",
     children: t.error
   }) : "";
-  const defHref = `/teams?open=${encodeURIComponent(token2(t.definition, t.place === "global" ? "global" : t.project))}`;
+  const templateHref = `/teams?open=${encodeURIComponent(token2(t.templateName, t.place === "global" ? "global" : t.project))}`;
   const changed = teamCount(t.name);
   return /* @__PURE__ */ u("article", {
     class: "hq-tile " + t.state + (sel ? " sel" : ""),
@@ -430,7 +430,7 @@ function Tile({ team: t }) {
         children: [
           /* @__PURE__ */ u("a", {
             class: "hq-btn sm",
-            href: defHref,
+            href: templateHref,
             children: `${term("team-template")}を開く`
           }),
           changed > 0 ? /* @__PURE__ */ u("button", {

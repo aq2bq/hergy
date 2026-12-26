@@ -69,7 +69,7 @@ func TestLegacyRegistrationInterleaving(t *testing.T) {
 		mixedDir := t.TempDir()
 		mixedStore, mixedOld := statefile.At(mixedDir), v017.At(mixedDir)
 		previousLaunch := v017.Launch{
-			Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
+			Definition: input.Template, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 			Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
 		}
 		for _, slot := range input.Workers {
@@ -268,7 +268,7 @@ func TestLegacyWriterCanDropFactsDuringReplacement(t *testing.T) {
 	name := testName(t)
 	against := v017.At(t.TempDir())
 	gen, err := against.Begin(name, v017.Launch{
-		Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
+		Definition: input.Template, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt,
 	})
 	requireWire(t, err)
@@ -400,7 +400,7 @@ func TestLegacyWriterCanReadAndRetireAStaffingRegistration(t *testing.T) {
 
 func testLaunch(t *testing.T) statefile.LaunchInputs {
 	t.Helper()
-	def, _ := domainname.ParseDefinitionName("definition")
+	def, _ := domainname.ParseTemplateName("definition")
 	root, err := domainplace.NewProject(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -409,9 +409,9 @@ func testLaunch(t *testing.T) statefile.LaunchInputs {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return statefile.LaunchInputs{Definition: def, Project: root, Layer: "local", TeamYAML: path, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
+	return statefile.LaunchInputs{Template: def, Project: root, Layer: "local", TeamYAML: path, Workspace: statefile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd", Label: "work"},
 		StartedAt: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), Executable: "/bin/hergy", Lang: "en",
-		Workers: []statefile.WorkerDefinition{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
+		Workers: []statefile.WorkerTemplate{{From: "lead", Purpose: "research", Profile: "engine", Start: "start", Env: "env"}}}
 }
 
 func testName(t *testing.T) domainname.TeamName {
@@ -438,7 +438,7 @@ func TestLegacyWatcherPlacementSurvivesANewWriter(t *testing.T) {
 	old, current := v017.At(dir), statefile.At(dir)
 	team := testName(t)
 	gen, err := old.Reserve(team, v017.Launch{
-		Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
+		Definition: input.Template, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
 	}, v017.Generation{})
 	requireWire(t, err)
@@ -546,7 +546,7 @@ func TestLegacyWriterCanDownAndUpDuringApplyAfterPaneLoss(t *testing.T) {
 		t.Fatalf("v0.17 down checked panes %v", checked)
 	}
 	fresh, err := old.Reserve(team, v017.Launch{
-		Definition: input.Definition, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
+		Definition: input.Template, Project: input.Project, Layer: input.Layer, TeamYAML: input.TeamYAML,
 		Workspace: v017.Workspace(input.Workspace), StartedAt: input.StartedAt, Executable: input.Executable, Lang: input.Lang,
 	}, v017.Generation{})
 	requireWire(t, err)

@@ -19,9 +19,9 @@ import (
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -148,7 +148,7 @@ func sharedAgreementFindings(cat *catalog.Catalog) []Finding {
 	return []Finding{{Kind: KindRead, Stops: true, Text: SharedAgreementText(cat, docs)}}
 }
 
-// Definition checks one team template and returns what it found, in the order
+// Template checks one team template and returns what it found, in the order
 // a person reads it: what stops it (one finding per thing to fix), then the
 // warnings.
 //
@@ -158,8 +158,8 @@ func sharedAgreementFindings(cat *catalog.Catalog) []Finding {
 // stopped it and the warnings about old files, as it always has. The command
 // line prints a part of what a reading definition gets, so its own output does
 // not change (see internal/cli).
-func Definition(in Input) []Finding {
-	def, err := in.Catalog.Definition(in.Name, in.Layer)
+func Template(in Input) []Finding {
+	def, err := in.Catalog.Template(in.Name, in.Layer)
 	// The places hergy no longer reads a team's files from are the filesystem's,
 	// not the reading's: they are named whether or not the file reads.
 	warnings := oldFileFindings(in)
@@ -179,7 +179,7 @@ func Definition(in Input) []Finding {
 // cannot hold is one finding per problem (I12a, I12b): each is a thing to fix,
 // and validate has always printed one detail line each (d-edd4).
 func breakFindings(in Input, err error) []Finding {
-	if gerr, ok := errors.AsType[*definitionyaml.GraphError](err); ok {
+	if gerr, ok := errors.AsType[*templateyaml.GraphError](err); ok {
 		out := make([]Finding, 0, len(gerr.Problems))
 		for _, problem := range gerr.Problems {
 			out = append(out, problemFinding(in.Catalog, gerr.Path, KindGraph, problem))
@@ -187,7 +187,7 @@ func breakFindings(in Input, err error) []Finding {
 		return out
 	}
 	return []Finding{{
-		Field: definitionyaml.Field(err),
+		Field: templateyaml.Field(err),
 		Text:  BreakLine(in.Catalog.Display, breakPath(in, err), err),
 		Kind:  KindRead,
 		Stops: true,
@@ -234,9 +234,9 @@ func BreakLine(display func(string) string, path string, err error) string {
 // shows the whole list at once (N1). Each prompt is built through the catalog, so
 // a text the screen is editing (C3b, With) is the text that is judged, rather
 // than the file on disk.
-func promptFindings(in Input, def *definitionfile.File) []Finding {
+func promptFindings(in Input, def *templatefile.File) []Finding {
 	run := prompt.Run{
-		Team: domainname.DefinitionNames(def.Name), Reader: in.Catalog.Reader(), Sources: in.Catalog,
+		Team: domainname.TemplateNames(def.Name), Reader: in.Catalog.Reader(), Sources: in.Catalog,
 		Display: in.Catalog.Display, Base: in.Catalog.Base(),
 	}
 	var out []Finding
@@ -277,7 +277,7 @@ func promptFindings(in Input, def *definitionfile.File) []Finding {
 // check says it as the definition's own break rather than leaving the team
 // unbuildable and silent (r-fc16, d-841e). The sentence is the one the team's
 // save and the roles screen use, and it says how to fix the name.
-func roleNameFindings(in Input, def *definitionfile.File) []Finding {
+func roleNameFindings(in Input, def *templatefile.File) []Finding {
 	if def.Graph == nil {
 		return nil
 	}
@@ -299,7 +299,7 @@ func roleNameFindings(in Input, def *definitionfile.File) []Finding {
 	return out
 }
 
-func profileFindings(in Input, def *definitionfile.File) []Finding {
+func profileFindings(in Input, def *templatefile.File) []Finding {
 	if def.Graph == nil {
 		return nil
 	}
@@ -316,7 +316,7 @@ func profileFindings(in Input, def *definitionfile.File) []Finding {
 
 // memberPromptError is what stops one member's prompt from being built, and the
 // field it is about.
-func memberPromptError(def *definitionfile.File, node *settings.MemberNode, run prompt.Run, i int) (string, error) {
+func memberPromptError(def *templatefile.File, node *settings.MemberNode, run prompt.Run, i int) (string, error) {
 	if _, err := run.Team.MemberTarget(node.Name); err != nil {
 		return fmt.Sprintf("members[%d].name", i), i18n.Errorf("error.agent_name_pattern", run.Team.Member(node.Name))
 	}
@@ -389,7 +389,7 @@ func resolvedLayer(in Input) string {
 // descriptionPlaceholderFindings is the one warning a starter team gets: hergy
 // new writes an example description, and a definition that still writes it has
 // not said which case its team is meant for (d-3cae). It moves no exit code.
-func descriptionPlaceholderFindings(def *definitionfile.File) []Finding {
+func descriptionPlaceholderFindings(def *templatefile.File) []Finding {
 	if !scaffold.IsPlaceholderDescription(def.Description) {
 		return nil
 	}

@@ -7,7 +7,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // LedgerWrite is one write of the ledger, as the ledger check reads it: the
@@ -34,7 +34,7 @@ type Decider func(node string) (string, error)
 // It is a warning, not a stop: d-db1b keeps hergy from refusing a write. An
 // error is a question whose decider could not be read, which the caller reports
 // as a ledger that was not checked.
-func LedgerFindings(def *definitionfile.File, teams []domainname.Naming, writes []LedgerWrite, decider Decider) ([]Finding, error) {
+func LedgerFindings(def *templatefile.File, teams []domainname.Naming, writes []LedgerWrite, decider Decider) ([]Finding, error) {
 	if len(def.Ledger) == 0 {
 		return nil, nil
 	}
@@ -77,7 +77,7 @@ func LedgerFindings(def *definitionfile.File, teams []domainname.Naming, writes 
 // actor starts with wins, so a team launched as "a-b" is not read as team "a"
 // with a member "b-lead"; a name that is no member of the definition is another
 // team's writer, or an older way of writing one, and is not this team's.
-func teamWriter(def *definitionfile.File, teams []domainname.Naming, actor string) (string, string, bool) {
+func teamWriter(def *templatefile.File, teams []domainname.Naming, actor string) (string, string, bool) {
 	owner, short, ok := domainname.NamingSet(teams).Resolve(actor)
 	if !ok {
 		return "", "", false
@@ -92,7 +92,7 @@ func teamWriter(def *definitionfile.File, teams []domainname.Naming, actor strin
 // asksOutsideTeam is whether a question's decider is no member of the team: the
 // human, another team, or nobody. A decider is written the way gy records a
 // writer, so a member's is its agent name.
-func asksOutsideTeam(def *definitionfile.File, teams []domainname.Naming, node string, decider Decider) (bool, error) {
+func asksOutsideTeam(def *templatefile.File, teams []domainname.Naming, node string, decider Decider) (bool, error) {
 	who, err := decider(node)
 	if err != nil {
 		return false, err
@@ -124,7 +124,7 @@ func writeName(why string) string {
 }
 
 // hasLedgerRule reports whether the definition gives a rule about one write.
-func hasLedgerRule(def *definitionfile.File, write string) bool {
+func hasLedgerRule(def *templatefile.File, write string) bool {
 	for _, rule := range def.Ledger {
 		if rule.Write == write {
 			return true
@@ -134,7 +134,7 @@ func hasLedgerRule(def *definitionfile.File, write string) bool {
 }
 
 // hasMember reports whether a name is one of the definition's member names.
-func hasMember(def *definitionfile.File, name string) bool {
+func hasMember(def *templatefile.File, name string) bool {
 	for i := range def.Graph.Members {
 		if def.Graph.Members[i].Name.String() == name {
 			return true

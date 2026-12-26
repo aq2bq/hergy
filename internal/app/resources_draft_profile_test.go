@@ -17,7 +17,7 @@ import (
 // that profile. A member rewritten to a profile neither place holds is refused,
 // by the check a screen shows and by the save, as an existing definition's edit
 // refuses it.
-func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
+func TestNewTemplateRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	f := newFixture(t)
 	useJapanese(t)
 	env := serveEnv(t)
@@ -29,11 +29,11 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	draft := func(name string) resource.DraftInput {
 		return resource.DraftInput{Place: at, Name: name, New: true, StarterRoles: true, StarterProfile: true}
 	}
-	rewrite := []settings.DefinitionEdit{settings.MemberProfile("lead", "nowhere")}
+	rewrite := []settings.TemplateEdit{settings.MemberProfile("lead", "nowhere")}
 
 	// 1. The rewritten member stops the check and the save, and both say which
 	// member and which field.
-	checked, bad := scope.CheckDefinitionDraft(draft("one"), rewrite)
+	checked, bad := scope.CheckTemplateDraft(draft("one"), rewrite)
 	if bad != nil {
 		t.Fatal(bad.Text)
 	}
@@ -49,11 +49,11 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	if stops != 1 {
 		t.Errorf("the check stops %d times on members[0].profile, want once: %+v", stops, checked.Findings)
 	}
-	one, err := resource.NewRef(domainplace.Definition, at, "one")
+	one, err := resource.NewRef(domainplace.Template, at, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, bad = scope.SaveDefinitionDraft(one, draft("one"), rewrite, nil)
+	_, bad = scope.SaveTemplateDraft(one, draft("one"), rewrite, nil)
 	if bad == nil {
 		t.Fatal("the save took a member whose profile is nowhere")
 	}
@@ -68,11 +68,11 @@ func TestNewDefinitionRefusesAMemberWhoseProfileIsNowhere(t *testing.T) {
 	}
 
 	// 2. With the starter's own profile name the save goes through.
-	two, err := resource.NewRef(domainplace.Definition, at, "two")
+	two, err := resource.NewRef(domainplace.Template, at, "two")
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, bad := scope.SaveDefinitionDraft(two, draft("two"), nil, nil)
+	saved, bad := scope.SaveTemplateDraft(two, draft("two"), nil, nil)
 	if bad != nil {
 		t.Fatalf("the starter's own profile was refused: %s", bad.Text)
 	}

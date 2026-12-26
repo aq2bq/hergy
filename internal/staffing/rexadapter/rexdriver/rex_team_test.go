@@ -24,7 +24,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	team, _ := name.ParseTeamName("demo")
-	def, _ := name.ParseDefinitionName("demo")
+	def, _ := name.ParseTemplateName("demo")
 	lead, _ := name.ParseMemberName("lead")
 	other, _ := name.ParseMemberName("other")
 	member, _ := team.Member(lead)
@@ -32,7 +32,7 @@ func TestRexResumeChoiceUsesOnlyItsRegisteredBlock(t *testing.T) {
 	session, _ := rexid.ParseSession("session:01a27827-3a32-7de2-8311-7bab3356b0bd")
 	window, _ := rexid.ParseWindow("window:01a27827-3a5c-74e5-a45d-90b85942a5e0")
 	block, _ := rexid.ParseBlock("block:01a27827-3a33-7c5c-b1d2-efc82d98023c")
-	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Definition: def, Project: project, TeamYAML: project,
+	gen, err := store.Reserve(team, staffingfile.LaunchInputs{Template: def, Project: project, TeamYAML: project,
 		Workspace: staffingfile.Workspace{ID: session.String()}}, "", staffing.LaunchDown{})
 	if err != nil {
 		t.Fatal(err)

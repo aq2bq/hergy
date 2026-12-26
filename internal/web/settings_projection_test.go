@@ -11,14 +11,14 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 )
 
-func TestSettingsProjectionUsesTheDefinitionScopeForProfileChoices(t *testing.T) {
+func TestSettingsProjectionUsesTheTemplateScopeForProfileChoices(t *testing.T) {
 	project := p2File{entries: []profilecheck.Entry{{Name: "shared", Kind: "local"}, {Name: "local-only", Kind: "local"}}}
 	global := p2File{entries: []profilecheck.Entry{{Name: "global-only", Kind: "global"}, {Name: "shared", Kind: "global"}}}
-	local, localKinds := p2Resolved(p2Def{local: true}, project, global)
+	local, localKinds := p2Resolved(p2Template{local: true}, project, global)
 	if want := []p2Option{{Name: "shared", Kind: "local"}, {Name: "local-only", Kind: "local"}, {Name: "global-only", Kind: "global"}}; !slices.Equal(local, want) || localKinds["shared"] != "local" {
 		t.Fatalf("local definition's options = %+v, kinds = %+v", local, localKinds)
 	}
-	shared, globalKinds := p2Resolved(p2Def{}, project, global)
+	shared, globalKinds := p2Resolved(p2Template{}, project, global)
 	if want := []p2Option{{Name: "global-only", Kind: "global"}, {Name: "shared", Kind: "global"}}; !slices.Equal(shared, want) || globalKinds["shared"] != "global" {
 		t.Fatalf("global definition's options = %+v, kinds = %+v", shared, globalKinds)
 	}

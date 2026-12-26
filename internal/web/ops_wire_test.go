@@ -68,7 +68,7 @@ func operationResponses(t *testing.T) []operationResponse {
 	member := display.HQMember{Name: "lead", Agent: "demo-lead", Live: true, State: "working"}
 	current := display.HQProject{
 		Path: project, Name: "one", Display: "one directory", Listed: true, Current: true, Exists: true, HasHergy: true,
-		Defs: 3, Roles: 2, Profiles: 1, Running: 1, LastLaunch: "2026-01-01T00:00:00Z", LastWorkspace: &workspace, Source: "launch",
+		Templates: 3, Roles: 2, Profiles: 1, Running: 1, LastLaunch: "2026-01-01T00:00:00Z", LastWorkspace: &workspace, Source: "launch",
 	}
 	rex := display.ActivityNote{OK: true, Text: "Rex & ready"}
 	turn := &display.ActivityTurn{Holder: "human", From: "lead", Why: "silent", Text: "the human <from lead>"}
@@ -76,10 +76,10 @@ func operationResponses(t *testing.T) []operationResponse {
 		recordOperationResponse("projects nil", display.HQProjects{}, nil),
 		recordOperationResponse("projects", display.HQProjects{
 			RemovedAt: &removed, Config: "/config.yaml", Mode: "listed", Current: current, Projects: []display.HQProject{current, {}},
-			Global: display.HQGlobal{Path: "/global", Display: "global", Defs: 4, Roles: 5, Profiles: 6},
+			Global: display.HQGlobal{Path: "/global", Display: "global", Templates: 4, Roles: 5, Profiles: 6},
 		}, nil),
 		recordOperationResponse("running", display.HQRunning{Rex: rex, Teams: []display.HQRunningTeam{{
-			Team: team.Ref(), Definition: "configured", Place: "project", Project: project, ProjectName: "one",
+			Team: team.Ref(), Template: "configured", Place: "project", Project: project, ProjectName: "one",
 			Workspace: workspace, Tab: tab, Starting: true, Launch: "l-1", Members: []display.HQMember{member},
 			Workers: []display.HQWorker{{Name: "helper", Tab: "worker-tab", Live: true}}, Waiting: []string{"lead"},
 			NotUp: []string{}, Error: "one warning",
@@ -87,7 +87,7 @@ func operationResponses(t *testing.T) []operationResponse {
 		recordOperationResponse("workspaces", display.HQWorkspaces{Workspaces: []hqprogress.Workspace{workspace, {}}}, nil),
 		recordOperationResponse("launch options nil", display.HQLaunchOptions{}, nil),
 		recordOperationResponse("launch options", display.HQLaunchOptions{
-			Definition: "demo", Description: "start <this>", Place: "global",
+			Template: "demo", Description: "start <this>", Place: "global",
 			Project: &display.HQRef{Path: project, Name: "one", Display: "one directory"}, Members: []display.HQMember{member},
 			Projects: []display.HQLaunchProject{{Path: project, Name: "one", Reason: "name is taken"}},
 			Clash:    []display.HQClash{{Team: "demo", Project: project}}, SuggestedName: "demo-alt",
@@ -97,14 +97,14 @@ func operationResponses(t *testing.T) []operationResponse {
 		}, nil),
 		recordOperationResponse("launch nil", hqprogress.Launch{}, nil),
 		recordOperationResponse("launch", hqprogress.Launch{
-			ID: "l-1", Action: "apply", Team: "demo", Definition: "configured", Place: "project", Project: project, ProjectName: "one",
+			ID: "l-1", Action: "apply", Team: "demo", Template: "configured", Place: "project", Project: project, ProjectName: "one",
 			Workspace: workspace, Tab: tab, Phase: "awaiting",
 			Steps:   []hqprogress.Step{{At: "now", Kind: "stage", Text: "working"}},
 			Waiting: &hqprogress.Waiting{Member: "lead", Agent: "demo-lead", Workspace: "ws-1", Tab: "tab-1", Pane: "pane-1", Command: "hergy up demo"},
 			Error:   "wait & answer", Members: []string{"lead"},
 		}, nil),
 		recordOperationResponse("stop", display.HQDown{
-			Team: "demo", Definition: "configured", Project: project, Workspace: workspace,
+			Team: "demo", Template: "configured", Project: project, Workspace: workspace,
 			Closed: display.HQClosed{Members: 2, Workers: 1}, StoppedAt: "now",
 			Leftovers: display.HQLeftovers{Stashes: 1, Worktrees: []display.HQWorktree{
 				{Path: project, Branch: "feature", Dirty: true, Ahead: 3, Base: "base", PaneCwd: true},
@@ -115,7 +115,7 @@ func operationResponses(t *testing.T) []operationResponse {
 		recordOperationResponse("activity", display.ActivityList{
 			Running: 2, Waiting: 1, Rex: rex, Items: []display.ActivityItem{{
 				Name: "demo", Summary: display.ActivitySummary{
-					Definition: "configured", State: string(words.TermWaitingForPermission),
+					Template: "configured", State: string(words.TermWaitingForPermission),
 					Since: since, Turn: turn,
 				},
 				Error: "broken", Place: "project", Project: project, ProjectName: "one", Workspace: display.ActivitySpace{ID: "ws-1", Label: "作業"},

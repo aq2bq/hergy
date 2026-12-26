@@ -12,10 +12,10 @@ import (
 	"slices"
 	"strings"
 
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/source"
+	domainname "github.com/aq2bq/hergy/internal/staffing/statefile/internal/legacyname"
 )
 
 // Store writes one file per team. There is no log replay or backfill.

@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
-	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/source"
+	domainname "github.com/aq2bq/hergy/internal/staffing/statefile/internal/legacyname"
 )
 
 // State is an immutable reading. Its slices are never shared with callers.

@@ -13,9 +13,9 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/resource"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
@@ -23,12 +23,12 @@ import (
 // has a version, so the person can explicitly return to the source definition.
 type RunTopology struct {
 	resource.File
-	Definition *definitionfile.File
-	Modified   bool
-	Problem    string
-	scope      resource.Scope
-	state      staffingfile.Reading
-	base       string
+	Template *templatefile.File
+	Modified bool
+	Problem  string
+	scope    resource.Scope
+	state    staffingfile.Reading
+	base     string
 }
 
 func topologyText(state staffingfile.Reading, base string) (string, error) {
@@ -36,7 +36,7 @@ func topologyText(state staffingfile.Reading, base string) (string, error) {
 	if change.Edited == "" {
 		return base, nil
 	}
-	return definitionyaml.MergeTopology(change.Base, change.Edited, base)
+	return templateyaml.MergeTopology(change.Base, change.Edited, base)
 }
 
 func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog.Catalog, error) {
@@ -44,7 +44,7 @@ func topologyCatalog(cat *catalog.Catalog, state staffingfile.Reading) (*catalog
 		return cat, nil
 	}
 	launch := state.Launch()
-	path := cat.TeamYAML(launch.Definition.String(), launch.Layer.Layer())
+	path := cat.TeamYAML(launch.Template.String(), launch.Layer.Layer())
 	base, err := cat.Reader().Read(document.Doc{Path: path})
 	if err != nil {
 		return nil, err
@@ -65,7 +65,7 @@ func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []dis
 		return out, &resource.Failure{Text: err.Error()}
 	}
 	missing := &resource.Failure{Missing: true, Text: i18n.T("web.prompt.no_running")}
-	if ref.Kind() != domainplace.Definition || !slices.ContainsFunc(runs, func(run display.PromptRun) bool {
+	if ref.Kind() != domainplace.Template || !slices.ContainsFunc(runs, func(run display.PromptRun) bool {
 		return run.Team.String() == team && run.Project.Compare(s.Catalog.Base()) == domainplace.Same
 	}) {
 		return out, missing
@@ -81,7 +81,7 @@ func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []dis
 	launch := state.Launch()
 	layer := ref.Place().Layer()
 	if !exists || launch.Layer.Layer() != layer ||
-		!launch.MatchesDefinition(ref.Name(), s.Catalog.Base(), s.Catalog.TeamPath(ref.Name(), layer)) {
+		!launch.MatchesTemplate(ref.Name(), s.Catalog.Base(), s.Catalog.TeamPath(ref.Name(), layer)) {
 		return out, missing
 	}
 	file, bad := s.ReadResource(resource.ModelTarget(ref), resource.Main)
@@ -100,8 +100,8 @@ func OpenTopology(s resource.Scope, ref domainplace.Ref, team string, runs []dis
 	}
 	out.Text = text
 	out.scope.Catalog = s.Catalog.With(file.Path, text)
-	out.Definition, err = out.scope.Catalog.Definition(ref.Name(), layer)
-	if err != nil && out.Definition == nil {
+	out.Template, err = out.scope.Catalog.Template(ref.Name(), layer)
+	if err != nil && out.Template == nil {
 		out.Problem = err.Error()
 	}
 	return out, nil
@@ -112,22 +112,22 @@ func topologyChanged() *resource.Failure {
 }
 
 // Inspect checks an edit against the exact figure read by the editor.
-func (r RunTopology) Inspect(hash string, ops []settings.DefinitionEdit, effect *settings.DefinitionEdit) (resource.Checked, *resource.Failure) {
+func (r RunTopology) Inspect(hash string, ops []settings.TemplateEdit, effect *settings.TemplateEdit) (resource.Checked, *resource.Failure) {
 	if hash != r.Hash || r.Problem != "" {
 		return resource.Checked{}, topologyChanged()
 	}
 	launch := r.state.Launch()
-	return r.scope.CheckResource(resource.Inspection{Kind: domainplace.Definition, Place: launch.Layer.At(launch.Project), Name: launch.Definition.String(), Ops: ops, Effect: effect})
+	return r.scope.CheckResource(resource.Inspection{Kind: domainplace.Template, Place: launch.Layer.At(launch.Project), Name: launch.Template.String(), Ops: ops, Effect: effect})
 }
 
 // Save writes only this run, never either layer of the definition.
-func (r RunTopology) Save(hash string, ops []settings.DefinitionEdit, reset bool) (RunTopology, *resource.Failure) {
+func (r RunTopology) Save(hash string, ops []settings.TemplateEdit, reset bool) (RunTopology, *resource.Failure) {
 	if hash != r.Hash || (r.Problem != "" && !reset) {
 		return r, topologyChanged()
 	}
 	launch := r.state.Launch()
-	name, layer := launch.Definition.String(), launch.Layer.Layer()
-	var def *definitionfile.File
+	name, layer := launch.Template.String(), launch.Layer.Layer()
+	var def *templatefile.File
 	var saved staffingfile.Reading
 	_, bad := resource.Save(hash, false, resource.SaveOperation{
 		Read: func() (resource.File, *resource.Failure) { return r.File, nil },
@@ -140,7 +140,7 @@ func (r RunTopology) Save(hash string, ops []settings.DefinitionEdit, reset bool
 		Check: func(before resource.File, text string) *resource.Failure {
 			cat := r.scope.Catalog.With(r.Path, text)
 			var err error
-			def, err = cat.Definition(name, layer)
+			def, err = cat.Template(name, layer)
 			if reset {
 				return nil
 			}
@@ -170,13 +170,13 @@ func (r RunTopology) Save(hash string, ops []settings.DefinitionEdit, reset bool
 	r.state = saved
 	r.scope.Catalog = r.scope.Catalog.With(r.Path, r.Text)
 	r.Hash = saved.TopologyHash(r.base)
-	r.Definition, r.Problem, r.Modified = def, "", saved.Topology().Edited != ""
+	r.Template, r.Problem, r.Modified = def, "", saved.Topology().Edited != ""
 	return r, nil
 }
 
-func (r RunTopology) validate(cat *catalog.Catalog, def *definitionfile.File, before resource.File, text string) *resource.Failure {
+func (r RunTopology) validate(cat *catalog.Catalog, def *templatefile.File, before resource.File, text string) *resource.Failure {
 	launch := r.state.Launch()
-	ref := domainplace.DefinitionRef(launch.Layer.At(launch.Project), launch.Definition)
+	ref := domainplace.TemplateRef(launch.Layer.At(launch.Project), launch.Template)
 	if bad := r.scope.CheckUpdatedText(ref, resource.Main, before, text); bad != nil {
 		return bad
 	}

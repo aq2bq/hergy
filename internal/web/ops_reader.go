@@ -57,8 +57,8 @@ func (r *opsReader) Running(ctx context.Context) display.HQRunning { return r.re
 func (r *opsReader) Workspaces(ctx context.Context) display.HQWorkspaces {
 	return r.read.Workspaces(ctx)
 }
-func (r *opsReader) LaunchOptions(project domainplace.Input, definition, place string) (display.HQLaunchOptions, error) {
-	v, e := r.read.LaunchOptions(project, definition, place)
+func (r *opsReader) LaunchOptions(project domainplace.Input, template, place string) (display.HQLaunchOptions, error) {
+	v, e := r.read.LaunchOptions(project, template, place)
 	return v, dtoReadError(e)
 }
 func (r *opsReader) StartLaunch(in display.HQLaunchIn) (hqprogress.Launch, error) {
@@ -80,15 +80,15 @@ func (r *opsReader) ProjectCatalog(path domainplace.Project) (*catalog.Catalog, 
 	return v, dtoReadError(e)
 }
 func (r *opsReader) GlobalCatalog() *catalog.Catalog { return r.read.GlobalCatalog() }
-func (r *opsReader) CheckDefinitionRename(path domainplace.Project) error {
-	return dtoReadError(r.read.CheckDefinitionRename(path))
+func (r *opsReader) CheckTemplateRename(path domainplace.Project) error {
+	return dtoReadError(r.read.CheckTemplateRename(path))
 }
-func (r *opsReader) PromptRuns(project domainplace.Project, definition, place string) ([]display.PromptRun, error) {
-	v, e := r.read.PromptRuns(project, definition, place)
+func (r *opsReader) PromptRuns(project domainplace.Project, template, place string) ([]display.PromptRun, error) {
+	v, e := r.read.PromptRuns(project, template, place)
 	return v, dtoReadError(e)
 }
-func (r *opsReader) PromptHistory(project domainplace.Project, definition, place, member, running string) (display.PromptHistory, error) {
-	v, e := r.read.PromptHistory(project, definition, place, member, running)
+func (r *opsReader) PromptHistory(project domainplace.Project, template, place, member, running string) (display.PromptHistory, error) {
+	v, e := r.read.PromptHistory(project, template, place, member, running)
 	return v, dtoReadError(e)
 }
 func dtoReadError(err error) error {
@@ -109,5 +109,5 @@ type ReadAdapter interface {
 	PromptReader
 	CatalogProvider
 	FocusMember(team, member string) error
-	CheckDefinitionRename(domainplace.Project) error
+	CheckTemplateRename(domainplace.Project) error
 }

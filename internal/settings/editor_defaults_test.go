@@ -26,16 +26,16 @@ func TestEditorNamesChooseFreeSuffixesAndRespectLimits(t *testing.T) {
 	if names.NewMemberName("lead") != "lead-4" || names.NewMemberName("") != "member-2" {
 		t.Fatal("new member ignored the role or an occupied name")
 	}
-	if names.DuplicateProfileName("lead") != "lead-4" || names.DuplicateDefinitionName("lead") != "lead-4" ||
+	if names.DuplicateProfileName("lead") != "lead-4" || names.DuplicateTemplateName("lead") != "lead-4" ||
 		names.DuplicateMemberName("demo", "lead") != "lead-4" || DuplicateRoleName("lead") != "lead-2" {
 		t.Fatal("copy did not use the editor's expected numbered name")
 	}
 	taken := EditorNames{"lead-2"}
-	if taken.DuplicateProfileName("lead") != "lead-3" || taken.DuplicateDefinitionName("lead") != "lead-3" ||
+	if taken.DuplicateProfileName("lead") != "lead-3" || taken.DuplicateTemplateName("lead") != "lead-3" ||
 		taken.DuplicateMemberName("demo", "lead") != "lead-3" {
 		t.Fatal("a duplicate reused the suffix for a first creation")
 	}
-	if original := strings.Repeat("a", 25); names.DuplicateDefinitionName(original) != original {
+	if original := strings.Repeat("a", 25); names.DuplicateTemplateName(original) != original {
 		t.Fatal("definition duplicate exceeded the length limit")
 	}
 	if original := strings.Repeat("a", 28); names.DuplicateMemberName("demo", original) != "" {

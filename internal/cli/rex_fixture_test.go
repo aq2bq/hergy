@@ -54,14 +54,14 @@ func placeCLIWindows(t *testing.T, root string, windows ...cliRexWindow) {
 	}
 }
 
-func registerCLIRun(t *testing.T, project, team, definition string, windows ...cliRexWindow) {
+func registerCLIRun(t *testing.T, project, team, template string, windows ...cliRexWindow) {
 	t.Helper()
-	registerCLIRunAt(t, project, team, definition, time.Unix(100, 0), windows...)
+	registerCLIRunAt(t, project, team, template, time.Unix(100, 0), windows...)
 }
 
-func registerCLIRunAt(t *testing.T, project, team, definition string, at time.Time, windows ...cliRexWindow) {
+func registerCLIRunAt(t *testing.T, project, team, template string, at time.Time, windows ...cliRexWindow) {
 	t.Helper()
-	if err := teststate.Write(teststate.Team{Name: team, Definition: definition, Project: project,
+	if err := teststate.Write(teststate.Team{Name: team, Template: template, Project: project,
 		WorkspaceID: teststate.LaunchSession, WorkspaceLabel: "fixture", StartedAt: at}); err != nil {
 		t.Fatal(err)
 	}

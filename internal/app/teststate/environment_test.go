@@ -20,7 +20,7 @@ func TestHelpersRequireExplicitAbsoluteStateHome(t *testing.T) {
 				t.Setenv("XDG_STATE_HOME", root)
 				var err error
 				if action == "write" {
-					err = Write(Team{Name: "demo", Definition: "demo", Project: t.TempDir()})
+					err = Write(Team{Name: "demo", Template: "demo", Project: t.TempDir()})
 				} else {
 					err = Hire("demo", Worker{Name: "demo-worker"})
 				}
@@ -40,7 +40,7 @@ func TestExplicitStateHomeKeepsTeamAndWorkerAwayFromHome(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", root)
-	if err := Write(Team{Name: "demo", Definition: "demo", Project: project}); err != nil {
+	if err := Write(Team{Name: "demo", Template: "demo", Project: project}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Hire("demo", Worker{Name: "demo-worker", From: "lead"}); err != nil {

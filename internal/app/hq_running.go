@@ -44,7 +44,7 @@ func (h *hqRead) runningOf(one RunningTeam, read session, now time.Time) display
 	out := display.HQRunningTeam{
 
 		Team:        domainname.TeamFromObservation(teamName),
-		Definition:  one.Definition,
+		Template:    one.Template,
 		Place:       one.Place.API(),
 		Project:     one.Project,
 		ProjectName: one.ProjectName,

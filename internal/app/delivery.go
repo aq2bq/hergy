@@ -66,7 +66,7 @@ func byAgentOf(judged activity.Team) map[string]activity.Node {
 // and the members the definition no longer has.
 func planTeam(one *DeliveryPlan, running RunningTeam, judged activity.Team, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningTeam) map[string]staffing.ApplyComparison) {
 	row := ApplyTeam{
-		Team: running.Name.String(), Definition: running.Definition,
+		Team: running.Name.String(), Template: running.Template,
 		Project: running.Project, ProjectName: running.ProjectName,
 		Notes: []string{}, Members: []ApplyMember{},
 	}
@@ -183,7 +183,7 @@ func compareDelivery(running RunningTeam, cat *catalog.Catalog) map[string]staff
 // rebuildDeliveryPrompt builds the current settings with the receipt's executable
 // and language and the running team's own project.
 func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningTeam, start staffing.MemberStart, command, language string) (*staffing.RebuiltPrompt, error) {
-	node, ok := running.Built.Team.Definition.Graph.Member(start.Short.String())
+	node, ok := running.Built.Team.Template.Graph.Member(start.Short.String())
 	if !ok {
 		return nil, nil
 	}
@@ -194,7 +194,7 @@ func rebuildDeliveryPrompt(cat *catalog.Catalog, running RunningTeam, start staf
 		Team: domainname.RunningNames(running.Built.Team.Name), Executable: command, Base: running.Project, Lang: language,
 		Reader: cat.Reader(), Sources: cat, Display: cat.Display,
 	}
-	built, err := prompt.Member(running.Built.Team.Definition, &node, run)
+	built, err := prompt.Member(running.Built.Team.Template, &node, run)
 	if err != nil {
 		return nil, err
 	}

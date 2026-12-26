@@ -12,9 +12,9 @@ func TestNamingKeepsTheRunningAndProspectiveBranches(t *testing.T) {
 	member, _ := name.ParseMemberName("lead")
 	worker, _ := name.ParseWorkerName("build")
 	team, _ := name.ParseTeamName("hotfix")
-	definition, _ := name.ParseDefinitionName("Upper")
+	template, _ := name.ParseTemplateName("Upper")
 	running := name.RunningNames(team.Ref())
-	prospective := name.DefinitionNames(definition)
+	prospective := name.TemplateNames(template)
 	legacy := name.RunningNames(name.TeamFromObservation(fixtureObservation("Upper")))
 	for _, tc := range []struct {
 		names          name.Naming
@@ -43,8 +43,8 @@ func TestNamingKeepsTheRunningAndProspectiveBranches(t *testing.T) {
 	if got := prospective.Worker("<worker>"); got != "Upper-<worker>" {
 		t.Fatal(got)
 	}
-	long, _ := name.ParseDefinitionName(strings.Repeat("x", 33))
-	if got := name.DefinitionNames(long).Member(member); got != strings.Repeat("x", 33)+"-lead" {
+	long, _ := name.ParseTemplateName(strings.Repeat("x", 33))
+	if got := name.TemplateNames(long).Member(member); got != strings.Repeat("x", 33)+"-lead" {
 		t.Fatal(got)
 	}
 }

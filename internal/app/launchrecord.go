@@ -42,7 +42,7 @@ func writeLaunch(log launchlog.Log, env environment.Env, r *Resolved, command st
 	return log.Append(launchlog.Record{
 		Time: time.Now().Format(time.RFC3339), Command: command,
 		Project: env.ProjectRoot.String(), Team: r.Team.Name.String(),
-		TeamYAML:  r.Team.Definition.TeamYAML.Project().String(),
+		TeamYAML:  r.Team.Template.TeamYAML.Project().String(),
 		Workspace: workspace.Label, WorkspaceID: workspace.ID,
 	})
 }

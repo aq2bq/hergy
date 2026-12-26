@@ -384,7 +384,7 @@ func TestLinesReadInEnglishWithJapaneseAgentText(t *testing.T) {
 	}
 }
 
-func TestResponseOrderWithoutDefinitionMatchesTheObservedNodeList(t *testing.T) {
+func TestResponseOrderWithoutTemplateMatchesTheObservedNodeList(t *testing.T) {
 	team := Of(Input{Team: name.Observe("demo"), Agents: []Agent{
 		{Node: name.Observe("a"), Agent: name.Observe("demo-a"), Status: "blocked", Seq: 1},
 		{Node: name.Observe("b"), Agent: name.Observe("demo-b"), Status: "blocked", Seq: 2},

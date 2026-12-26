@@ -7,7 +7,7 @@ import (
 
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -16,7 +16,7 @@ import (
 type ResourceReference struct {
 	Catalog *Catalog
 	Path    string
-	Ops     []settings.DefinitionEdit
+	Ops     []settings.TemplateEdit
 }
 
 // ResourceReferences visits every physical definition that can read a role
@@ -62,7 +62,7 @@ func (c *Catalog) shadowsResource(kind domainplace.Kind, name string) (bool, err
 func (c *Catalog) resourceReferencesAt(layer string, kind domainplace.Kind, name string, seen map[string]bool) ([]ResourceReference, []string) {
 	var out []ResourceReference
 	var failures []string
-	for _, row := range c.Definitions() {
+	for _, row := range c.Templates() {
 		path := row.LocalPath
 		if layer == source.LayerGlobal {
 			path = row.GlobalPath
@@ -83,7 +83,7 @@ func (c *Catalog) resourceReferencesAt(layer string, kind domainplace.Kind, name
 	return out, failures
 }
 
-func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string) ([]settings.DefinitionEdit, error) {
+func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string) ([]settings.TemplateEdit, error) {
 	if _, ok, why := c.FileState(path); !ok {
 		return nil, errors.New(why)
 	}
@@ -91,5 +91,5 @@ func (c *Catalog) referenceEdits(path string, kind domainplace.Kind, name string
 	if err != nil {
 		return nil, err
 	}
-	return definitionyaml.ReferenceEdits(text, kind, name)
+	return templateyaml.ReferenceEdits(text, kind, name)
 }

@@ -7,14 +7,14 @@ import (
 
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // ledgerDef is a team template with the two members a ledger: test names, and
 // the rules a test writes.
-func ledgerDef(rules ...settings.Ledger) *definitionfile.File {
-	return &definitionfile.File{Definition: settings.Definition{
-		Name: fixtureDefinitionName("hergy-dev"),
+func ledgerTemplate(rules ...settings.Ledger) *templatefile.File {
+	return &templatefile.File{Template: settings.Template{
+		Name: fixtureTemplateName("hergy-dev"),
 		Graph: &settings.Graph{
 			Members: []settings.MemberNode{{Name: fixtureMemberName("lead")}, {Name: fixtureMemberName("designer")}},
 		},
@@ -36,7 +36,7 @@ func noDecider(t *testing.T) Decider {
 // gives to other members is one warning, naming the node, the write, the writer,
 // the team and the members the rule allows.
 func TestLedgerFindingsWarnOnABrokenRule(t *testing.T) {
-	def := ledgerDef(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
+	def := ledgerTemplate(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "r-1c42", Why: "req approve r-1c42"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev"}), writes, noDecider(t))
 	if err != nil {
@@ -72,7 +72,7 @@ func TestLedgerFindingsWarnOnABrokenRule(t *testing.T) {
 // older way of writing a name are not this team's writer, so the rules are not
 // about them (spec-ledger).
 func TestLedgerFindingsIgnoreWritersOutsideTheTeam(t *testing.T) {
-	def := ledgerDef(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
+	def := ledgerTemplate(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{
 		{Actor: "po", Node: "r-1", Why: "req approve r-1"},              // the human
 		{Actor: "hergy-dev", Node: "r-2", Why: "req approve r-2"},       // the definition name alone
@@ -93,7 +93,7 @@ func TestLedgerFindingsIgnoreWritersOutsideTheTeam(t *testing.T) {
 // the same definition, so a write by its members is judged, and the warning names
 // the team it was started as (spec-ledger).
 func TestLedgerFindingsSeeTheTeamNameItWasStartedAs(t *testing.T) {
-	def := ledgerDef(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
+	def := ledgerTemplate(settings.Ledger{Write: "req approve", Members: []string{"lead"}})
 	writes := []LedgerWrite{{Actor: "hergy-dev-2-designer", Node: "r-1c42", Why: "req approve r-1c42"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev", "hergy-dev-2"}), writes, noDecider(t))
 	if err != nil {
@@ -112,7 +112,7 @@ func TestLedgerFindingsSeeTheTeamNameItWasStartedAs(t *testing.T) {
 // against question add when its decider is a member of the team, and against
 // question to human when it is anybody else.
 func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
-	def := ledgerDef(
+	def := ledgerTemplate(
 		settings.Ledger{Write: settings.QuestionAdd, Members: []string{"lead"}},
 		settings.Ledger{Write: settings.QuestionToHuman, Members: []string{"lead"}},
 	)
@@ -150,7 +150,7 @@ func TestLedgerFindingsTellAQuestionApartByItsDecider(t *testing.T) {
 // makes the whole check unread rather than a warning, so the caller reports a
 // rule that was not checked (spec-ledger 3).
 func TestLedgerFindingsStopOnADeciderThatCannotBeRead(t *testing.T) {
-	def := ledgerDef(settings.Ledger{Write: settings.QuestionToHuman, Members: []string{"lead"}})
+	def := ledgerTemplate(settings.Ledger{Write: settings.QuestionToHuman, Members: []string{"lead"}})
 	decider := func(string) (string, error) { return "", errors.New("gy is not here") }
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "q-1", Why: "question add q-1"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev"}), writes, decider)
@@ -162,7 +162,7 @@ func TestLedgerFindingsStopOnADeciderThatCannotBeRead(t *testing.T) {
 // TestLedgerFindingsWithNoRulesReadNothing: a definition that writes no ledger:
 // rule is not a definition with nothing broken; there is nothing to check.
 func TestLedgerFindingsWithNoRulesReadNothing(t *testing.T) {
-	def := ledgerDef()
+	def := ledgerTemplate()
 	writes := []LedgerWrite{{Actor: "hergy-dev-designer", Node: "r-1", Why: "req approve r-1"}}
 	got, err := LedgerFindings(def, fixtureNamingList([]string{"hergy-dev"}), writes, noDecider(t))
 	if err != nil || len(got) != 0 {

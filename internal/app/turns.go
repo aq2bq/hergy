@@ -80,7 +80,7 @@ func WatchTurns(ctx context.Context, in WatchInput) error {
 		return err
 	}
 	defer func() { _ = logFile.Close() }()
-	w := newTurnWatcher(r.ModelTeamName(), r.Team.Definition.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), turnfile.StampLog(logFile, time.Now))
+	w := newTurnWatcher(r.ModelTeamName(), r.Team.Template.Graph, bound, turnfile.Path(dir, r.Team.Name.String()), turnfile.StampLog(logFile, time.Now))
 	w.generation = run.Generation()
 	store, err := staffingfile.Open()
 	if err != nil {

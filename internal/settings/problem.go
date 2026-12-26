@@ -14,11 +14,11 @@ const (
 // supply the message to translate via Key and Args, or use already rendered
 // Text when reporting a decoder error.
 type Problem struct {
-	Sev        Severity
-	Field      string
-	Definition string
-	Line       int
-	Text       string
-	Key        string
-	Args       []any
+	Sev      Severity
+	Field    string
+	Template string
+	Line     int
+	Text     string
+	Key      string
+	Args     []any
 }

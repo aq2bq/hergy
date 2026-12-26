@@ -62,13 +62,13 @@ func TestRexAliasIsUsableDuringStartup(t *testing.T) {
 	_, root := newCLIRex(t)
 	mustRun(t, "new", "demo")
 	cliRexCaller(t, root)
-	definition, err := name.ParseDefinitionName("demo")
+	template, err := name.ParseTemplateName("demo")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var observed bool
 	_, err = app.StartTeam(t.Context(), app.StartInput{
-		Env: serveEnv(t), Request: startrequest.Request{Definition: definition, Name: "alias", Timeout: 2000},
+		Env: serveEnv(t), Request: startrequest.Request{Template: template, Name: "alias", Timeout: 2000},
 		Now: func() time.Time { return time.Unix(100, 0) },
 		Observe: func(event app.Event) {
 			if event.Progress == nil || event.Progress.CreatedTab == "" {

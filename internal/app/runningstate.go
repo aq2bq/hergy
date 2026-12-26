@@ -27,11 +27,11 @@ func operationTime(now func() time.Time) time.Time {
 }
 
 func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Workspace, now func() time.Time) staffingfile.LaunchInputs {
-	launch := staffingfile.LaunchInputs{Definition: r.Team.Definition.Name, Project: env.ProjectRoot,
-		Layer: domainplace.Selection(r.Team.Definition.Layer), TeamYAML: r.Team.Definition.TeamYAML.Project(),
+	launch := staffingfile.LaunchInputs{Template: r.Team.Template.Name, Project: env.ProjectRoot,
+		Layer: domainplace.Selection(r.Team.Template.Layer), TeamYAML: r.Team.Template.TeamYAML.Project(),
 		Workspace: workspace, StartedAt: operationTime(now), Executable: executable(), Lang: i18n.HandedLanguage()}
 	for _, worker := range r.workerProfiles {
-		launch.Workers = append(launch.Workers, staffingfile.WorkerDefinition(worker))
+		launch.Workers = append(launch.Workers, staffingfile.WorkerTemplate(worker))
 	}
 	return launch
 }

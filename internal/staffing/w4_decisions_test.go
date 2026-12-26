@@ -9,7 +9,7 @@ import (
 )
 
 func TestLaunchNamingChoosesDefaultAndAlternative(t *testing.T) {
-	naming := LaunchNaming{Definition: "demo"}
+	naming := LaunchNaming{Template: "demo"}
 	for raw, want := range map[string]string{"": "demo", " \t": "demo", " other ": "other"} {
 		if got, err := naming.Resolve(raw); got != want || err != nil {
 			t.Errorf("Resolve(%q) = %q, %v; want %q", raw, got, err, want)
@@ -111,7 +111,7 @@ func TestApplyRosterSeparatesMissingPanesAndMissingReports(t *testing.T) {
 	}
 }
 
-func TestApplyRosterListsBrokenDefinitionOnlyWithLiveObservations(t *testing.T) {
+func TestApplyRosterListsBrokenTemplateOnlyWithLiveObservations(t *testing.T) {
 	var launch *Launch
 	if launch.PlanApplyRoster(nil, nil, false).Broken {
 		t.Fatal("listed a broken definition without a live agent")

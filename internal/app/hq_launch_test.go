@@ -38,7 +38,7 @@ func TestRexCLIAndScreenRejectANameThatIsRunning(t *testing.T) {
 	}
 	reader := newActivityRead(env)
 	reader.now = fixedOpsTime
-	_, err = reader.StartLaunch(display.HQLaunchIn{Definition: "demo", Name: " demo ", Place: "project", Workspace: display.HQWorkspaceIn{ID: teststate.LaunchSession}})
+	_, err = reader.StartLaunch(display.HQLaunchIn{Template: "demo", Name: " demo ", Place: "project", Workspace: display.HQWorkspaceIn{ID: teststate.LaunchSession}})
 	refusal, ok := errors.AsType[*display.HQError](err)
 	if !ok || refusal.Status != 409 || refusal.At != "name" || !strings.Contains(refusal.Error(), want) ||
 		readFile(t, trace) != before {
@@ -70,7 +70,7 @@ func TestRexUpCanReplaceARegisteredLaunchOnlyAfterReadingItsTabAbsent(t *testing
 	failView := filepath.Join(root, "fail-view")
 	writeFile(t, failView, "unreadable")
 	in := StartInput{Env: env, Now: fixedOpsTime, Request: startrequest.Request{
-		Definition: fixtureDefinitionName(), Name: "demo", Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000,
+		Template: fixtureTemplateName(), Name: "demo", Destination: place.ExistingRexSession(teststate.LaunchSession), Timeout: 2000,
 	}}
 	if _, err := StartTeam(t.Context(), in); err == nil {
 		t.Fatal("up accepted an unreadable layout as absent")

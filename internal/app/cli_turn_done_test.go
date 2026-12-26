@@ -96,7 +96,7 @@ func turnDoneAttempt(t *testing.T, member, kind string) {
 	}
 	team := fixtureDemoTeam()
 	project := projectPath(t.TempDir())
-	gen, err := store.Begin(team, staffingfile.LaunchInputs{Project: project, TeamYAML: project, Definition: fixtureDefinitionName(), Workspace: staffingfile.Workspace{ID: testRexSession}})
+	gen, err := store.Begin(team, staffingfile.LaunchInputs{Project: project, TeamYAML: project, Template: fixtureTemplateName(), Workspace: staffingfile.Workspace{ID: testRexSession}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -90,8 +90,8 @@ func descriptionTeam(t *testing.T, f *fixture, description string) {
 	writeFile(t, path, body)
 }
 
-func fixtureDefinitionName() domainname.DefinitionName {
-	n, _ := domainname.ParseDefinitionName("demo")
+func fixtureTemplateName() domainname.TemplateName {
+	n, _ := domainname.ParseTemplateName("demo")
 	return n
 }
 

@@ -34,7 +34,7 @@ type RunningTeam struct {
 	// Name is the team's registered name.
 	Name domainname.Seen
 	// Definition is the team template named in the saved run state. It differs from Name for a team booted with --as.
-	Definition string
+	Template string
 	// Built is the built definition: its graph, its members and its workers.
 	// nil when the definition cannot be built.
 	Built *Resolved
@@ -122,7 +122,7 @@ func buildRunningTeams(views []ProjectView, read session, build teamBuild) []Run
 		}
 		launch := entry.State.Launch()
 		one := RunningTeam{
-			Name: entry.Team.Observation(), Definition: entry.Definition, state: entry.State,
+			Name: entry.Team.Observation(), Template: entry.Template, state: entry.State,
 			Project: view.Path, ProjectName: view.Name, Place: launch.Layer.At(view.Path),
 		}
 		if entry.TabID != "" {
@@ -142,7 +142,7 @@ func buildRunningTeams(views []ProjectView, read session, build teamBuild) []Run
 			continue
 		}
 		one.Built = r
-		one.Place = domainplace.Selection(r.Team.Definition.Layer).At(view.Path)
+		one.Place = domainplace.Selection(r.Team.Template.Layer).At(view.Path)
 		out = append(out, one)
 	}
 	return out
@@ -171,7 +171,7 @@ func judgeOf(one RunningTeam, read session, now time.Time) judgedTeam {
 	var graph *settings.Graph
 	agents := agentsOf(read, one.Name)
 	if one.Built != nil {
-		graph = one.Built.Team.Definition.Graph
+		graph = one.Built.Team.Template.Graph
 	} else {
 		// The definition is the thing that could not be read, so the graph here
 		// is made of the team's live agents alone: the row and the right-hand

@@ -13,11 +13,11 @@ import (
 
 // Running is a registered launch observed through one or more owned panes.
 type Running struct {
-	State      staffingfile.Reading
-	Team       domainname.TeamRef
-	Definition string
-	TabID      string
-	Project    domainplace.Project
+	State    staffingfile.Reading
+	Team     domainname.TeamRef
+	Template string
+	TabID    string
+	Project  domainplace.Project
 }
 
 // RunningLaunch projects a launch when an owned block is visible.
@@ -103,10 +103,10 @@ func RunInWorkspace(runs []Running, workspace string) (Running, bool) {
 	return Running{}, false
 }
 
-// RunFromDefinition finds a visible run started from the selected definition.
-func RunFromDefinition(runs []Running, definition domainplace.Project) (Running, bool) {
+// RunFromTemplate finds a visible run started from the selected definition.
+func RunFromTemplate(runs []Running, template domainplace.Project) (Running, bool) {
 	for _, run := range runs {
-		if run.State.Launch().TeamYAML.Compare(definition) == domainplace.Same {
+		if run.State.Launch().TeamYAML.Compare(template) == domainplace.Same {
 			return run, true
 		}
 	}

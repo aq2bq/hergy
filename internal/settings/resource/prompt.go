@@ -9,12 +9,12 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
 // PromptOverlay edits a draft or a checked saved definition before building prompts.
-func PromptOverlay(cat *catalog.Catalog, name string, at domainplace.Place, hash string, draft *DefinitionDraft, ops []settings.DefinitionEdit) (*catalog.Catalog, *Failure) {
+func PromptOverlay(cat *catalog.Catalog, name string, at domainplace.Place, hash string, draft *TemplateDraft, ops []settings.TemplateEdit) (*catalog.Catalog, *Failure) {
 	path := cat.TeamYAML(name, at.Layer())
 	if draft != nil {
 		cat = cat.With(path, draft.Team).With(filepath.Join(filepath.Dir(path), "agreement.md"), draft.Agreement)
@@ -26,7 +26,7 @@ func PromptOverlay(cat *catalog.Catalog, name string, at domainplace.Place, hash
 	if draft == nil && hash != source.Hash(text) {
 		return nil, &Failure{Status: 409, Text: i18n.T("web.prompt.definition_changed")}
 	}
-	edited, err := definitionyaml.ApplyEdits(text, cat.Display(path), ops)
+	edited, err := templateyaml.ApplyEdits(text, cat.Display(path), ops)
 	if err != nil {
 		return nil, &Failure{Text: err.Error()}
 	}

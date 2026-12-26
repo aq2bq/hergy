@@ -179,10 +179,10 @@ func completeTeamDown(ctx context.Context, in DownInput, out DownResult, outcome
 }
 
 func downResumeCommand(plan *DownPlan) string {
-	if plan.Team.Definition == "" {
+	if plan.Team.Template == "" {
 		return ""
 	}
-	return resumeCommand(plan.Team.Definition, plan.Team.Team.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
+	return resumeCommand(plan.Team.Template, plan.Team.Team.String()) + " -C '" + strings.ReplaceAll(plan.Project.String(), "'", "'\\''") + "'"
 }
 
 func teamDownPlan(in DownInput) DownPlan {

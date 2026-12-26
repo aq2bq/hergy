@@ -70,7 +70,7 @@ func TestReadLegacyRecordKeepsPathSpellingAndIdentity(t *testing.T) {
 				want domainplace.Project
 			}{
 				{"project", rec.ProjectPath(), wantProject},
-				{"team_yaml", rec.DefinitionPath(), wantTeam},
+				{"team_yaml", rec.TemplatePath(), wantTeam},
 			} {
 				if path.got.String() != path.want.String() || path.got.Compare(path.want) != tc.compare {
 					t.Errorf("%s = %q, comparison = %v, want %q and %v", path.name, path.got, path.got.Compare(path.want), path.want, tc.compare)

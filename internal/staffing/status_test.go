@@ -8,7 +8,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
-func TestStatusRosterUsesCurrentInvocationsInDefinitionAndHireOrder(t *testing.T) {
+func TestStatusRosterUsesCurrentInvocationsInTemplateAndHireOrder(t *testing.T) {
 	team, err := name.ParseTeamName("demo")
 	if err != nil {
 		t.Fatal(err)

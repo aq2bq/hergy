@@ -403,13 +403,13 @@ let uids = 0;
 // project's path, "global", or empty for the one this serve was started in.
 // DefItem is one row of either team list: the project's own (GET /api/team) or
 // one group of the headquarters' (GET /api/hq/teams).
-export type DefItem = NonNullable<Answer<'team', 'list'>['items']>[number];
+export type TemplateItem = NonNullable<Answer<'team', 'list'>['items']>[number];
 
 // NO_AGREEMENT is the agreement a definition without one is read as: no file,
 // no hash, no document, and no rule (n-e3de).
 const NO_AGREEMENT: Schemas['TeamAgreement'] = { path: '', hash: '', has: false };
 
-function defOf(item: DefItem, project?: string): Rec {
+function templateOfItem(item: TemplateItem, project?: string): Rec {
   const group = project || '';
   const places = item.places || {};
   // The answer already holds one place per row (r-ea17): a definition that
@@ -831,7 +831,7 @@ export async function saveAgree(r: Rec, overwrite = false) { return savePart(r, 
 // itemInGroup is one item of a list answer as a grouped screen's group reads
 // it: the answer already holds one place per row (r-ea17), so this only checks
 // that the item stands in the group's place and leaves it as it is.
-function itemInGroup(item: DefItem, group: string): DefItem {
+function itemInGroup(item: TemplateItem, group: string): TemplateItem {
   const place = groupPlace(group);
   if (item.places && item.places[place]) return item;
   return { ...item, places: {}, effective: place, hidden: [] };
@@ -854,7 +854,7 @@ export async function doDelete(r: Rec) {
   setProblems(json.items, groupOfRecord(r));
   const item = (json.items || []).find((it) => it.name === name);
   if (item) {
-    const nr = defOf(item, groupOfRecord(r));
+    const nr = templateOfItem(item, groupOfRecord(r));
     orderRows(nr, at);
     if (!state.value.dtab[nr.dom]) setDtab(nr.dom, 'shape');
   }
@@ -870,7 +870,7 @@ export async function renamed(r: Rec, name: string, json: Schemas['TeamSaved']):
   recs.value = recs.value.filter((x) => x !== r);
   const item = (json.items || []).find((x) => x.name === name);
   if (!item) throw new Error(`保存した${term('team-template')}を読めませんでした。画面を読み直してください`);
-  const next = defOf(itemInGroup(item, group), group);
+  const next = templateOfItem(itemInGroup(item, group), group);
   next.renameNotes.value = json.rename?.notes || [];
   if (GROUPS) {
     try {
@@ -1328,10 +1328,10 @@ export function boot() {
   if (HQ && HQ.teams && HQ.teams.length) {
     HQ.teams.forEach((g) => {
       const key = GROUPED ? groupKeyOf(g) : (g.global ? 'global' : '');
-      rowsIn(g).forEach((item) => defOf(item, key));
+      rowsIn(g).forEach((item) => templateOfItem(item, key));
     });
   } else {
-    (LIST.items || []).forEach((item) => defOf(item, item.effective === 'global' ? 'global' : ''));
+    (LIST.items || []).forEach((item) => templateOfItem(item, item.effective === 'global' ? 'global' : ''));
   }
   seedFiles(LIST.files || []);
   readURL();

@@ -84,7 +84,7 @@ func TestLiveActivityReadinessDefaultsToStopped(t *testing.T) {
 	}
 }
 
-func TestActivityResponseOrderUsesTheDefinitionOrObservedSequence(t *testing.T) {
+func TestActivityResponseOrderUsesTheTemplateOrObservedSequence(t *testing.T) {
 	members := []ActivityObservation{
 		{Crew: true, Blocked: true, Label: "c", Pane: ActivityPane{Member: "c"}, Sequence: 3},
 		{Crew: true, Blocked: true, Label: "a", Pane: ActivityPane{Member: "a"}, Sequence: 1},
@@ -92,16 +92,16 @@ func TestActivityResponseOrderUsesTheDefinitionOrObservedSequence(t *testing.T) 
 	}
 	judgement := JudgeActivity(nil, false, members, time.Unix(1000, 0))
 	for _, tc := range []struct {
-		definition bool
-		order      []string
+		template bool
+		order    []string
 	}{{true, []string{"c", "a", "b"}}, {false, []string{"b", "c", "a"}}} {
-		responses := judgement.Responses(members, nil, tc.definition)
+		responses := judgement.Responses(members, nil, tc.template)
 		var order []string
 		for _, response := range responses.Waiting {
 			order = append(order, response.Member)
 		}
 		if !slices.Equal(order, tc.order) {
-			t.Errorf("response order with definition %t = %v, want %v", tc.definition, order, tc.order)
+			t.Errorf("response order with definition %t = %v, want %v", tc.template, order, tc.order)
 		}
 	}
 }

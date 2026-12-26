@@ -6,11 +6,11 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // WorkerPreview selects the hiring member from a definition and builds the worker prompt.
-func WorkerPreview(def *definitionfile.File, names domainname.Naming, from, purpose, worker, task string) (*Built, error) {
+func WorkerPreview(def *templatefile.File, names domainname.Naming, from, purpose, worker, task string) (*Built, error) {
 	member, err := hiringMember(def, purpose, from)
 	if err != nil {
 		return nil, err
@@ -21,14 +21,14 @@ func WorkerPreview(def *definitionfile.File, names domainname.Naming, from, purp
 	})
 }
 
-func hiringMember(def *definitionfile.File, purpose, from string) (*settings.MemberNode, error) {
+func hiringMember(def *templatefile.File, purpose, from string) (*settings.MemberNode, error) {
 	if def == nil || def.Graph == nil {
 		return nil, i18n.Errorf("error.no_member", from)
 	}
 	if from != "" {
 		for i := range def.Graph.Members {
 			m := &def.Graph.Members[i]
-			if m.Name.String() == from || domainname.DefinitionNames(def.Name).Member(m.Name) == from {
+			if m.Name.String() == from || domainname.TemplateNames(def.Name).Member(m.Name) == from {
 				return m, nil
 			}
 		}

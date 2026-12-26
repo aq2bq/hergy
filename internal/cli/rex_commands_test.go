@@ -196,7 +196,7 @@ func TestRexDownRemovesTheTurnRecord(t *testing.T) {
 	}
 }
 
-func TestRexStatusNamesTheBrokenDefinition(t *testing.T) {
+func TestRexStatusNamesTheBrokenTemplate(t *testing.T) {
 	f, root := newCLIRex(t)
 	mustRun(t, "new", "demo")
 	window := cliWindow(1, "demo", cliBlock(1, "demo-lead", "idle"))

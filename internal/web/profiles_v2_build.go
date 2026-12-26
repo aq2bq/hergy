@@ -28,7 +28,7 @@ func p2KindClass(kind string) string {
 
 // p2ProfilesData builds the profile tab: the filter, the search, the open rows
 // and the list.
-func (s *Server) p2ProfilesData(data p2Data, project, shared p2File, _ []p2Def, q url.Values) p2Data {
+func (s *Server) p2ProfilesData(data p2Data, project, shared p2File, _ []p2Template, q url.Values) p2Data {
 	data.ProfileCount = s.p2RowCount()
 	data.Kinds = p2KindChips(project, shared)
 	data.KindFilter = q.Get("kind")
@@ -254,7 +254,7 @@ func clamp(value, low, high int) int {
 }
 
 // p2AssignData builds the assign tab: the kind bar and one card per definition.
-func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Def, q url.Values) p2Data {
+func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Template, q url.Values) p2Data {
 	view := &p2Assign{Empty: len(defs) == 0}
 	counts := map[string]int{}
 	for _, def := range defs {
@@ -286,7 +286,7 @@ func (s *Server) p2AssignData(data p2Data, project, shared p2File, defs []p2Def,
 // p2Team is one team template's card on the assign tab. The place is the layer
 // p2Defs read the file from, so the card's hash and its save both stand on that
 // file (r-f8b9).
-func (s *Server) p2Team(def p2Def, project, shared p2File) p2Team {
+func (s *Server) p2Team(def p2Template, project, shared p2File) p2Team {
 	options, kinds := p2Resolved(def, project, shared)
 	location := domainplace.Global()
 	if def.local {
@@ -336,7 +336,7 @@ type p2Option struct {
 // p2Resolved is the profiles one definition reads, in the order a name is
 // written (the project's file first, then the shared one), and their kinds. A
 // definition outside the project reads the shared file alone.
-func p2Resolved(def p2Def, project, shared p2File) ([]p2Option, map[string]string) {
+func p2Resolved(def p2Template, project, shared p2File) ([]p2Option, map[string]string) {
 	layers := [][]profilecheck.Entry{nil, shared.entries}
 	if def.local {
 		layers[0] = project.entries

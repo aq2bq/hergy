@@ -49,7 +49,7 @@ func (l layers) dir(layer string) string {
 	return l.global
 }
 
-func TestDefinitionPrefersLocalOverGlobal(t *testing.T) {
+func TestTemplatePrefersLocalOverGlobal(t *testing.T) {
 	cases := []struct {
 		name      string
 		layer     string
@@ -65,7 +65,7 @@ func TestDefinitionPrefersLocalOverGlobal(t *testing.T) {
 			l.writeTeam(t, source.LayerGlobal, "t")
 			l.writeTeam(t, source.LayerLocal, "t")
 
-			def, err := l.catalog().Definition("t", tc.layer)
+			def, err := l.catalog().Template("t", tc.layer)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -87,13 +87,13 @@ func TestDefinitionPrefersLocalOverGlobal(t *testing.T) {
 	}
 }
 
-func TestDefinitionPicksTheProjectThenOutside(t *testing.T) {
+func TestTemplatePicksTheProjectThenOutside(t *testing.T) {
 	l := newLayers(t)
 	l.writeTeam(t, source.LayerGlobal, "t")
 	l.writeTeam(t, source.LayerLocal, "t")
 	l.writeTeam(t, source.LayerGlobal, "only-global")
 
-	got, err := l.catalog().Definition("t", "")
+	got, err := l.catalog().Template("t", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,14 +101,14 @@ func TestDefinitionPicksTheProjectThenOutside(t *testing.T) {
 		t.Errorf("Layer = %q, want %q", got.Layer, source.LayerLocal)
 	}
 
-	only, err := l.catalog().Definition("only-global", "")
+	only, err := l.catalog().Template("only-global", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if only.Layer != source.LayerGlobal {
 		t.Errorf("Layer = %q, want %q", only.Layer, source.LayerGlobal)
 	}
-	if _, err := l.catalog().Definition("absent", ""); err == nil {
+	if _, err := l.catalog().Template("absent", ""); err == nil {
 		t.Error("Definition of an unknown name succeeded, want an error")
 	}
 }
@@ -172,14 +172,14 @@ func TestProfilesWithoutFilesIsEmpty(t *testing.T) {
 // TestGlobalDefinitionReadsTheProjectProfile: a team template of the global
 // layer reads the project's profiles.yaml, so a definition carried from one
 // project to another reads what the project it stands in carries (K1).
-func TestGlobalDefinitionReadsTheProjectProfile(t *testing.T) {
+func TestGlobalTemplateReadsTheProjectProfile(t *testing.T) {
 	l := newLayers(t)
 	write(t, filepath.Join(l.global, "profiles.yaml"), "version: 1\nprofiles:\n  globalprof:\n    kind: claude\n")
 	write(t, filepath.Join(l.local, "profiles.yaml"), "version: 1\nprofiles:\n  localprof:\n    kind: codex\n")
 	write(t, filepath.Join(l.global, "teams", "g", "team.yaml"),
 		"version: 1\ndescription: a description for the test\nteam: g\nmembers:\n  - name: a\n    role: r\n    profile: localprof\nturns:\n  - human -> a\n  - a -> human\n")
 
-	def, err := l.catalog().Definition("g", "")
+	def, err := l.catalog().Template("g", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,16 +193,16 @@ func TestGlobalDefinitionReadsTheProjectProfile(t *testing.T) {
 
 // TestDefinitionWithNoNamePicksTheOneOrNamesTheCandidates: a missing name uses
 // the one project definition, or stops and names what there is to choose from.
-func TestDefinitionWithNoNamePicksTheOneOrNamesTheCandidates(t *testing.T) {
+func TestTemplateWithNoNamePicksTheOneOrNamesTheCandidates(t *testing.T) {
 	l := newLayers(t)
 	l.writeTeam(t, source.LayerLocal, "one")
-	def, err := l.catalog().Definition("", "")
+	def, err := l.catalog().Template("", "")
 	if err != nil || def.Name.String() != "one" {
 		t.Fatalf("Definition(\"\") = %v, %v; want the one project definition", def, err)
 	}
 
 	l.writeTeam(t, source.LayerLocal, "two")
-	_, err = l.catalog().Definition("", "")
+	_, err = l.catalog().Template("", "")
 	if err == nil {
 		t.Fatal("two project definitions with no name did not stop")
 	}

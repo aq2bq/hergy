@@ -185,7 +185,7 @@ func hrefs(body string) []string {
 // address lands on /teams with nothing running and on /activity with a team of
 // this project running, each with a 302 — not a 301, because which of the two it
 // is changes as teams come and go (spec-nav.md 1.3, spec-activity 2.1, S6).
-func TestNAV_O1_RootGoesToTheRunningScreenOrTheDefinitions(t *testing.T) {
+func TestNAV_O1_RootGoesToTheRunningScreenOrTheTemplates(t *testing.T) {
 	// Nothing running: the team templates.
 	f := newFixture(t)
 	resp, body := f.get(t, f.server(t), "/")
@@ -420,8 +420,8 @@ func TestEveryScreenLinksTheFavicon(t *testing.T) {
 
 func TestActivityAPIKeepsItsListOrderAndCarriesBoardRanks(t *testing.T) {
 	f := newFixture(t)
-	handed := display.ActivityItem{Name: "handed", Place: "project", Summary: display.ActivitySummary{Definition: "handed", State: "handed", BoardRank: 1}}
-	permission := display.ActivityItem{Name: "permission", Place: "project", Summary: display.ActivitySummary{Definition: "permission", State: "waiting-for-permission", BoardRank: 0}}
+	handed := display.ActivityItem{Name: "handed", Place: "project", Summary: display.ActivitySummary{Template: "handed", State: "handed", BoardRank: 1}}
+	permission := display.ActivityItem{Name: "permission", Place: "project", Summary: display.ActivitySummary{Template: "permission", State: "waiting-for-permission", BoardRank: 0}}
 	server, err := New(f.catalog(), fakeActivity{
 		list: display.ActivityList{Items: []display.ActivityItem{handed, permission}, Running: 2, Waiting: 2},
 	})

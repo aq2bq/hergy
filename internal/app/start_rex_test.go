@@ -13,8 +13,8 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/environment"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -65,8 +65,8 @@ func TestNewRexSessionXDGEnvironment(t *testing.T) {
 				t.Fatal(err)
 			}
 			local := &Resolved{Team: ResolvedTeam{
-				Name:       team.Ref(),
-				Definition: &definitionfile.File{Definition: settings.Definition{Name: fixtureDefinitionName()}},
+				Name:     team.Ref(),
+				Template: &templatefile.File{Template: settings.Template{Name: fixtureTemplateName()}},
 			}}
 			in := StartInput{Env: environment.Env{ProjectRoot: projectPath(f.proj)}}
 			err = startInNewRexSession(t.Context(), in, place.NewRexSession("test", ""), local)
@@ -118,7 +118,7 @@ func TestNewRexSessionChecksLocalTeamBeforeCreation(t *testing.T) {
 	} {
 		t.Run(tc.label, func(t *testing.T) {
 			in := StartInput{Env: env, Request: startrequest.Request{
-				Definition: fixtureDefinitionName(), Name: "demo", Destination: place.NewRexSession(tc.label, ""),
+				Template: fixtureTemplateName(), Name: "demo", Destination: place.NewRexSession(tc.label, ""),
 			}}
 			if _, err := StartTeam(t.Context(), in); err == nil || err.Error() != tc.want {
 				t.Fatalf("start in new session = %v, want %q", err, tc.want)

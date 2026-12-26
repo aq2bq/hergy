@@ -6,7 +6,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // AgreementInput is what one team's agreement check needs (C6). It mirrors
@@ -36,7 +36,7 @@ func Agreement(in AgreementInput) DocReport {
 	path := agreementPath(in.Catalog, in.Place, in.Name)
 	report := proseReport(in.Catalog, path, in.Text)
 	overlay := in.Catalog.With(path, in.Text)
-	if def, err := overlay.Definition(in.Name, in.Place); err == nil {
+	if def, err := overlay.Template(in.Name, in.Place); err == nil {
 		report.Readers = agreementReaders(def)
 		report.TemplateChars = TeamSizeChars(overlay, def) - report.Markdown.Chars
 		for _, finding := range teamSizeFinding(overlay, def) {
@@ -54,11 +54,11 @@ func agreementPath(cat *catalog.Catalog, place, name string) string {
 
 // agreementReaders is the members that read this agreement, by name only: who
 // uses it, not how much each is handed (d-8bbf).
-func agreementReaders(def *definitionfile.File) []RoleReader {
+func agreementReaders(def *templatefile.File) []RoleReader {
 	out := make([]RoleReader, 0, len(def.Graph.Members))
 	for i := range def.Graph.Members {
 		member := &def.Graph.Members[i]
-		out = append(out, RoleReader{Definition: def.Name.String(), Member: domainname.DefinitionNames(def.Name).Member(member.Name)})
+		out = append(out, RoleReader{Template: def.Name.String(), Member: domainname.TemplateNames(def.Name).Member(member.Name)})
 	}
 	return out
 }

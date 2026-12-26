@@ -7,7 +7,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 )
 
-func TestRecoveryStartPrefersTheDefinitionThenTheSavedHire(t *testing.T) {
+func TestRecoveryStartPrefersTheTemplateThenTheSavedHire(t *testing.T) {
 	team, _ := name.ParseTeamName("demo")
 	member, _ := name.ParseMemberName("lead")
 	label, _ := team.Member(member)

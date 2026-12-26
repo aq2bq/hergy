@@ -92,7 +92,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	f.Observe(func(e launch.Event) { f.events = append(f.events, e) })
 	now := time.Unix(10, 0)
 	f.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) { now = now.Add(wait) })
-	definitionName, _ := name.ParseDefinitionName("template")
+	templateName, _ := name.ParseTemplateName("template")
 	run := sessionlog.Run{Team: team, Project: project}
 	f.sessions = &sessionlog.Recorder{
 		Log: f.log, Run: func() sessionlog.Run { return run }, Now: func() time.Time { return f.now() },
@@ -100,7 +100,7 @@ func newRexLaunch(t *testing.T, members ...string) *rexLaunch {
 	}
 	f.WithSessions(f.sessions)
 	f.BeforeBoot(func(id, label string) (launch.Terminal, error) {
-		facts := staffingfile.LaunchInputs{Definition: definitionName, Project: project, TeamYAML: project,
+		facts := staffingfile.LaunchInputs{Template: templateName, Project: project, TeamYAML: project,
 			Workspace: staffingfile.Workspace{ID: id, Label: label}}
 		bound, generation, err := start.Begin(store, team, facts, "", staffing.LaunchDown{})
 		run.Generation = generation
@@ -289,10 +289,10 @@ func TestRexTeamLaunchHireRefreshAndDown(t *testing.T) {
 		t.Fatalf("worker down = %+v, %v", result, err)
 	}
 
-	if count, err := f.downFromDefinition(f.starts, fresh, true); err != nil || count != 3 {
+	if count, err := f.downFromTemplate(f.starts, fresh, true); err != nil || count != 3 {
 		t.Fatalf("dry down = %d, %v", count, err)
 	}
-	if count, err := f.downFromDefinition(f.starts, fresh, false); err != nil || count != 3 {
+	if count, err := f.downFromTemplate(f.starts, fresh, false); err != nil || count != 3 {
 		t.Fatalf("down = %d, %v, output = %s", count, err, &f.out)
 	}
 	calls := strings.FieldsFunc(f.trace(t), func(r rune) bool { return r == '\n' })

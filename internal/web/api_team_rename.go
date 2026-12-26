@@ -18,15 +18,15 @@ func (s *Server) renamePreview(old, next, place string) (*apiRenamePreview, *api
 	if place != "project" && place != "global" {
 		return nil, refuseAt("place", i18n.T("web.rename.place"))
 	}
-	from, bad := s.resourceSeen(domainplace.Definition, place, old)
+	from, bad := s.resourceSeen(domainplace.Template, place, old)
 	if bad != nil {
 		return nil, bad
 	}
-	to, bad := s.resourceRef(domainplace.Definition, place, next)
+	to, bad := s.resourceRef(domainplace.Template, place, next)
 	if bad != nil {
 		return nil, refuseAt("name", i18n.T("web.rename.name"))
 	}
-	out, failure := s.resources().PreviewDefinitionRename(from, to)
+	out, failure := s.resources().PreviewTemplateRename(from, to)
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}
@@ -54,15 +54,15 @@ func (s *Server) renameTeam(old string, in apiIn) (any, *apiErr) {
 	if in.Place != "project" && in.Place != "global" {
 		return nil, refuseAt("place", i18n.T("web.rename.place"))
 	}
-	from, bad := s.resourceSeen(domainplace.Definition, in.Place.String(), old)
+	from, bad := s.resourceSeen(domainplace.Template, in.Place.String(), old)
 	if bad != nil {
 		return nil, bad
 	}
-	to, bad := s.resourceRef(domainplace.Definition, in.Place.String(), *in.RenameTo)
+	to, bad := s.resourceRef(domainplace.Template, in.Place.String(), *in.RenameTo)
 	if bad != nil {
 		return nil, refuseAt("name", i18n.T("web.rename.name"))
 	}
-	preview, failure := s.resources().RenameDefinition(from, to, resource.DefinitionRename{Hash: in.Hash, AgreementHash: in.AgreementHash, AgreementExists: *in.AgreementExists})
+	preview, failure := s.resources().RenameTemplate(from, to, resource.TemplateRename{Hash: in.Hash, AgreementHash: in.AgreementHash, AgreementExists: *in.AgreementExists})
 	if failure != nil {
 		return nil, s.resourceFailure(failure, nil, false)
 	}

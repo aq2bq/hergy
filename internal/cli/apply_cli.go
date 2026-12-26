@@ -124,7 +124,7 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 					own = []string{}
 				}
 				list.Teams = append(list.Teams, jsonApplyTeam{
-					Team: member.Team.Name.String(), Definition: member.Team.Definition,
+					Team: member.Team.Name.String(), Template: member.Team.Template,
 					Project: member.Team.Project, ProjectName: member.Team.ProjectName,
 					Notes: own, Members: []jsonApplyMember{},
 				})

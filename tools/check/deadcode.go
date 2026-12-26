@@ -13,9 +13,10 @@ import (
 var productionDeadcodeLimits = map[string]int{
 	// B1: Remove each frozen writer after every live state file has the
 	// model fields and rollback to a v0.17 writer is no longer needed.
-	"internal/recovery/statefile/internal/v017":   23,
-	"internal/staffing/statefile/internal/v017":   49,
-	"internal/turntaking/statefile/internal/v017": 42,
+	"internal/recovery/statefile/internal/v017":       23,
+	"internal/staffing/statefile/internal/v017":       49,
+	"internal/staffing/statefile/internal/legacyname": 2,
+	"internal/turntaking/statefile/internal/v017":     42,
 
 	// Test fixtures.
 	"internal/app/teststate":        13,

@@ -14,7 +14,7 @@ import (
 )
 
 func TestResourceSavingSequenceAcrossKinds(t *testing.T) {
-	for _, kind := range []domainplace.Kind{domainplace.Definition, domainplace.Role, domainplace.Profile} {
+	for _, kind := range []domainplace.Kind{domainplace.Template, domainplace.Role, domainplace.Profile} {
 		for _, tc := range []struct {
 			name, stop string
 			expected   []string
@@ -81,7 +81,7 @@ func TestResourceSavingSequenceAcrossKinds(t *testing.T) {
 }
 func kindLabel(kind domainplace.Kind) string {
 	switch kind {
-	case domainplace.Definition:
+	case domainplace.Template:
 		return "definition"
 	case domainplace.Role:
 		return "role"

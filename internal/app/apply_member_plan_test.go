@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
@@ -39,13 +39,13 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 	removed := activity.Node{Agent: name.Observe("demo-removed"), State: activity.Idle}
 	worker := activity.Node{Agent: name.Observe("demo-worker"), State: activity.Idle}
 	judged := activity.Team{Nodes: []activity.Node{changed}, Hired: []activity.Node{removed, worker}}
-	definition := &definitionfile.File{}
-	definition.Graph = settings.NewGraph(nil, nil, nil)
-	running := RunningTeam{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Team: ResolvedTeam{Definition: definition}}}
+	template := &templatefile.File{}
+	template.Graph = settings.NewGraph(nil, nil, nil)
+	running := RunningTeam{Name: name.Observe("demo"), Built: &Resolved{Starts: starts, Team: ResolvedTeam{Template: template}}}
 	project := t.TempDir()
 	store := staffingfile.At(project)
 	record := staffingfile.LegacyRegistration{
-		Backend: "rex", Team: "demo", Definition: "demo", Project: project,
+		Backend: "rex", Team: "demo", Template: "demo", Project: project,
 		TeamYAML:  filepath.Join(project, "team.yaml"),
 		Workspace: staffingfile.Workspace{ID: teststate.LaunchSession},
 		Members: []staffingfile.Receipt{

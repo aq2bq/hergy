@@ -28,7 +28,7 @@ func openFigure(t *testing.T, name string) RunTopology {
 	t.Helper()
 	env := serveEnv(t)
 	cat := env.Catalog(source.Disk{})
-	ref, err := resource.NewRef(domainplace.Definition, domainplace.In(env.ProjectRoot), "demo")
+	ref, err := resource.NewRef(domainplace.Template, domainplace.In(env.ProjectRoot), "demo")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func openFigure(t *testing.T, name string) RunTopology {
 func seedTopologyRun(t *testing.T, name string) {
 	t.Helper()
 	env := serveEnv(t)
-	r, err := resolveStart(StartInput{Env: env, Request: startrequest.Request{Definition: fixtureDefinitionName(), Name: name}})
+	r, err := resolveStart(StartInput{Env: env, Request: startrequest.Request{Template: fixtureTemplateName(), Name: name}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 	read := session{ByTeam: map[string]session{}}
 	for _, name := range names {
 		run := teamState(t, name)
-		read.Runs = append(read.Runs, staffingrex.Running{Team: run.Name().Ref(), Definition: run.Launch().Definition.String(), Project: run.Launch().Project, State: run})
+		read.Runs = append(read.Runs, staffingrex.Running{Team: run.Name().Ref(), Template: run.Launch().Template.String(), Project: run.Launch().Project, State: run})
 		var tab staffingrex.TeamTab
 		tab.Label, tab.WorkspaceID = run.Name().Observation(), testRexSession
 		var agents []staffingrex.Agent
@@ -156,9 +156,9 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	original := openFigure(t, "demo")
 	other := openFigure(t, "second")
 	before := teamState(t, "demo").Members()
-	edit := []settings.DefinitionEdit{settings.AddWorker("a", "review", "claude-default")}
+	edit := []settings.TemplateEdit{settings.AddWorker("a", "review", "claude-default")}
 	checked, bad := original.Inspect(original.Hash, edit, nil)
-	if bad != nil || len(checked.Definition.Graph.Workers) != 2 {
+	if bad != nil || len(checked.Template.Graph.Workers) != 2 {
 		t.Fatalf("check: %v", bad)
 	}
 	if _, bad := original.Save(other.Hash, edit, false); bad == nil || bad.Status != 409 {
@@ -171,7 +171,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 	if _, err := applyTeamState(RunningTeam{state: original.state}); err == nil {
 		t.Fatal("an obsolete apply plan survived the edit")
 	}
-	if checked, bad := saved.Inspect(saved.Hash, nil, nil); bad != nil || len(checked.Definition.Graph.Workers) != 2 {
+	if checked, bad := saved.Inspect(saved.Hash, nil, nil); bad != nil || len(checked.Template.Graph.Workers) != 2 {
 		t.Fatalf("saved view: %v", bad)
 	}
 	if !saved.Modified || saved.Hash != openFigure(t, "demo").Hash || !reflect.DeepEqual(before, teamState(t, "demo").Members()) {
@@ -217,7 +217,7 @@ func TestRunTopologyApplyAndHireAreIsolated(t *testing.T) {
 		t.Fatal("hire invalidated topology")
 	}
 	node := func(name string) settings.NodeID { return settings.NodeID{Kind: settings.KindMember, Name: name} }
-	collision := []settings.DefinitionEdit{settings.AddMember("reader", "lead", "claude-default"), settings.AddEdge(node("a"), node("reader")), settings.AddEdge(node("reader"), node("b"))}
+	collision := []settings.TemplateEdit{settings.AddMember("reader", "lead", "claude-default"), settings.AddEdge(node("a"), node("reader")), settings.AddEdge(node("reader"), node("b"))}
 	if _, bad := withWorker.Save(withWorker.Hash, collision, false); bad == nil || !strings.Contains(bad.Text, "demo-reader") {
 		t.Fatalf("live worker name reused: %v", bad)
 	}
@@ -241,14 +241,14 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	placeTopologyPanes(t, "demo", 1)
 	r := openFigure(t, "demo")
 	op := settings.AddWorker("a", "review", "claude-default")
-	if _, bad := r.Save(r.Hash, []settings.DefinitionEdit{op}, false); bad != nil {
+	if _, bad := r.Save(r.Hash, []settings.TemplateEdit{op}, false); bad != nil {
 		t.Fatal(bad)
 	}
 	path := filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
 	updated := strings.Replace(r.Text, "receipt test", "shared change", 1)
 	writeFile(t, path, updated)
 	merged := openFigure(t, "demo")
-	if merged.Problem != "" || merged.Definition.Description != "shared change" || len(merged.Definition.Graph.Workers) != 2 {
+	if merged.Problem != "" || merged.Template.Description != "shared change" || len(merged.Template.Graph.Workers) != 2 {
 		t.Fatalf("rebased figure: %+v", merged)
 	}
 	writeFile(t, path, strings.Replace(updated, "workers:\n", "workers:\n  - {from: a, purpose: review, profile: other}\n", 1))
@@ -256,7 +256,7 @@ func TestRunTopologyRebasesOrReportsConflict(t *testing.T) {
 	if !strings.Contains(conflict.Problem, "review") {
 		t.Fatalf("missing merge conflict: %q", conflict.Problem)
 	}
-	if _, bad := conflict.Save(conflict.Hash, []settings.DefinitionEdit{op}, false); bad == nil || bad.Status != 409 {
+	if _, bad := conflict.Save(conflict.Hash, []settings.TemplateEdit{op}, false); bad == nil || bad.Status != 409 {
 		t.Fatalf("unresolved merge: %v", bad)
 	}
 	if _, bad := conflict.Save(conflict.Hash, nil, true); bad != nil {

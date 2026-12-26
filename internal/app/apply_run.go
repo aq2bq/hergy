@@ -129,7 +129,7 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 		return err
 	}
 	cat := env.Catalog(source.Disk{})
-	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Team: domainname.TeamFromObservation(group[0].Team.Name), Definition: group[0].Team.Definition, State: state}, group[0].Team.Place.Layer())
+	r, err := buildRunningIn(cat, env.ProjectRoot, staffingrex.Running{Team: domainname.TeamFromObservation(group[0].Team.Name), Template: group[0].Team.Template, State: state}, group[0].Team.Place.Layer())
 	if err != nil {
 		return err
 	}

@@ -248,7 +248,7 @@ func r2Problems(problems []settings.Problem, _ bool) []apiProblem {
 		}
 		out = append(out, apiProblem{
 			Sev: problemSeverity(problem.Sev), At: at, Field: problem.Field, Text: problem.Text, Line: problem.Line,
-			Definition: problem.Definition,
+			Template: problem.Template,
 		})
 	}
 	return out

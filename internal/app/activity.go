@@ -55,7 +55,7 @@ func (a *Reader) List(ctx context.Context) display.ActivityList {
 		judged := judgeRead(one, read, now)
 		rows = append(rows, display.ActivityRow{
 			Team: judged.Team, Turn: judged.turn,
-			Definition: one.Definition, Error: one.Broken, Project: one.Project,
+			Template: one.Template, Error: one.Broken, Project: one.Project,
 			ProjectName: one.ProjectName, Place: one.Place,
 			Workspace: display.ActivitySpace{ID: one.WorkspaceID, Label: one.WorkspaceLabel},
 		})

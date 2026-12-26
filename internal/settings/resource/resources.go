@@ -15,9 +15,9 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/settings/check"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
 	"github.com/aq2bq/hergy/internal/settings/profilecheck"
 	"github.com/aq2bq/hergy/internal/settings/resourcewrite"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -35,7 +35,7 @@ func Observe(kind domainplace.Kind, at domainplace.Place, name string) (Observed
 		return Observed{}, fmt.Errorf("invalid resource name: %q", name)
 	}
 	switch kind {
-	case domainplace.Definition, domainplace.Role, domainplace.Profile:
+	case domainplace.Template, domainplace.Role, domainplace.Profile:
 	default:
 		return Observed{}, errors.New("unknown resource kind")
 	}
@@ -122,12 +122,12 @@ func (s Scope) path(target Target, part Part) (string, error) {
 	if !at.IsGlobal() && at.Project().Compare(s.Catalog.Base()) != domainplace.Same {
 		return "", errors.New("resource belongs to another project")
 	}
-	if part != Main && (part != Agreement || kind != domainplace.Definition) {
+	if part != Main && (part != Agreement || kind != domainplace.Template) {
 		return "", errors.New("unknown resource document")
 	}
 	layer := at.Layer()
 	switch kind {
-	case domainplace.Definition:
+	case domainplace.Template:
 		path := s.Catalog.TeamYAML(name, layer)
 		if part == Agreement {
 			path = filepath.Join(filepath.Dir(path), "agreement.md")
@@ -176,7 +176,7 @@ func (s Scope) ReadResource(target Target, part Part) (File, *Failure) {
 type Edit struct {
 	Part     Part
 	Text     string
-	Ops      []settings.DefinitionEdit
+	Ops      []settings.TemplateEdit
 	Profile  *settings.ProfileDraft
 	Original *Observed
 	Hash     string
@@ -289,7 +289,7 @@ func (s Scope) saveResourceRef(ref domainplace.Ref, in Edit) (Saved, *Failure) {
 			if bad := s.CheckUpdatedText(ref, in.Part, before, text); bad != nil {
 				// A complete YAML text historically omits its own file prefix;
 				// operation-based edits keep the checker's complete sentence.
-				if ref.Kind() == domainplace.Definition && in.Part == Main && in.Ops == nil {
+				if ref.Kind() == domainplace.Template && in.Part == Main && in.Ops == nil {
 					bad.Text = strings.TrimPrefix(bad.Text, s.Catalog.Display(path)+": ")
 				}
 				return bad
@@ -379,7 +379,7 @@ func (s Scope) CheckUpdatedText(ref domainplace.Ref, part Part, before File, tex
 }
 func (s Scope) resourceProblems(ref domainplace.Ref, part Part, path, text string) []string {
 	switch ref.Kind() {
-	case domainplace.Definition:
+	case domainplace.Template:
 		if part == Agreement {
 			return documentStops(check.Agreement(check.AgreementInput{Catalog: s.Catalog, Name: ref.Name(), Place: ref.Place().Layer(), Text: text}))
 		}
@@ -417,9 +417,9 @@ func documentStops(report check.DocReport) []string {
 // NewRef is the boundary parser for a new, checked destination.
 func NewRef(kind domainplace.Kind, at domainplace.Place, n string) (domainplace.Ref, error) {
 	switch kind {
-	case domainplace.Definition:
-		v, e := domainname.ParseDefinitionName(n)
-		return domainplace.DefinitionRef(at, v), e
+	case domainplace.Template:
+		v, e := domainname.ParseTemplateName(n)
+		return domainplace.TemplateRef(at, v), e
 	case domainplace.Role:
 		v, e := domainname.ParseRoleName(n)
 		if e != nil {
@@ -454,7 +454,7 @@ func (s Scope) ApplyEdit(path string, before File, in Edit) (string, *Failure) {
 		text = out
 	}
 	if in.Ops != nil {
-		edited, err := definitionyaml.ApplyEdits(before.Text, s.Catalog.Display(path), in.Ops)
+		edited, err := templateyaml.ApplyEdits(before.Text, s.Catalog.Display(path), in.Ops)
 		if err != nil {
 			return "", &Failure{Text: err.Error()}
 		}

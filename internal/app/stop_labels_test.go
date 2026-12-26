@@ -11,7 +11,7 @@ import (
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
-func TestStopMemberLabelsFollowTheDefinitionOrder(t *testing.T) {
+func TestStopMemberLabelsFollowTheTemplateOrder(t *testing.T) {
 	run := staffingrex.Running{Team: fixtureRunningTeam("demo")}
 	tabs := []staffingrex.TeamTab{{
 		Label: run.Team.Observation(),

@@ -14,7 +14,7 @@ func TestPlainNames(t *testing.T) {
 	parsers := map[string]func(string) error{
 		"new team":       func(s string) error { _, e := name.NewTeamName(s); return e },
 		"team":           func(s string) error { _, e := name.ParseTeamName(s); return e },
-		"new definition": func(s string) error { _, e := name.NewDefinitionName(s); return e },
+		"new definition": func(s string) error { _, e := name.NewTemplateName(s); return e },
 		"member":         func(s string) error { _, e := name.ParseMemberName(s); return e },
 		"worker":         func(s string) error { _, e := name.ParseWorkerName(s); return e },
 		"role":           func(s string) error { _, e := name.ParseRoleName(s); return e },
@@ -117,7 +117,7 @@ func TestSavedStrings(t *testing.T) {
 		{member, new(name.MemberName), "lead"},
 		{herdr, new(name.AgentName), "demo-lead"},
 		{purpose, new(name.Purpose), "two words"},
-		{name.DefinitionName{}, new(name.DefinitionName), ""},
+		{name.TemplateName{}, new(name.TemplateName), ""},
 		{name.WorkerName{}, new(name.WorkerName), ""},
 		{name.RoleName{}, new(name.RoleName), ""},
 		{name.ProfileName{}, new(name.ProfileName), ""},
@@ -162,9 +162,9 @@ func TestResolveKeepsUnmatchedObservation(t *testing.T) {
 	}
 }
 
-func TestExistingDefinitionNamesKeepDirectorySpelling(t *testing.T) {
+func TestExistingTemplateNamesKeepDirectorySpelling(t *testing.T) {
 	for _, raw := range []string{"Upper", strings.Repeat("a", 33), ""} {
-		n, err := name.ParseDefinitionName(raw)
+		n, err := name.ParseTemplateName(raw)
 		if err != nil || n.String() != raw {
 			t.Fatalf("%q: %v %v", raw, n, err)
 		}

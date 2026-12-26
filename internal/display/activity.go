@@ -17,7 +17,7 @@ type ActivityRow struct {
 	Team activity.Team
 	Turn *turntaking.DisplayReading
 
-	Definition  string
+	Template    string
 	Error       string
 	Project     domainplace.Project
 	ProjectName string
@@ -55,10 +55,10 @@ func ActivityItemOf(row ActivityRow) ActivityItem {
 		Name: t.Name.String(),
 
 		Summary: ActivitySummary{
-			Definition: row.Definition,
-			State:      string(activity.TeamTerm(t.State)),
-			BoardRank:  t.BoardRank,
-			StallHint:  t.Responses.Stall != nil,
+			Template:  row.Template,
+			State:     string(activity.TeamTerm(t.State)),
+			BoardRank: t.BoardRank,
+			StallHint: t.Responses.Stall != nil,
 		},
 		Error:       row.Error,
 		Project:     row.Project,

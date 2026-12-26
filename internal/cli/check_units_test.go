@@ -139,7 +139,7 @@ func teamList(t *testing.T, base string) []teamListItem {
 // TestCHECK_TheCountsAreOnePerDefinition: the row's badge, the validate column
 // and the YAML tab's team.yaml head count the same team template's check — for
 // the saved file and for the unsaved text the YAML tab carries (d-a575).
-func TestCHECK_TheCountsAreOnePerDefinition(t *testing.T) {
+func TestCHECK_TheCountsAreOnePerTemplate(t *testing.T) {
 	_, base := checkFixture(t)
 	items := teamList(t, base)
 	if len(items) == 0 {

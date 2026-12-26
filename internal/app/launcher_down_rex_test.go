@@ -37,11 +37,11 @@ func downRex(f *rexLaunch, path string, self name.PaneID, dry bool) (int, error)
 	case "stopped":
 		return f.downWithOrder(launch.DownReportOrder{}, self, dry)
 	default:
-		return f.downFromDefinition(append(slices.Clone(f.starts), f.member("missing")), self, dry)
+		return f.downFromTemplate(append(slices.Clone(f.starts), f.member("missing")), self, dry)
 	}
 }
 
-func (f *rexLaunch) downFromDefinition(members []staffing.MemberStart, self name.PaneID, dry bool) (int, error) {
+func (f *rexLaunch) downFromTemplate(members []staffing.MemberStart, self name.PaneID, dry bool) (int, error) {
 	order := launch.DownReportOrder{RosterFirst: true}
 	for _, member := range members {
 		order.Members = append(order.Members, member.Name.Observation())
@@ -221,7 +221,7 @@ func TestRexTeamDownWaitsForReleaseBeforeClosingSelf(t *testing.T) {
 				}
 				pause(d)
 			})
-			count, err := f.downFromDefinition(f.starts, lead, false)
+			count, err := f.downFromTemplate(f.starts, lead, false)
 			elapsed := f.now().Sub(start)
 			if timeout {
 				if _, ok := errors.AsType[*staffing.DownTimeout](err); !ok || count != 2 || elapsed != 350*time.Millisecond {
@@ -347,7 +347,7 @@ func TestRexTeamDownKeepsWorkerCallerUntilLast(t *testing.T) {
 	pane := f.paneOf(worker.Name.String())
 	f.set(t, "calls", "")
 	f.out.Reset()
-	if count, err := f.downFromDefinition(f.starts, pane, false); count != 3 || err != nil {
+	if count, err := f.downFromTemplate(f.starts, pane, false); count != 3 || err != nil {
 		t.Fatalf("down = %d, %v", count, err)
 	}
 	if !strings.HasSuffix(f.trace(t), "close "+pane.String()+"\n") ||
@@ -368,7 +368,7 @@ func TestRexDownReportsReadFailureInsteadOfAssumingRelease(t *testing.T) {
 			t.Fatal("retried after a Rex read failed")
 		})
 	})
-	count, err := f.downFromDefinition(f.starts, lead, false)
+	count, err := f.downFromTemplate(f.starts, lead, false)
 	if count != 1 || err == nil || strings.Contains(f.trace(t), "close "+lead.String()) {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
@@ -388,7 +388,7 @@ func TestRexDownDryReportsStandaloneMemberAndWorker(t *testing.T) {
 	helper := f.paneOf(worker.Name.String())
 	f.set(t, "calls", "")
 	f.out.Reset()
-	if count, err := f.downFromDefinition(f.starts[:1], "", true); count != 3 || err != nil || strings.TrimSpace(f.trace(t)) != "" {
+	if count, err := f.downFromTemplate(f.starts[:1], "", true); count != 3 || err != nil || strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("down = %d, %v, trace = %s", count, err, f.trace(t))
 	}
 	for _, want := range []string{i18n.Tf("down.would_close", "demo-lead", lead), i18n.Tf("down.would_close_worker", worker.Name, helper)} {

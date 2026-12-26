@@ -9,14 +9,14 @@ func fixtureMemberName(s string) domainname.MemberName {
 	}
 	return n
 }
-func fixtureDefinitionName(s string) domainname.DefinitionName {
-	n, _ := domainname.ParseDefinitionName(s)
+func fixtureTemplateName(s string) domainname.TemplateName {
+	n, _ := domainname.ParseTemplateName(s)
 	return n
 }
 
 func fixtureNaming(s string) domainname.Naming {
-	d, _ := domainname.ParseDefinitionName(s)
-	return domainname.DefinitionNames(d)
+	d, _ := domainname.ParseTemplateName(s)
+	return domainname.TemplateNames(d)
 }
 
 func fixtureNamingList(ss []string) []domainname.Naming {

@@ -107,7 +107,7 @@ function Sheet(): JSX.Element | null {
 }
 
 function Team({ group }: { group: ApplyTeam }): JSX.Element {
-  const def = group.definition && group.definition !== group.team
+  const templateLabel = group.definition && group.definition !== group.team
     ? <>（{term('team-template')} <code>{group.definition}</code>）</>
     : '';
   const where = group.project_name ? <span class="apl-where">{group.project_name}</span> : '';
@@ -116,7 +116,7 @@ function Team({ group }: { group: ApplyTeam }): JSX.Element {
   // stands in the same words hergy status uses (the row of 動き says the same).
   const broken = group.error ? <p class="apl-err" data-role="definition-error">{group.error}</p> : '';
   return <div class="apl-team">
-    <div class="apl-th">{`${term('team-instance')} `}<code>{group.team}</code>{def}{where}</div>
+    <div class="apl-th">{`${term('team-instance')} `}<code>{group.team}</code>{templateLabel}{where}</div>
     {broken}
     {notes}
     <div class="apl-ms">{(group.members || []).map((m) => <Member m={m} group={group} />)}</div>

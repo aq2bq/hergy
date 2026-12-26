@@ -96,13 +96,13 @@ func TestRexRenameLooksOutsideTheProjectList(t *testing.T) {
 	r := newActivityRead(serveEnv(t))
 	r.now = fixedOpsTime
 	path := projectPath(filepath.Join(other, ".hergy", "teams", "ledger", "team.yaml"))
-	err := r.CheckDefinitionRename(path)
+	err := r.CheckTemplateRename(path)
 	refusal, ok := errors.AsType[*display.HQError](err)
 	if !ok || refusal.Status != http.StatusConflict || !strings.Contains(refusal.Error(), "ledger") {
 		t.Fatalf("rename used project filtering: %v", err)
 	}
 	unrelated := projectPath(filepath.Join(f.proj, ".hergy", "teams", "unknown", "team.yaml"))
-	if err := r.CheckDefinitionRename(unrelated); err != nil {
+	if err := r.CheckTemplateRename(unrelated); err != nil {
 		t.Fatalf("rename refused a definition without a live run: %v", err)
 	}
 }
@@ -153,7 +153,7 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 
 }
 
-func TestRexReadyApplyDryHasNoChangesAndReportsBrokenDefinitions(t *testing.T) {
+func TestRexReadyApplyDryHasNoChangesAndReportsBrokenTemplates(t *testing.T) {
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
 	teststate.RexLaunch(t)
@@ -175,7 +175,7 @@ func TestWorkerReadersKeepOnlyThisRunsFacts(t *testing.T) {
 	team := fixtureDemoTeam()
 	at := activityNow
 	for _, from := range []string{"a", "b"} {
-		if err := teststate.Write(teststate.Team{Name: "demo", Definition: "demo", Project: f.proj, StartedAt: at}); err != nil {
+		if err := teststate.Write(teststate.Team{Name: "demo", Template: "demo", Project: f.proj, StartedAt: at}); err != nil {
 			t.Fatal(err)
 		}
 		if hirers := hireSources(teamState(t, "demo")); len(hirers) != 0 {
@@ -418,7 +418,7 @@ func TestRexActivityDetailReadsOnlyTheNeededScreenAndKeepsWorkerProvenance(t *te
 	}
 }
 
-func TestRunningTeamReadsItsRegisteredProjectDefinition(t *testing.T) {
+func TestRunningTeamReadsItsRegisteredProjectTemplate(t *testing.T) {
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
 	other := t.TempDir()
@@ -427,14 +427,14 @@ func TestRunningTeamReadsItsRegisteredProjectDefinition(t *testing.T) {
 	}
 	path := filepath.Join(other, ".hergy", "teams", "demo", "team.yaml")
 	writeFile(t, path, strings.Replace(readFile(t, path), "description: ", "description: Other project. ", 1))
-	if err := teststate.Write(teststate.Team{Name: "demo-live", Definition: "demo", Project: other}); err != nil {
+	if err := teststate.Write(teststate.Team{Name: "demo-live", Template: "demo", Project: other}); err != nil {
 		t.Fatal(err)
 	}
 	state := teamState(t, "demo-live")
-	run := staffingrex.Running{Team: state.Name().Ref(), Definition: "demo", Project: state.Launch().Project, State: state}
+	run := staffingrex.Running{Team: state.Name().Ref(), Template: "demo", Project: state.Launch().Project, State: state}
 	got := readRunningTeams(serveEnv(t), session{Runs: []staffingrex.Running{run}})
 	if len(got) != 1 || got[0].Built == nil || got[0].Project.Compare(projectPath(other)) != place.Same ||
-		!strings.HasPrefix(got[0].Built.Team.Definition.Description, "Other project.") {
+		!strings.HasPrefix(got[0].Built.Team.Template.Description, "Other project.") {
 		t.Fatalf("run picked the wrong project definition: %+v", got)
 	}
 }

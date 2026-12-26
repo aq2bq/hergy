@@ -141,7 +141,7 @@ func TestRexSessionLogKeepsStartAndCloseBoundaries(t *testing.T) {
 	f.boot(t)
 	pane := f.paneOf("demo-lead")
 	f.observeSession(t, "second")
-	if _, err := f.downFromDefinition(f.starts, "", true); err != nil {
+	if _, err := f.downFromTemplate(f.starts, "", true); err != nil {
 		t.Fatal(err)
 	}
 	records, err := f.log.Read(f.team)
@@ -150,7 +150,7 @@ func TestRexSessionLogKeepsStartAndCloseBoundaries(t *testing.T) {
 		t.Fatalf("history after receipt and dry close = %v, %v", records, err)
 	}
 	f.set(t, "fail-close", pane.String())
-	if _, err := f.downFromDefinition(f.starts, "", false); err == nil {
+	if _, err := f.downFromTemplate(f.starts, "", false); err == nil {
 		t.Fatal("down succeeded after Rex rejected the close")
 	}
 	records, err = f.log.Read(f.team)

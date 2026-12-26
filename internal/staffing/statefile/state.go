@@ -27,14 +27,14 @@ func (s Reading) Generation() staffing.LaunchRef {
 
 // LaunchInputs supplies the facts fixed when a team's tab is about to be created.
 type LaunchInputs struct {
-	Definition       domainname.DefinitionName
+	Template         domainname.TemplateName
 	Project          domainplace.Project
 	Layer            domainplace.Selection
 	TeamYAML         domainplace.Project
 	Workspace        Workspace
 	StartedAt        time.Time
 	Executable, Lang string
-	Workers          []WorkerDefinition
+	Workers          []WorkerTemplate
 }
 
 // SameReading reports whether two values came from the same registration version.
@@ -54,10 +54,10 @@ func (s Reading) Launch() LaunchInputs {
 		return LaunchInputs{}
 	}
 	location := s.model.Location()
-	return LaunchInputs{Definition: s.location.definition, Project: s.location.project, Layer: domainplace.Selection(location.Layer),
+	return LaunchInputs{Template: s.location.template, Project: s.location.project, Layer: domainplace.Selection(location.Layer),
 		TeamYAML: s.location.teamYAML, Workspace: Workspace(location.Workspace), StartedAt: s.model.StartedAt(),
 		Executable: s.model.Executable(), Lang: s.model.Language(),
-		Workers: convert(s.model.WorkerProfilesAtLaunch(), func(w staffing.WorkerProfileAtLaunch) WorkerDefinition { return WorkerDefinition(w) })}
+		Workers: convert(s.model.WorkerProfilesAtLaunch(), func(w staffing.WorkerProfileAtLaunch) WorkerTemplate { return WorkerTemplate(w) })}
 }
 
 // Members returns detached copies of the latest confirmed receipts.

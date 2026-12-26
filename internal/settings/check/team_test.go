@@ -10,7 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionyaml"
+	"github.com/aq2bq/hergy/internal/settings/templateyaml"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -25,21 +25,21 @@ func humanNode() settings.NodeID {
 }
 
 // teamInput is the fixture's demo definition, checked in the project's layer.
-func teamInput(f *fixture, ops ...settings.DefinitionEdit) TeamInput {
+func teamInput(f *fixture, ops ...settings.TemplateEdit) TeamInput {
 	return TeamInput{Catalog: f.cat, Name: "demo", Layer: source.LayerLocal, Ops: ops}
 }
 
 // overlayOfFixture applies one op to the fixture's saved team.yaml and lays it
 // over the catalog, the way Team does, so a test can ask check.Definition the
 // same question hergy validate would.
-func overlayOfFixture(t *testing.T, f *fixture, ops ...settings.DefinitionEdit) *catalog.Catalog {
+func overlayOfFixture(t *testing.T, f *fixture, ops ...settings.TemplateEdit) *catalog.Catalog {
 	t.Helper()
 	text, err := os.ReadFile(f.teamPath())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, op := range ops {
-		out, err := definitionyaml.EditYAML(text, f.cat.Display(f.teamPath()), op)
+		out, err := templateyaml.EditYAML(text, f.cat.Display(f.teamPath()), op)
 		if err != nil {
 			t.Fatalf("EditYAML: %v", err)
 		}
@@ -51,7 +51,7 @@ func overlayOfFixture(t *testing.T, f *fixture, ops ...settings.DefinitionEdit) 
 // TestTeamMatchesTheDefinitionsFindings: with no ops, Team answers exactly what
 // check.Definition answers, so a screen shows the sentences hergy validate prints
 // (X1, V2), and the figure's numbers are the definition's own.
-func TestTeamMatchesTheDefinitionsFindings(t *testing.T) {
+func TestTeamMatchesTheTemplatesFindings(t *testing.T) {
 	f := newFixture(t)
 	f.write(f.teamPath(), "version: 1\ndescription: a team for the test\nmembers:\n"+
 		leadMember+specMember+
@@ -60,7 +60,7 @@ func TestTeamMatchesTheDefinitionsFindings(t *testing.T) {
 	f.roles()
 
 	got := Team(teamInput(f))
-	want := Definition(Input{Catalog: f.cat, Name: "demo", Layer: source.LayerLocal})
+	want := Template(Input{Catalog: f.cat, Name: "demo", Layer: source.LayerLocal})
 	if !slices.Equal(got.Problems, want) {
 		t.Errorf("problems = %+v, want check.Definition's %+v", got.Problems, want)
 	}
@@ -94,7 +94,7 @@ func TestTeamLosesATurnAnOpTookAway(t *testing.T) {
 	op := settings.RemoveEdge(memberNode("lead"), memberNode("spec"))
 	got := Team(teamInput(f, op))
 
-	want := Definition(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
+	want := Template(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
 	if !slices.Equal(got.Problems, want) {
 		t.Errorf("problems = %+v, want check.Definition's %+v", got.Problems, want)
 	}
@@ -124,7 +124,7 @@ func TestTeamStopsOnATurnTheDraftCannotHold(t *testing.T) {
 	op := settings.RemoveEdge(memberNode("lead"), humanNode())
 	got := Team(teamInput(f, op))
 
-	want := Definition(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
+	want := Template(Input{Catalog: overlayOfFixture(t, f, op), Name: "demo", Layer: source.LayerLocal})
 	if !slices.Equal(got.Problems, want) {
 		t.Fatalf("problems = %+v, want check.Definition's %+v", got.Problems, want)
 	}
@@ -160,7 +160,7 @@ func TestTeamStopsOnAnOpTheFileCannotHold(t *testing.T) {
 // holds the agreement every team used to share, every definition's check carries
 // one break with the same sentence the commands stop with; removing the file
 // takes the break away (d-31ad, T13 R1).
-func TestALeftoverSharedAgreementIsOneBreakOnEveryDefinition(t *testing.T) {
+func TestALeftoverSharedAgreementIsOneBreakOnEveryTemplate(t *testing.T) {
 	cat := teamsV2Catalog(t)
 	path := filepath.Join(cat.Base().String(), ".hergy", "agreement.yaml")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

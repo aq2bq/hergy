@@ -38,7 +38,7 @@ func upSpec() Spec {
 			Name: words.Label("argument.definition"), Optional: true,
 			Desc: words.Label("argument.up-definition"),
 		}},
-	}, optionalWord(func(o *Up, raw string) { o.Definition, _ = name.ParseDefinitionName(raw) }), validateUp,
+	}, optionalWord(func(o *Up, raw string) { o.Template, _ = name.ParseTemplateName(raw) }), validateUp,
 		word(&Flag{Name: "as", Value: words.Label("value.team")}, words.Sentences("flag.as.up"), func(o *Up) *string { return &o.Name }),
 		word(flagSession, words.Sentences("flag.session.up"), func(o *Up) *string { return &o.session }),
 		word(flagHost, words.Sentences("flag.host.up"), func(o *Up) *string { return &o.host }),

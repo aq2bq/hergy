@@ -406,7 +406,7 @@ func TestSharedAgreementIsNotReadAndStops(t *testing.T) {
 			writeFile(t, path, shared)
 
 			cat := catalog.New(filepath.Join(f.cfg, "hergy"), filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path })
-			r, err := ReadDefinition(cat, projectPath(f.proj), "demo", "")
+			r, err := ReadTemplate(cat, projectPath(f.proj), "demo", "")
 			if err != nil {
 				t.Fatalf("the definition does not read: %v", err)
 			}
@@ -695,7 +695,7 @@ func TestNotFoundTeamWithoutCandidatesHasNoNext(t *testing.T) {
 // the project's definitions only, so the number the stop reports is the project's
 // (0 here), while a definition outside the project is still a candidate (D1,
 // spec/35).
-func TestUpWithoutANameCountsTheProjectsDefinitions(t *testing.T) {
+func TestUpWithoutANameCountsTheProjectsTemplates(t *testing.T) {
 	f := newFixture(t)
 	writeFile(t, filepath.Join(f.cfg, "hergy", "teams", "g", "team.yaml"),
 		"version: 1\ndescription: a description for the test\nmembers:\n  - name: a\n    role: lead\n    profile: claude-default\n")
@@ -714,7 +714,7 @@ func TestUpWithoutANameCountsTheProjectsDefinitions(t *testing.T) {
 
 // TestUpWithoutAnyDefinitionSaysHowToMakeOne: with no definition anywhere, the
 // stop says there are none and names the next command (D1, spec/35).
-func TestUpWithoutAnyDefinitionSaysHowToMakeOne(t *testing.T) {
+func TestUpWithoutAnyTemplateSaysHowToMakeOne(t *testing.T) {
 	newFixture(t)
 	_, stderr, code := run("up")
 	if code == 0 {
@@ -808,7 +808,7 @@ func TestLayerFlagsAreGone(t *testing.T) {
 // project definition of the same name hides is warned about, where a person
 // reading the global file finds it (段 3); the project's own definition is the
 // one hergy uses (I11).
-func TestValidateWarnsAboutAHiddenGlobalDefinition(t *testing.T) {
+func TestValidateWarnsAboutAHiddenGlobalTemplate(t *testing.T) {
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
 
@@ -1181,7 +1181,7 @@ func TestCheatAIIsEnglishWhateverLang(t *testing.T) {
 
 // TestLsWithoutHerdrShowsOnlyDefinitions: when herdr cannot be read (outside
 // herdr), ls shows the team templates and no running teams.
-func TestLsWithoutHerdrShowsOnlyDefinitions(t *testing.T) {
+func TestLsWithoutHerdrShowsOnlyTemplates(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "qw")
 	got := mustRun(t, "ls")

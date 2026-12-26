@@ -9,7 +9,7 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-func TestDefinitionReportsMissingMemberAndWorkerProfilesOnReadableGraph(t *testing.T) {
+func TestTemplateReportsMissingMemberAndWorkerProfilesOnReadableGraph(t *testing.T) {
 	f := newFixture(t)
 	f.roles()
 	f.write(f.teamPath(), teamHead+strings.Replace(leadMember, "profile: claude", "profile: unknown-member", 1)+
@@ -29,7 +29,7 @@ func TestDefinitionReportsMissingMemberAndWorkerProfilesOnReadableGraph(t *testi
 	if len(stops) != 2 {
 		t.Fatalf("stopping findings = %+v, want two missing profiles", stops)
 	}
-	def, err := f.cat.Definition("demo", source.LayerLocal)
+	def, err := f.cat.Template("demo", source.LayerLocal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,12 +46,12 @@ func TestDefinitionReportsMissingMemberAndWorkerProfilesOnReadableGraph(t *testi
 	}
 }
 
-func TestDefinitionDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
+func TestTemplateDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 	f := newFixture(t)
 	f.team("  - human -> lead\n  - lead -> human\n  - lead -> spec\n  - spec -> human\n")
 	f.roles()
 	added := [2]string{"spec", "lead"}
-	ops := []settings.DefinitionEdit{
+	ops := []settings.TemplateEdit{
 		settings.AddEdge(memberNode("spec"), memberNode("lead")),
 		settings.AddEdge(memberNode("spec"), memberNode("lead")),
 		settings.RemoveEdge(memberNode("lead"), memberNode("spec")),
@@ -63,7 +63,7 @@ func TestDefinitionDraftKeepsEditsBeforeFirstRefusal(t *testing.T) {
 	if got.Counts.Turns != 5 || got.Graph.Turns[4] != added || len(got.Graph.SavedTurns) != 4 {
 		t.Fatalf("draft = %+v, want only the first edit applied", got.Graph)
 	}
-	def, err := f.cat.Definition("demo", source.LayerLocal)
+	def, err := f.cat.Template("demo", source.LayerLocal)
 	if err != nil || len(def.Graph.DefinedEdges) != 4 {
 		t.Fatalf("saved definition = %+v, err = %v", def, err)
 	}

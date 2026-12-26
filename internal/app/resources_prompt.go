@@ -7,10 +7,10 @@ import (
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
 	"github.com/aq2bq/hergy/internal/settings/prompt"
 	"github.com/aq2bq/hergy/internal/settings/prompttext"
 	"github.com/aq2bq/hergy/internal/settings/resource"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -41,15 +41,15 @@ type ResourceWorkerPrompt struct {
 
 // ResourcePrompts is the shared resource model.
 type ResourcePrompts struct {
-	Names     ResourcePromptNames
-	Built     []ResourcePromptText
-	Worker    *ResourcePromptText
-	WorkerErr error
-	Project   domainplace.Project
-	Cat       *catalog.Catalog
-	Def       *definitionfile.File
-	DefErr    error
-	Errors    map[string]error
+	Names       ResourcePromptNames
+	Built       []ResourcePromptText
+	Worker      *ResourcePromptText
+	WorkerErr   error
+	Project     domainplace.Project
+	Cat         *catalog.Catalog
+	Template    *templatefile.File
+	TemplateErr error
+	Errors      map[string]error
 }
 
 // ResourcePromptInput is the shared resource model.
@@ -57,14 +57,14 @@ type ResourcePromptInput struct {
 	Run                                string
 	Target                             resource.Target
 	Hash                               string
-	Ops                                []settings.DefinitionEdit
-	Draft                              *resource.DefinitionDraft
+	Ops                                []settings.TemplateEdit
+	Draft                              *resource.TemplateDraft
 	Pick, Member, Executable, Language string
 	WithRuns                           bool
 	Runs                               func(domainplace.Project, string, string) ([]display.PromptRun, error)
 	AtProject                          func(domainplace.Project) (*catalog.Catalog, error)
 	Catalog                            *catalog.Catalog
-	Definition                         *definitionfile.File
+	Template                           *templatefile.File
 	Worker                             *ResourceWorkerPrompt
 }
 
@@ -80,7 +80,7 @@ func PreviewResourcePrompts(s resource.Scope, in ResourcePromptInput) (*Resource
 	}
 	out := &ResourcePrompts{Names: in.promptNames(project, n, at.API()), Errors: map[string]error{}}
 	if in.Run != "" {
-		ref, err := resource.NewRef(domainplace.Definition, at, n)
+		ref, err := resource.NewRef(domainplace.Template, at, n)
 		if err != nil {
 			return nil, &resource.Failure{Text: err.Error()}
 		}
@@ -113,17 +113,17 @@ func PreviewResourcePrompts(s resource.Scope, in ResourcePromptInput) (*Resource
 		overlay = edited
 	}
 	out.Project, out.Cat = project, cat
-	out.Def = in.Definition
-	if out.Def == nil {
-		out.Def, out.DefErr = overlay.Definition(n, at.Layer())
+	out.Template = in.Template
+	if out.Template == nil {
+		out.Template, out.TemplateErr = overlay.Template(n, at.Layer())
 	}
-	if out.Def == nil || out.Def.Graph == nil {
+	if out.Template == nil || out.Template.Graph == nil {
 		return out, nil
 	}
 	if in.Worker != nil {
 		worker := in.Worker
 		names := out.Names.Naming
-		built, err := prompt.WorkerPreview(out.Def, names, worker.From, worker.Purpose, worker.Name, worker.Task)
+		built, err := prompt.WorkerPreview(out.Template, names, worker.From, worker.Purpose, worker.Name, worker.Task)
 		if err != nil {
 			out.WorkerErr = err
 			return out, nil
@@ -132,12 +132,12 @@ func PreviewResourcePrompts(s resource.Scope, in ResourcePromptInput) (*Resource
 		return out, nil
 	}
 	run := prompt.Run{Team: out.Names.Naming, Base: project, Executable: in.Executable, Lang: in.Language, Reader: overlay.Reader(), Sources: overlay, Display: overlay.Display}
-	for i := range out.Def.Graph.Members {
-		member := &out.Def.Graph.Members[i]
+	for i := range out.Template.Graph.Members {
+		member := &out.Template.Graph.Members[i]
 		if in.Member != "" && member.Name.String() != in.Member {
 			continue
 		}
-		built, err := prompt.Member(out.Def, member, run)
+		built, err := prompt.Member(out.Template, member, run)
 		if err != nil {
 			out.Errors[member.Name.String()] = err
 			continue
@@ -166,15 +166,15 @@ func (in ResourcePromptInput) promptNames(project domainplace.Project, name, pla
 	if names.Kind == "run" {
 		names.Naming = domainname.RunningNames(names.Selected.Team)
 	} else {
-		d, _ := domainname.ParseDefinitionName(name)
-		names.Naming = domainname.DefinitionNames(d)
+		d, _ := domainname.ParseTemplateName(name)
+		names.Naming = domainname.TemplateNames(d)
 	}
 	return names
 }
 
 // SelectResourcePromptName reads or changes the selected resource.
-func SelectResourcePromptName(definition string, runs []display.PromptRun, picked string) ResourcePromptNames {
-	out := ResourcePromptNames{Runs: runs, Team: definition, Kind: "definition", Status: "none"}
+func SelectResourcePromptName(template string, runs []display.PromptRun, picked string) ResourcePromptNames {
+	out := ResourcePromptNames{Runs: runs, Team: template, Kind: "definition", Status: "none"}
 	if picked != "" {
 		for _, run := range runs {
 			if run.Team.String() == picked {

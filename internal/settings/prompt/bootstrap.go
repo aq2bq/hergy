@@ -5,7 +5,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
-	"github.com/aq2bq/hergy/internal/settings/definitionfile"
+	"github.com/aq2bq/hergy/internal/settings/templatefile"
 )
 
 // Bootstrap is the configured name, profile, and prompt for starting one member.
@@ -16,7 +16,7 @@ type Bootstrap struct {
 }
 
 // MemberBootstrap checks the Settings that a member needs before it can start.
-func MemberBootstrap(def *definitionfile.File, index int, run Run, profiles map[string]settings.Profile) (Bootstrap, error) {
+func MemberBootstrap(def *templatefile.File, index int, run Run, profiles map[string]settings.Profile) (Bootstrap, error) {
 	node := &def.Graph.Members[index]
 	if err := catalog.RoleNameProblem(node.Role); err != nil {
 		return Bootstrap{}, err

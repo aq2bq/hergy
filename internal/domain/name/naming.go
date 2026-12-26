@@ -4,21 +4,21 @@ package name
 // TeamRef (a checked name or a legacy observation); a definition preview carries its existing directory name.
 // Only the constructors can choose a branch.
 type Naming struct {
-	team       TeamRef
-	definition DefinitionName
+	team     TeamRef
+	template TemplateName
 }
 
 // RunningNames names members of a running team.
 func RunningNames(team TeamRef) Naming { return Naming{team: team} }
 
-// DefinitionNames names the prospective members of a definition.
-func DefinitionNames(definition DefinitionName) Naming { return Naming{definition: definition} }
+// TemplateNames names the prospective members of a definition.
+func TemplateNames(template TemplateName) Naming { return Naming{template: template} }
 
 func (n Naming) String() string {
 	if n.team.String() != "" {
 		return n.team.String()
 	}
-	return n.definition.s
+	return n.template.s
 }
 
 // Member is the spelling printed for a member, including diagnostics for a
@@ -39,7 +39,7 @@ func (n Naming) MemberTarget(member MemberName) (AgentName, error) {
 		if n.team.String() != "" {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Member(member), Max: 32}
 		}
-		t, err = n.definition.Team()
+		t, err = n.template.Team()
 		if err != nil {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Member(member), Max: 32}
 		}
@@ -67,7 +67,7 @@ func (n Naming) WorkerTarget(worker WorkerName) (AgentName, error) {
 		if n.team.String() != "" {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Worker(worker.s), Max: 32}
 		}
-		t, err = n.definition.Team()
+		t, err = n.template.Team()
 		if err != nil {
 			return AgentName{}, &Problem{Kind: Agent, Value: n.Worker(worker.s), Max: 32}
 		}

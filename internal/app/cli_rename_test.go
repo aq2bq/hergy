@@ -54,7 +54,7 @@ func TestWebStartOnlyRefusesConflictingRenameLock(t *testing.T) {
 			}
 
 			_, err := newActivityRead(env).StartLaunch(display.HQLaunchIn{
-				Project: domainplace.Input(env.ProjectRoot.String()), Definition: "wave", Place: "project", Workspace: display.HQWorkspaceIn{ID: "missing"},
+				Project: domainplace.Input(env.ProjectRoot.String()), Template: "wave", Place: "project", Workspace: display.HQWorkspaceIn{ID: "missing"},
 			})
 			refusal, ok := errors.AsType[*display.HQError](err)
 			want := http.StatusUnprocessableEntity

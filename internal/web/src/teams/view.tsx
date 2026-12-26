@@ -220,7 +220,7 @@ function Sum({ r, open }: { r: Rec; open: boolean }) {
       <span class="c-turns c-num">{broken ? '—' : t.workers.length}</span>
 
       <span class="c-size">{broken || !r.limit.value ? <span class="none">—</span> : <span class={'amt' + (size > r.limit.value ? ' over' : '')} title={sizeGuideNotice(r.limit.value)}><span class="v">{num(size)} 字</span></span>}</span>
-      {HQ && !r.draftRow ? <span class="hq-runc"><RunCell definition={r.name.value} place={r.place.value} project={runProject(r)} /></span> : null}
+      {HQ && !r.draftRow ? <span class="hq-runc"><RunCell templateName={r.name.value} place={r.place.value} project={runProject(r)} /></span> : null}
     </>
   );
 }

@@ -21,11 +21,11 @@ func (r *Record) UnmarshalJSON(raw []byte) error {
 
 func (r *Record) resolvePaths() {
 	r.projectPath, _ = domainplace.NewProject(r.Project)
-	r.definitionPath, _ = domainplace.NewProject(r.TeamYAML)
+	r.templatePath, _ = domainplace.NewProject(r.TeamYAML)
 }
 
 // ProjectPath is the resolved launch project known when this record was read.
 func (r Record) ProjectPath() domainplace.Project { return r.projectPath }
 
-// DefinitionPath is the resolved team.yaml known when this record was read.
-func (r Record) DefinitionPath() domainplace.Project { return r.definitionPath }
+// TemplatePath is the resolved team.yaml known when this record was read.
+func (r Record) TemplatePath() domainplace.Project { return r.templatePath }

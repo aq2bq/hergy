@@ -17,7 +17,7 @@ type renameActivity struct {
 	refusal error
 }
 
-func (a renameActivity) CheckDefinitionRename(domainplace.Project) error { return a.refusal }
+func (a renameActivity) CheckTemplateRename(domainplace.Project) error { return a.refusal }
 
 func TestTeamRenameFilesAndRefusals(t *testing.T) {
 	for _, problem := range []string{"", "taken", "format", "team changed", "agreement changed", "agreement appeared", "running", "unavailable", "locked"} {
