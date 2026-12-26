@@ -5,7 +5,7 @@ Usage: hergy <command> [options]
 
   up [template]                        Start a team instance or resume its members
   down [team|worker]                   Stop a team instance, or one of its workers
-  status [team]                        Show team instance relations and how the members and workers are doing
+  status [team]                        Show team instance relations, member and worker status, and waits for another team
   link <team>                          Link two running team instances
   unlink <team> <other-team>           Remove the relation between two running team instances
   transcript <team>                    Read a team instance's member and worker session records
@@ -88,7 +88,7 @@ Options
   -h, --help       Show this text
 
 == hergy status --help ==
-hergy status - Show team instance relations and how the members and workers are doing
+hergy status - Show team instance relations, member and worker status, and waits for another team
 
 Usage: hergy status [team] [options]
 
@@ -424,7 +424,7 @@ hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <
 hergy down [team|worker] [--dry] [--json] [-C <dir>]
     Stop a team instance, or one of its workers
 hergy status [team] [--json] [-C <dir>]
-    Show team instance relations and how the members and workers are doing
+    Show team instance relations, member and worker status, and waits for another team
 hergy link <team> (--parent <team> | --pair <team>)
     Link two running team instances
 hergy unlink <team> <other-team>
@@ -480,7 +480,7 @@ hergy cheat --ai
   hergy down [team|worker] [--dry] [--json] [-C <dir>]
       Stop a team instance, or one of its workers
   hergy status [team] [--json] [-C <dir>]
-      Show team instance relations and how the members and workers are doing
+      Show team instance relations, member and worker status, and waits for another team
   hergy link <team> (--parent <team> | --pair <team>)
       Link two running team instances
   hergy unlink <team> <other-team>
