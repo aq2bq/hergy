@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/domain/agentmodel"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -35,7 +37,7 @@ func TestReadAllCollectsEveryProblemAndItsLine(t *testing.T) {
 		"      A: one\n" +
 		"      A: two\n" +
 		"      B: 3\n"
-	entries, problems := ReadAll(text, "profiles.yaml")
+	entries, problems := ReadAll(text, "profiles.yaml", agentcli.ProfileRules{})
 	if len(entries) != 2 {
 		t.Fatalf("the file reads as %d entries, want 2", len(entries))
 	}
@@ -89,7 +91,7 @@ func TestWarnsAboutAProfileThatWritesGYActor(t *testing.T) {
 		"    env:\n" +
 		"      GY_ACTOR: builder\n" +
 		"      FOO: bar\n"
-	_, problems := ReadAll(text, "profiles.yaml")
+	_, problems := ReadAll(text, "profiles.yaml", agentcli.ProfileRules{})
 	want := i18n.Tf("validate.profile_env_actor", "dev")
 	found := 0
 	for _, problem := range problems {
@@ -111,7 +113,7 @@ func TestWarnsAboutAProfileThatWritesGYActor(t *testing.T) {
 		t.Errorf("a warning stops the file: %+v", problems)
 	}
 	draft := settings.ProfileDraft{Name: "dev", Kind: "claude", Env: []settings.EnvPair{{Key: "GY_ACTOR", Value: "builder"}}}
-	if got := CheckDraft(draft, nil, ""); len(got) != 1 || got[0].Text != want || got[0].Sev != settings.Warning {
+	if got := CheckDraft(draft, nil, "", agentcli.ProfileRules{}); len(got) != 1 || got[0].Text != want || got[0].Sev != settings.Warning {
 		t.Errorf("CheckDraft on a draft that writes GY_ACTOR = %+v, want one warning %q", got, want)
 	}
 }
@@ -125,7 +127,7 @@ func TestReadAllNamesTheFileProblems(t *testing.T) {
 		{"version: 2\nprofiles:\n", i18n.Tf("error.version_wrong", "profiles.yaml", 2, "profiles.yaml")},
 		{"version: 1\nprofiles:\n  a:\n    kind: claude\n    colour: red\n", "colour not found"},
 	} {
-		entries, problems := ReadAll(test.text, "profiles.yaml")
+		entries, problems := ReadAll(test.text, "profiles.yaml", agentcli.ProfileRules{})
 		if len(entries) != 0 && !strings.Contains(test.want, "colour") {
 			t.Errorf("%q read as %d entries", test.text, len(entries))
 		}
@@ -143,7 +145,7 @@ func TestCheckDraftSaysTheScreensSentences(t *testing.T) {
 	problems := CheckDraft(settings.ProfileDraft{
 		Name: "planner", Kind: "codex",
 		Env: []settings.EnvPair{{Key: "A", Value: "1"}, {Key: "A", Value: "2"}},
-	}, saved, "")
+	}, saved, "", agentcli.ProfileRules{})
 	want := map[string]bool{i18n.Tf("error.env_key_twice", "profiles.planner", "A"): false}
 	for _, problem := range problems {
 		if problem.Field == "env.1.key" && problem.Text == i18n.Tf("error.env_key_twice", "profiles.planner", "A") {
@@ -153,7 +155,7 @@ func TestCheckDraftSaysTheScreensSentences(t *testing.T) {
 	if !want[i18n.Tf("error.env_key_twice", "profiles.planner", "A")] {
 		t.Errorf("the twice-written variable is not named: %+v", problems)
 	}
-	if got := CheckDraft(settings.ProfileDraft{Name: "coder", Kind: "claude"}, saved, "coder"); len(got) != 0 {
+	if got := CheckDraft(settings.ProfileDraft{Name: "coder", Kind: "claude"}, saved, "coder", agentcli.ProfileRules{}); len(got) != 0 {
 		t.Errorf("a draft that only keeps its name is refused: %+v", got)
 	}
 }

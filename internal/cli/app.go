@@ -136,8 +136,7 @@ func localEnvironment(command options.Command) (environment.Env, error) {
 	if isRemoteUp(command) {
 		return environment.Env{}, nil
 	}
-	env, err := environment.NewEnv()
-	env = env.WithProfileRules(agentcli.ProfileRules{})
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	override, ok := command.(interface{ ProjectDir() string })
 	if err != nil || !ok || override.ProjectDir() == "" {
 		return env, err

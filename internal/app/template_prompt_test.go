@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/app"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -69,7 +71,7 @@ func newLayer(t *testing.T, shared string) layer {
 // up in, over this layer. The global layer is a directory that is not there, so
 // every lookup is answered by this layer.
 func (l layer) sources() *catalog.Catalog {
-	return catalog.New(filepath.Join(l.root, "global"), l.root, projectPath(l.root), source.Disk{},
+	return catalog.New(agentcli.ProfileRules{}, filepath.Join(l.root, "global"), l.root, projectPath(l.root), source.Disk{},
 		func(path string) string { return path })
 }
 

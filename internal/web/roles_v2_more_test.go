@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -166,7 +168,7 @@ func rbHomeServer(t *testing.T) (*Server, *fixture) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Chdir(proj)
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}

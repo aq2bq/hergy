@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
@@ -21,7 +23,7 @@ import (
 
 func serveEnv(t *testing.T) environment.Env {
 	t.Helper()
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,7 +39,7 @@ type Entry struct {
 // it has, in the order the file writes them. A file that does not read at all
 // (empty, broken YAML, a version hergy does not read) gives no entries and one
 // file-level problem.
-func ReadAll(text, path string, rules ...settings.ProfileRules) ([]Entry, []settings.Problem) {
+func ReadAll(text, path string, rules settings.ProfileRules) ([]Entry, []settings.Problem) {
 	if strings.TrimSpace(text) == "" {
 		return nil, []settings.Problem{{Sev: settings.Error, Line: 1, Text: i18n.Tf("error.file_empty", "profiles.yaml", path)}}
 	}
@@ -68,10 +68,6 @@ func ReadAll(text, path string, rules ...settings.ProfileRules) ([]Entry, []sett
 		return nil, append(problems, settings.Problem{Sev: settings.Error, Line: profiles.Line, Text: i18n.Tf("error.edit_not_mapping", path)})
 	}
 
-	var modelRules settings.ProfileRules
-	if len(rules) > 0 {
-		modelRules = rules[0]
-	}
 	entries := make([]Entry, 0, len(profiles.Content)/2)
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(profiles.Content); i += 2 {
@@ -82,7 +78,7 @@ func ReadAll(text, path string, rules ...settings.ProfileRules) ([]Entry, []sett
 			continue
 		}
 		seen[name] = true
-		entry, found := readEntry(name, key, value, path, modelRules)
+		entry, found := readEntry(name, key, value, path, rules)
 		entries = append(entries, entry)
 		problems = append(problems, found...)
 	}
@@ -258,7 +254,7 @@ func readEnv(env []settings.EnvPair, body *yaml.Node, label string, problems []s
 }
 
 // CheckDraft attaches messages to the Settings diagnostics for a profile draft.
-func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string, rules ...settings.ProfileRules) []settings.Problem {
+func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string, rules settings.ProfileRules) []settings.Problem {
 	nameTaken := slices.ContainsFunc(saved, func(entry Entry) bool {
 		return entry.Name != original && entry.Name == draft.Name
 	})
@@ -268,11 +264,7 @@ func CheckDraft(draft settings.ProfileDraft, saved []Entry, original string, rul
 			Sev: problem.Sev, Field: problem.Field, Text: i18n.Tf(problem.Key, problem.Args...),
 		}
 	}
-	var modelRules settings.ProfileRules
-	if len(rules) > 0 {
-		modelRules = rules[0]
-	}
-	return append(problems, ModelSettingsProblems(modelRules, draft.Name, draft.Kind, draft.ModelSettings, draft.Args, envMap(draft.Env))...)
+	return append(problems, ModelSettingsProblems(rules, draft.Name, draft.Kind, draft.ModelSettings, draft.Args, envMap(draft.Env))...)
 }
 
 // ModelSettingsProblems gives file loading, validation and editing the same diagnostics.
@@ -280,10 +272,7 @@ func ModelSettingsProblems(rules settings.ProfileRules, name, kind string, model
 	if model == (agentmodel.Settings{}) {
 		return nil
 	}
-	problems := []agentmodel.Problem{{Field: "kind", Key: "profile.model-rules-unavailable"}}
-	if rules != nil {
-		problems = rules.Problems(kind, model, args, env)
-	}
+	problems := rules.Problems(kind, model, args, env)
 	var out []settings.Problem
 	for _, problem := range problems {
 		out = append(out, settings.Problem{

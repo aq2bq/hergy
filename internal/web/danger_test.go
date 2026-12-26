@@ -39,7 +39,7 @@ func TestPROFILES_DangerLossNamesWhatDeleteTakes(t *testing.T) {
 	if strings.Contains(after, "sonnet-fast") {
 		t.Errorf("the entry the loss named is still there:\n%s", after)
 	}
-	if _, err := profilecheck.ReadAll(after, path); err != nil {
+	if _, err := profilecheck.ReadAll(after, path, server.cat.ProfileRules()); err != nil {
 		_ = err
 	}
 	_ = fmt.Sprint()

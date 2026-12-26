@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -64,7 +66,7 @@ func newLayer(t *testing.T) layer {
 
 func (l layer) catalog(t *testing.T) *catalog.Catalog {
 	t.Helper()
-	return catalog.New(filepath.Join(l.root, "global"), l.root, projectPath(l.root), source.Disk{},
+	return catalog.New(agentcli.ProfileRules{}, filepath.Join(l.root, "global"), l.root, projectPath(l.root), source.Disk{},
 		func(path string) string { return path })
 }
 

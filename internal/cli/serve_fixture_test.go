@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/options"
@@ -41,7 +43,7 @@ func copyDir(t *testing.T, from, to string) {
 // serveEnv is the environment the screens read, built the way Run builds it.
 func serveEnv(t *testing.T) environment.Env {
 	t.Helper()
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}

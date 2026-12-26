@@ -221,3 +221,24 @@ func checkRexUpNoProjectNote(t *testing.T, team string) {
 		t.Errorf("start %s: exit %d, stdout %q, stderr %q", team, code, out, stderr)
 	}
 }
+
+func TestRexTellUsesProfileRulesInTheRegisteredProject(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	writeFile(t, filepath.Join(f.cfg, "hergy", "profiles.yaml"), "version: 1\nprofiles:\n  extra-model:\n    kind: agy\n    model: example-model\n    effort: high\n")
+	sender := cliBlock(1, "alias-lead", "idle")
+	recipient := cliBlock(2, "alias-builder", "idle")
+	window := cliWindow(1, "alias", sender, recipient)
+	registerCLIRun(t, f.proj, "alias", "demo", window)
+	placeCLIWindows(t, root, window)
+	t.Setenv("REX_BLOCK", sender.ID)
+	t.Chdir(t.TempDir())
+
+	// Pinning the registered project already bypasses the catalog rebuild.
+	wantCLIContains(t, mustRun(t, "tell", "builder", "control", "-C", f.proj), "sent to alias-builder")
+	out, stderr, code := run("tell", "alias-builder", "first line\nsecond line")
+	if code != 0 || stderr != "" {
+		t.Fatalf("tell from the other directory: exit %d, stdout %q, stderr %q", code, out, stderr)
+	}
+	wantCLIContains(t, out, "sent to alias-builder", "From alias-lead: first line", "second line")
+}

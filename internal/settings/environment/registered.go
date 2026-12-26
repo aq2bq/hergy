@@ -8,13 +8,13 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// CatalogForRegistration preserves the caller's reader but selects the registered
-// project's sources and the saved template's layer directory.
+// CatalogForRegistration carries the caller's reader and profile rules to the
+// registered project and the saved template's layer directory.
 func CatalogForRegistration(cat *catalog.Catalog, project domainplace.Project, template string, layer domainplace.Selection, path domainplace.Project) *catalog.Catalog {
 	if project.Compare(cat.Base()) == domainplace.Same && cat.TeamPath(template, layer.String()).Compare(path) == domainplace.Same {
 		return cat
 	}
-	env := Env{ProjectRoot: project, GlobalDir: cat.LayerDir(source.LayerGlobal), LocalDir: cat.LayerDir(source.LayerLocal)}
+	env := newEnvAt(cat.ProfileRules(), project, cat.LayerDir(source.LayerGlobal), cat.LayerDir(source.LayerLocal), false)
 	if project.Compare(cat.Base()) != domainplace.Same {
 		env.LocalDir = filepath.Join(project.String(), ".hergy")
 	}
