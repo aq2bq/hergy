@@ -100,7 +100,7 @@ func decodeRexBlockEvent(sessionID, payload json.RawMessage) (EventDetail, error
 	var block struct {
 		ID      json.RawMessage `json:"block_id"`
 		Creator string          `json:"creator_name"`
-		Name    string          `json:"Name"`
+		Name    json.RawMessage `json:"Name"`
 	}
 	if err := decodeEventPayload(payload, &block); err != nil {
 		return nil, err
@@ -108,8 +108,12 @@ func decodeRexBlockEvent(sessionID, payload json.RawMessage) (EventDetail, error
 	if block.Creator != "com.superlogical.terminal" {
 		return nil, nil
 	}
+	var name string
+	if err := decodeEventPayload(block.Name, &name); err != nil {
+		return nil, err
+	}
 	var event TerminalChanged
-	switch block.Name {
+	switch name {
 	case "process_changed", "child_exited":
 		event.Change = BlockChanged
 	case "program_status_changed", "program_status_removed":

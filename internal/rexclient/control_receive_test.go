@@ -64,26 +64,35 @@ func TestRexReceiveChecksIgnoredEventNumbersWithoutQueueing(t *testing.T) {
 	}
 }
 
-func TestRexReceiveKeepsSequenceAcrossUnknownSessionEventPayload(t *testing.T) {
-	endpoint := receiveSocket(t, func(conn *websocket.Conn) {
-		unknown := fmt.Appendf(nil, `{"type":"event","seq":1,"payload":{"type":"session_event","payload":{"session_id":%q,"event":{"type":"session_custom_changed","payload":{"revision":"opaque"}}}}}`, receiveSession)
-		if err := conn.WriteMessage(websocket.TextMessage, unknown); err != nil {
-			t.Error(err)
-			return
-		}
-		_ = conn.WriteMessage(websocket.TextMessage, receiveViewEvent(2))
-	})
-	c := attachForReceiveTest(t, endpoint)
-	select {
-	case frame, ok := <-c.Frames():
-		if !ok {
-			t.Fatalf("receiver closed before delivering the view change: %v", c.ReceiveError())
-		}
-		if _, view := frame.Event.Detail.(ViewChanged); !view || frame.Event.Seq != 2 {
-			t.Fatalf("receiver got %+v, want the view change at sequence 2", frame)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("receiver did not deliver the view change")
+func TestRexReceiveKeepsSequenceAcrossUnknownEventPayloads(t *testing.T) {
+	for _, tc := range []struct {
+		name, event string
+	}{
+		{"unknown session event", `{"type":"session_custom_changed","payload":{"revision":"opaque"}}`},
+		{"foreign block creator", fmt.Sprintf(`{"type":"block_event","payload":{"creator_name":"example.custom","block_id":%q,"name":{"opaque":true}}}`, receiveBlock)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			endpoint := receiveSocket(t, func(conn *websocket.Conn) {
+				unknown := fmt.Appendf(nil, `{"type":"event","seq":1,"payload":{"type":"session_event","payload":{"session_id":%q,"event":%s}}}`, receiveSession, tc.event)
+				if err := conn.WriteMessage(websocket.TextMessage, unknown); err != nil {
+					t.Error(err)
+					return
+				}
+				_ = conn.WriteMessage(websocket.TextMessage, receiveViewEvent(2))
+			})
+			c := attachForReceiveTest(t, endpoint)
+			select {
+			case frame, ok := <-c.Frames():
+				if !ok {
+					t.Fatalf("receiver closed before delivering the view change: %v", c.ReceiveError())
+				}
+				if _, view := frame.Event.Detail.(ViewChanged); !view || frame.Event.Seq != 2 {
+					t.Fatalf("receiver got %+v, want the view change at sequence 2", frame)
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("receiver did not deliver the view change")
+			}
+		})
 	}
 }
 
