@@ -68,7 +68,7 @@ func (l *Launcher) awaitStartup(member *staffing.MemberStart, next staffing.Star
 		now := l.now()
 		decision := question.Observe(now, staffingrex.MemberReadiness(agent.RexStatus()))
 		if decision.Ready {
-			l.report(staffing.LaunchNotice{Kind: staffing.StartupResumed, Member: name})
+			l.report(staffing.StartupResumed{Member: name})
 			return nil
 		}
 		if wait := decision.ReadAt.Sub(now); wait > 0 {

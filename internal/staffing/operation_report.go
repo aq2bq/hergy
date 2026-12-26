@@ -1,42 +1,67 @@
 package staffing
 
 // OperationReport is a fact or outcome a caller can render while an operation runs.
+//
+//sumtype:decl
 type OperationReport interface{ staffingReport() }
 
-// LaunchNoticeKind identifies one launch milestone.
-type LaunchNoticeKind uint8
-
-// Milestones shared by the launch and member operations.
-const (
-	BootCompleted LaunchNoticeKind = iota + 1
-	BootPromptsSubmitted
-	WatcherFailed
-	WatcherStarted
-	WatcherSized
-	MemberFocused
-	WorkerHired
-	MemberPromptSubmitted
-	StartupResumed
-	MembersRestarted
-	MembersAdded
-	ResendSuggested
-	PromptsResent
+type (
+	// BootCompleted identifies the instance and tab that finished booting.
+	BootCompleted struct{ Instance, TabID string }
+	// BootPromptsSubmitted reports that the boot prompts were submitted.
+	BootPromptsSubmitted struct{}
+	// WatcherFailed reports a failure to start the instance's watcher.
+	WatcherFailed struct {
+		Instance string
+		Cause    error
+	}
+	// WatcherStarted identifies the pane running the instance's watcher.
+	WatcherStarted struct {
+		Instance string
+		Pane     PaneRef
+	}
+	// WatcherSized reports how many rows the watcher pane occupies.
+	WatcherSized struct {
+		Pane PaneRef
+		Rows int
+	}
+	// MemberFocused identifies the member that received focus.
+	MemberFocused struct{ Member string }
+	// WorkerHired identifies the new worker and its tab.
+	WorkerHired struct{ Member, TabID string }
+	// MemberPromptSubmitted identifies the member and pane that received a prompt.
+	MemberPromptSubmitted struct {
+		Member string
+		Pane   PaneRef
+	}
+	// StartupResumed identifies the member whose startup resumed.
+	StartupResumed struct{ Member string }
+	// MembersRestarted lists the members restarted during placement.
+	MembersRestarted struct{ Members []string }
+	// MembersAdded lists the members added to the named tab during placement.
+	MembersAdded struct {
+		Members    []string
+		Tab, TabID string
+	}
+	// ResendSuggested identifies the instance whose members could receive a resend.
+	ResendSuggested struct{ Instance string }
+	// PromptsResent lists the members that received a resend.
+	PromptsResent struct{ Members []string }
 )
 
-// LaunchNotice carries the facts of one milestone.
-type LaunchNotice struct {
-	Kind     LaunchNoticeKind
-	Instance string
-	Member   string
-	Members  []string
-	Tab      string
-	TabID    string
-	Pane     PaneRef
-	Rows     int
-	Cause    error
-}
-
-func (LaunchNotice) staffingReport() {}
+func (BootCompleted) staffingReport()         {}
+func (BootPromptsSubmitted) staffingReport()  {}
+func (WatcherFailed) staffingReport()         {}
+func (WatcherStarted) staffingReport()        {}
+func (WatcherSized) staffingReport()          {}
+func (MemberFocused) staffingReport()         {}
+func (WorkerHired) staffingReport()           {}
+func (MemberPromptSubmitted) staffingReport() {}
+func (StartupResumed) staffingReport()        {}
+func (MembersRestarted) staffingReport()      {}
+func (MembersAdded) staffingReport()          {}
+func (ResendSuggested) staffingReport()       {}
+func (PromptsResent) staffingReport()         {}
 
 // PlacementReport keeps members in execution order within each outcome.
 type PlacementReport struct {
@@ -46,15 +71,15 @@ type PlacementReport struct {
 }
 
 // Notices gives the placement summaries in their reporting order.
-func (r PlacementReport) Notices() []LaunchNotice {
-	var notices []LaunchNotice
+func (r PlacementReport) Notices() []OperationReport {
+	var notices []OperationReport
 	if len(r.Restarted) != 0 {
-		notices = append(notices, LaunchNotice{Kind: MembersRestarted, Members: r.Restarted})
+		notices = append(notices, MembersRestarted{Members: r.Restarted})
 	}
 	if len(r.Added) != 0 {
-		notices = append(notices, LaunchNotice{Kind: MembersAdded, Members: r.Added, Tab: r.Tab, TabID: r.TabID})
+		notices = append(notices, MembersAdded{Members: r.Added, Tab: r.Tab, TabID: r.TabID})
 		if r.SuggestResend {
-			notices = append(notices, LaunchNotice{Kind: ResendSuggested, Instance: r.Instance})
+			notices = append(notices, ResendSuggested{Instance: r.Instance})
 		}
 	}
 	return notices
@@ -77,11 +102,11 @@ func (r *PlacementReport) Record(member string, action Action, startErr error, r
 type ResendReport struct{ Received []string }
 
 // Notice reports a resend only when at least one member received it.
-func (r ResendReport) Notice() (LaunchNotice, bool) {
+func (r ResendReport) Notice() (PromptsResent, bool) {
 	if len(r.Received) == 0 {
-		return LaunchNotice{}, false
+		return PromptsResent{}, false
 	}
-	return LaunchNotice{Kind: PromptsResent, Members: r.Received}, true
+	return PromptsResent{Members: r.Received}, true
 }
 
 // Record includes a member once its resend completes without an error.

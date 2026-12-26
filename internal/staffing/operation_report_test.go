@@ -2,6 +2,7 @@ package staffing
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -129,19 +130,21 @@ func TestPlacementReportsOrderNoticesAndSuggestResendOnlyForAdditions(t *testing
 	var report PlacementReport
 	report.Instance, report.Tab, report.TabID, report.SuggestResend = "demo", "demo tab", "id", true
 	report.Record("restarted", Refresh, nil, ReceiptConfirmed)
-	if got := report.Notices(); len(got) != 1 || got[0].Kind != MembersRestarted {
+	if got := report.Notices(); len(got) != 1 || reflect.TypeOf(got[0]) != reflect.TypeFor[MembersRestarted]() {
 		t.Fatalf("restart-only notices = %+v", got)
 	}
 	report.Record("added", Start, nil, ReceiptConfirmed)
 	got := report.Notices()
-	if len(got) != 3 || got[0].Kind != MembersRestarted || !slices.Equal(got[0].Members, []string{"restarted"}) ||
-		got[1].Kind != MembersAdded || !slices.Equal(got[1].Members, []string{"added"}) ||
-		got[1].Tab != report.Tab || got[1].TabID != report.TabID ||
-		got[2].Kind != ResendSuggested || got[2].Instance != report.Instance {
+	want := []OperationReport{
+		MembersRestarted{Members: []string{"restarted"}},
+		MembersAdded{Members: []string{"added"}, Tab: report.Tab, TabID: report.TabID},
+		ResendSuggested{Instance: report.Instance},
+	}
+	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("mixed placement notices = %+v", got)
 	}
 	report.SuggestResend = false
-	if got := report.Notices(); len(got) != 2 || got[0].Kind != MembersRestarted || got[1].Kind != MembersAdded {
+	if got := report.Notices(); len(got) != 2 || reflect.TypeOf(got[0]) != reflect.TypeFor[MembersRestarted]() || reflect.TypeOf(got[1]) != reflect.TypeFor[MembersAdded]() {
 		t.Fatalf("placement notices without hint = %+v", got)
 	}
 }
@@ -154,7 +157,7 @@ func TestResendReportNoticesRequireRecipients(t *testing.T) {
 	}
 	report.Record("second", nil)
 	report.Record("first", nil)
-	if notice, ok := report.Notice(); !ok || notice.Kind != PromptsResent || !slices.Equal(notice.Members, []string{"second", "first"}) {
+	if notice, ok := report.Notice(); !ok || !slices.Equal(notice.Members, []string{"second", "first"}) {
 		t.Fatalf("successful resends produced %+v, %t", notice, ok)
 	}
 }

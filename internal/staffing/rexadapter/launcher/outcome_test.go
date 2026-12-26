@@ -50,10 +50,10 @@ func TestSubmitRecordsResentPromptAndProgress(t *testing.T) {
 	})
 	const pane name.PaneID = "fixture-pane"
 	l.place(member.Name.String(), pane)
-	var notices []staffing.LaunchNotice
+	var notices []staffing.OperationReport
 	l.Observe(func(event Event) {
-		if notice, ok := event.Report.(staffing.LaunchNotice); ok {
-			notices = append(notices, notice)
+		if event.Report != nil {
+			notices = append(notices, event.Report)
 		}
 	})
 	const preamble i18n.AgentText = "Previously: "
@@ -68,8 +68,8 @@ func TestSubmitRecordsResentPromptAndProgress(t *testing.T) {
 	if driver.clock == nil || !driver.clock().Equal(now) {
 		t.Fatal("resent prompt did not use the recording clock")
 	}
-	if len(notices) != 1 || notices[0].Kind != staffing.MemberPromptSubmitted ||
-		notices[0].Member != member.Name.String() || notices[0].Pane != staffing.PaneRef(pane) {
+	want := staffing.MemberPromptSubmitted{Member: member.Name.String(), Pane: staffing.PaneRef(pane)}
+	if len(notices) != 1 || notices[0] != want {
 		t.Fatalf("resend notices = %+v, want MemberPromptSubmitted for %s on %s", notices, member.Name, pane)
 	}
 	requireConfirmedPrompt(t, l, member, progress.PromptResent)
