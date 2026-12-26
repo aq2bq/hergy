@@ -35,21 +35,23 @@ type savedTellNote struct {
 	OriginMember savedMemberRef `json:"origin_member,omitzero"`
 }
 
-func (t Tell) saved() savedTellNote {
+func (note Tell) saved() savedTellNote {
 	return savedTellNote{
-		From: t.From, To: t.To, At: t.At, Body: t.Body, OriginPane: t.OriginPane,
-		OriginMember: saveMemberRef(t.OriginMember),
+		From: note.From, To: note.To, At: note.At, Body: note.Body, OriginPane: note.OriginPane,
+		OriginMember: saveMemberRef(note.OriginMember),
 	}
 }
 
-func (t Tell) MarshalJSON() ([]byte, error) { return json.Marshal(t.saved()) }
+// MarshalJSON writes the queued tell with its persisted Staffing reference.
+func (note Tell) MarshalJSON() ([]byte, error) { return json.Marshal(note.saved()) }
 
-func (t *Tell) UnmarshalJSON(raw []byte) error {
-	note := t.saved()
-	err := json.Unmarshal(raw, &note)
-	*t = Tell{
-		From: note.From, To: note.To, At: note.At, Body: note.Body, OriginPane: note.OriginPane,
-		OriginMember: note.OriginMember.restore(),
+// UnmarshalJSON reads the persisted reference into the queued tell.
+func (note *Tell) UnmarshalJSON(raw []byte) error {
+	saved := note.saved()
+	err := json.Unmarshal(raw, &saved)
+	*note = Tell{
+		From: saved.From, To: saved.To, At: saved.At, Body: saved.Body, OriginPane: saved.OriginPane,
+		OriginMember: saved.OriginMember.restore(),
 	}
 	return err
 }
