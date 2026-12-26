@@ -119,44 +119,6 @@ func ReadKind(node *yaml.Node, label string) (string, error) {
 	return value, nil
 }
 
-// argsOf accepts only strings, so an unquoted number is an error; quote numbers.
-func argsOf(value []any, label string) ([]string, error) {
-	if value == nil {
-		return nil, nil
-	}
-	out := make([]string, 0, len(value))
-	for i, item := range value {
-		text, ok := item.(string)
-		if !ok {
-			return nil, i18n.Errorf("error.arg_not_string", label, i)
-		}
-		if !settings.ValidArgument(text) {
-			return nil, i18n.Errorf("error.arg_nul", label, i)
-		}
-		out = append(out, text)
-	}
-	return out, nil
-}
-
-// envOf accepts only a mapping of variable name to string value.
-func envOf(value map[string]any, label string) (map[string]string, error) {
-	if len(value) == 0 {
-		return nil, nil
-	}
-	out := make(map[string]string, len(value))
-	for key, item := range value {
-		if !settings.ValidEnvName(key) {
-			return nil, i18n.Errorf("error.not_variable_name", label, key)
-		}
-		text, ok := item.(string)
-		if !ok {
-			return nil, i18n.Errorf("error.env_not_string", label, key)
-		}
-		out[key] = text
-	}
-	return out, nil
-}
-
 // cloneProfiles is a map of its own, so a caller that writes a profile's path
 // into it leaves the held reading as it was.
 func cloneProfiles(in map[string]settings.Profile) map[string]settings.Profile {

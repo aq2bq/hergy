@@ -12,6 +12,7 @@ import (
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
+	"github.com/aq2bq/hergy/internal/yamledit"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -45,7 +46,7 @@ func ReadAll(text, path string, rules settings.ProfileRules) ([]Entry, []setting
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(text), &doc); err != nil {
-		return nil, []settings.Problem{{Sev: settings.Error, Line: errorLine(err, text), Text: fmt.Sprintf("%s: %s", path, profileyaml.CleanError(err))}}
+		return nil, []settings.Problem{{Sev: settings.Error, Line: errorLine(err), Text: fmt.Sprintf("%s: %s", path, profileyaml.CleanError(err))}}
 	}
 	if len(doc.Content) == 0 {
 		return nil, []settings.Problem{{Sev: settings.Error, Line: 1, Text: i18n.Tf("error.file_empty", "profiles.yaml", path)}}
@@ -55,12 +56,15 @@ func ReadAll(text, path string, rules settings.ProfileRules) ([]Entry, []setting
 		return nil, []settings.Problem{{Sev: settings.Error, Line: root.Line, Text: i18n.Tf("error.version_missing", "profiles.yaml", path)}}
 	}
 
-	problems := versionProblems(root, path)
-	if hasError(problems) {
-		return nil, problems
+	if _, err := profileyaml.ReadVersionNode(root, "profiles.yaml", path); err != nil {
+		line := errorLine(err)
+		if key := yamledit.MappingKeyNode(root, "version"); line == 1 && key != nil {
+			line = key.Line
+		}
+		return nil, []settings.Problem{{Sev: settings.Error, Line: line, Text: err.Error()}}
 	}
-	problems = append(problems, unknownKeys(root, path, "version", "profiles")...)
-	profiles := yamlMappingValue(root, "profiles")
+	problems := unknownKeys(root, path, "version", "profiles")
+	profiles := yamledit.MappingValue(root, "profiles")
 	if profiles == nil {
 		return nil, problems
 	}
@@ -83,24 +87,6 @@ func ReadAll(text, path string, rules settings.ProfileRules) ([]Entry, []setting
 		problems = append(problems, found...)
 	}
 	return entries, problems
-}
-
-// versionProblems is the one check that comes before any profile: the file has
-// to say the version hergy reads.
-func versionProblems(root *yaml.Node, path string) []settings.Problem {
-	key := yamlMappingKey(root, "version")
-	if key == nil {
-		return []settings.Problem{{Sev: settings.Error, Line: 1, Text: i18n.Tf("error.version_missing", "profiles.yaml", path)}}
-	}
-	value := yamlMappingValue(root, "version")
-	number, err := strconv.Atoi(value.Value)
-	if value.Kind != yaml.ScalarNode || err != nil {
-		return []settings.Problem{{Sev: settings.Error, Line: key.Line, Text: i18n.Tf("error.version_missing", "profiles.yaml", path)}}
-	}
-	if number != 1 {
-		return []settings.Problem{{Sev: settings.Error, Line: key.Line, Text: i18n.Tf("error.version_wrong", "profiles.yaml", number, path)}}
-	}
-	return nil
 }
 
 // unknownKeys names every key a settings file does not hold, the way the strict
@@ -139,7 +125,7 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 	}
 	problems = append(problems, unknownKeys(value, path, profileyaml.ProfileKeys()...)...)
 
-	kindNode := yamlMappingValue(value, "kind")
+	kindNode := yamledit.MappingValue(value, "kind")
 	entry.KindLine = value.Line
 	if kindNode != nil {
 		entry.KindLine = kindNode.Line
@@ -149,10 +135,10 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 	} else {
 		entry.Kind = kind
 	}
-	entry.Args, entry.ArgsLine, problems = readArgs(entry.Args, value, label, problems)
-	entry.Env, entry.EnvLines, problems = readEnv(entry.Env, value, label, problems)
+	entry.Args, entry.ArgsLine, problems = readArgs(value, path, label+".args", problems)
+	entry.Env, entry.EnvLines, problems = readEnv(value, path, label, problems)
 	model, modelProblems := profileyaml.ReadModelSettings(func(key string) *yaml.Node {
-		return yamlMappingValue(value, key)
+		return yamledit.MappingValue(value, key)
 	})
 	entry.ModelSettings = model
 	for _, problem := range modelProblems {
@@ -160,7 +146,7 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 	}
 	if entry.Kind != "" {
 		for _, problem := range ModelSettingsProblems(rules, name, entry.Kind, entry.ModelSettings, entry.Args, envMap(entry.Env)) {
-			node := yamlMappingValue(value, problem.Field)
+			node := yamledit.MappingValue(value, problem.Field)
 			problem.Line = value.Line
 			if node != nil {
 				problem.Line = node.Line
@@ -182,57 +168,95 @@ func readEntry(name string, key, value *yaml.Node, path string, rules settings.P
 
 // readArgs reads args: and the problems of its items. A value that is not a
 // list is one problem, and no args.
-func readArgs(args []string, body *yaml.Node, label string, problems []settings.Problem) ([]string, int, []settings.Problem) {
-	key := yamlMappingKey(body, "args")
-	value := yamlMappingValue(body, "args")
-	if key == nil || value == nil || value.Tag == "!!null" {
-		return args, 0, problems
+func readArgs(body *yaml.Node, path, label string, problems []settings.Problem) ([]string, int, []settings.Problem) {
+	key := yamledit.MappingKeyNode(body, "args")
+	value := yamledit.MappingValue(body, "args")
+	if key == nil || value == nil {
+		return nil, 0, problems
 	}
 	line := key.Line
-	if value.Kind != yaml.SequenceNode {
-		return args, line, append(problems, settings.Problem{Sev: settings.Error, Field: "args.0", Line: line, Text: i18n.Tf("error.arg_not_string", label+".args", 0)})
+	if profileyaml.IsNullCollection(value) {
+		return nil, line, append(problems, editShape(path, "args", "args.0", line))
 	}
+	if value.Tag == "!!null" {
+		return nil, 0, problems
+	}
+	if value.Kind != yaml.SequenceNode {
+		return nil, line, append(problems, settings.Problem{Sev: settings.Error, Field: "args.0", Line: line, Text: i18n.Tf("error.arg_not_string", label, 0)})
+	}
+	var args []string
 	for i, item := range value.Content {
-		if item.Tag != "!!str" {
-			problems = append(problems, settings.Problem{Sev: settings.Error, Field: fmt.Sprintf("args.%d", i), Line: item.Line, Text: i18n.Tf("error.arg_not_string", label+".args", i)})
-		} else if !settings.ValidArgument(item.Value) {
-			problems = append(problems, settings.Problem{Sev: settings.Error, Field: fmt.Sprintf("args.%d", i), Line: item.Line, Text: i18n.Tf("error.arg_nul", label+".args", i)})
+		var arg string
+		var err error
+		if item.Kind != yaml.ScalarNode || item.Tag != "!!str" {
+			err = i18n.Errorf("error.arg_not_string", label, i)
+		} else {
+			arg, err = profileyaml.ReadArgument(item, label, i)
 		}
-		args = append(args, item.Value)
+		if err != nil {
+			problems = append(problems, settings.Problem{Sev: settings.Error, Field: fmt.Sprintf("args.%d", i), Line: item.Line, Text: err.Error()})
+		}
+		args = append(args, arg)
 	}
 	return args, line, problems
 }
 
 // readEnv reads env: in the order the file wrote it, and the problems of its
 // names and values, a name written twice included.
-func readEnv(env []settings.EnvPair, body *yaml.Node, label string, problems []settings.Problem) ([]settings.EnvPair, []int, []settings.Problem) {
-	key := yamlMappingKey(body, "env")
-	value := yamlMappingValue(body, "env")
-	if key == nil || value == nil || value.Tag == "!!null" {
-		return env, nil, problems
+func readEnv(body *yaml.Node, path, label string, problems []settings.Problem) ([]settings.EnvPair, []int, []settings.Problem) {
+	key := yamledit.MappingKeyNode(body, "env")
+	value := yamledit.MappingValue(body, "env")
+	if key == nil || value == nil {
+		return nil, nil, problems
+	}
+	if profileyaml.IsNullCollection(value) {
+		return nil, nil, append(problems, editShape(path, "env", "env.0.key", key.Line))
+	}
+	if value.Tag == "!!null" {
+		return nil, nil, problems
 	}
 	if value.Kind != yaml.MappingNode {
-		return env, []int{key.Line}, append(problems, settings.Problem{Sev: settings.Error, Field: "env.0.key", Line: key.Line, Text: i18n.Tf("error.edit_not_mapping", label+".env")})
+		return nil, []int{key.Line}, append(problems, settings.Problem{Sev: settings.Error, Field: "env.0.key", Line: key.Line, Text: i18n.Tf("error.edit_not_mapping", label+".env")})
 	}
+	var env []settings.EnvPair
 	var lines []int
+	envLabel := label + ".env"
 	seen := map[string]bool{}
 	for i := 0; i+1 < len(value.Content); i += 2 {
 		name, item := value.Content[i], value.Content[i+1]
 		line := name.Line
 		lines = append(lines, line)
 		field := fmt.Sprintf("env.%d", i/2)
-		if !settings.ValidEnvName(name.Value) {
-			problems = append(problems, settings.Problem{Sev: settings.Error, Field: field + ".key", Line: line, Text: i18n.Tf("error.not_variable_name", label+".env", name.Value)})
-		} else if seen[name.Value] {
-			problems = append(problems, settings.Problem{Sev: settings.Error, Field: field + ".key", Line: line, Text: i18n.Tf("error.env_key_twice", label, name.Value)})
+		if !profileyaml.EditableEnvKey(name) {
+			problems = append(problems, editShape(path, "env", field+".key", line))
+			env = append(env, settings.EnvPair{})
+			continue
 		}
-		seen[name.Value] = true
-		if item.Tag != "!!str" {
-			problems = append(problems, settings.Problem{Sev: settings.Error, Field: field + ".value", Line: item.Line, Text: i18n.Tf("error.env_not_string", label+".env", name.Value)})
+		key, err := profileyaml.ReadEnvKey(name, envLabel)
+		if err != nil {
+			problems = append(problems, settings.Problem{Sev: settings.Error, Field: field + ".key", Line: line, Text: err.Error()})
+		} else if seen[key] {
+			problems = append(problems, settings.Problem{Sev: settings.Error, Field: field + ".key", Line: line, Text: i18n.Tf("error.env_key_twice", label, key)})
 		}
-		env = append(env, settings.EnvPair{Key: name.Value, Value: item.Value})
+		seen[key] = true
+		var text string
+		if item.Kind != yaml.ScalarNode || item.Tag != "!!str" {
+			err = i18n.Errorf("error.env_not_string", envLabel, key)
+		} else {
+			text, err = profileyaml.ReadEnvValue(item, envLabel, key)
+		}
+		if err != nil {
+			problems = append(problems, settings.Problem{Sev: settings.Error, Field: field + ".value", Line: item.Line, Text: err.Error()})
+		}
+		env = append(env, settings.EnvPair{Key: key, Value: text})
 	}
 	return env, lines, problems
+}
+
+func editShape(path, key, field string, line int) settings.Problem {
+	return settings.Problem{
+		Sev: settings.Error, Field: field, Line: line, Text: i18n.Tf("error.edit_shape", path, key),
+	}
 }
 
 // CheckDraft attaches messages to the Settings diagnostics for a profile draft.
@@ -276,18 +300,8 @@ func envMap(pairs []settings.EnvPair) map[string]string {
 	return env
 }
 
-// hasError reports whether any problem stops the file.
-func hasError(problems []settings.Problem) bool {
-	for _, problem := range problems {
-		if problem.Sev == settings.Error {
-			return true
-		}
-	}
-	return false
-}
-
 // errorLine is the line a YAML reading error names, or 1 when it names none.
-func errorLine(err error, _ string) int {
+func errorLine(err error) int {
 	found := lineRE.FindStringSubmatch(err.Error())
 	if len(found) < 2 {
 		return 1
@@ -301,28 +315,3 @@ func errorLine(err error, _ string) int {
 
 // lineRE is the "line N" a yaml.v3 error carries.
 var lineRE = regexp.MustCompile(`line (\d+)`)
-
-// yamlMappingKey is the key node a mapping writes, or nil.
-func yamlMappingKey(mapping *yaml.Node, key string) *yaml.Node {
-	if mapping == nil || mapping.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i+1 < len(mapping.Content); i += 2 {
-		if mapping.Content[i].Value == key {
-			return mapping.Content[i]
-		}
-	}
-	return nil
-}
-
-// yamlMappingValue is the value a mapping writes for a key, or nil.
-func yamlMappingValue(mapping *yaml.Node, key string) *yaml.Node {
-	if keyNode := yamlMappingKey(mapping, key); keyNode != nil {
-		for i := 0; i+1 < len(mapping.Content); i += 2 {
-			if mapping.Content[i] == keyNode {
-				return mapping.Content[i+1]
-			}
-		}
-	}
-	return nil
-}

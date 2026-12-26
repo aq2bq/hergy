@@ -92,11 +92,17 @@ func EditYAML(text []byte, path string, op Op) ([]byte, error) {
 		return nil, i18n.Errorf("error.edit_not_mapping", path)
 	}
 	root := doc.Content[0]
+	if _, err := ReadVersionNode(root, "profiles.yaml", path); err != nil {
+		return nil, err
+	}
 	if key, ok := yamledit.ShapeKeyOf(root); ok {
 		return nil, i18n.Errorf("error.edit_shape", path, key)
 	}
 
 	profiles := yamledit.MappingValue(root, "profiles")
+	if key := uneditableProfileField(profiles); key != "" {
+		return nil, i18n.Errorf("error.edit_shape", path, key)
+	}
 	switch op := op.(type) {
 	case AddEdit:
 		return writeEdit(text, path, func(src *yamledit.Source) error {
