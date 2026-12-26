@@ -95,6 +95,7 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 		t.Fatalf("inbox lock = %v, %v", owner, err)
 	}
 	t.Cleanup(func() { _ = owner.Close() })
+	inJapanese(t)
 	if err := relay.deposit(from, to, "report", now); err != nil {
 		t.Fatal(err)
 	}
@@ -102,6 +103,10 @@ func TestTeamRelayChecksRelationshipAndInboxReaderAcrossProjects(t *testing.T) {
 	if err != nil || len(items) != 1 || items[0].Message.Sender != from.member ||
 		items[0].Message.Address.String() != "@studio" || items[0].Message.Recipient != to.member {
 		t.Fatalf("audit inbox = %v, %v", items, err)
+	}
+	if got := items[0].Message.Text; !strings.Contains(got, "studio の lead より") ||
+		!strings.Contains(got, `hergy tell @studio "<本文>"`) {
+		t.Fatalf("Japanese team message = %q", got)
 	}
 	if err := relay.deposit(to, from, "reply", now.Add(time.Second)); err != nil {
 		t.Fatal(err)
