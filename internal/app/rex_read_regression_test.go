@@ -15,6 +15,7 @@ import (
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
+	"github.com/aq2bq/hergy/internal/selection"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -45,6 +46,15 @@ func TestRexActivityKeepsProjectScopeAndOrdersWaitingFirst(t *testing.T) {
 	list = r.List(t.Context())
 	if !list.Rex.OK || list.Running != 1 || len(list.Items) != 1 || list.Items[0].Name != "core" {
 		t.Fatalf("activity in current project = %+v", list)
+	}
+}
+
+func TestRexNamedStatusUsesRegisteredProject(t *testing.T) {
+	_, env, other := hqFixture(t)
+	input := MemberInput{Env: env, Instance: selection.Unresolved("ledger")}
+	rows, err := Status(t.Context(), StatusInput{MemberInput: input})
+	if err != nil || len(rows) != 1 || rows[0].Instance.Project.Compare(projectPath(other)) != place.Same {
+		t.Fatalf("named status across projects = %+v, %v; want project %s", rows, err, other)
 	}
 }
 
