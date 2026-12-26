@@ -14,16 +14,19 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 type atomicWriteCase struct {
-	name      string
-	caller    string // direct caller of the shared Write, empty for the note writer
-	path      string
-	prefix    string
-	keepsTemp bool // the v0.17 note writer retains a temp file after a failed rename
-	write     func() error
+	name             string
+	caller           string // direct caller of the shared Write, empty for the note writer
+	path             string
+	prefix           string
+	readsBeforeWrite bool // a directory at the destination fails during the existing state read
+	keepsTemp        bool // the v0.17 note writer retains a temp file after a failed rename
+	write            func() error
 }
 
 // These paths and prefixes are from v0.17.0 (2d43673e). An actual failed
@@ -50,6 +53,7 @@ func TestStateWritersKeepV017PathsAndTempNames(t *testing.T) {
 			return err
 		},
 	}}
+	cases = append(cases, relationAtomicWrite(t, dir))
 	cases = append(cases, turnAtomicWrites(dir)...)
 	cases = append(cases, recoveryAtomicWrites(dir)...)
 
@@ -62,6 +66,37 @@ func TestStateWritersKeepV017PathsAndTempNames(t *testing.T) {
 	}
 	if got := sharedWriteCallers(t); !maps.Equal(got, want) {
 		t.Fatalf("calls to statefile.Write = %v, test table covers %v", got, want)
+	}
+}
+
+func relationAtomicWrite(t *testing.T, dir string) atomicWriteCase {
+	t.Helper()
+	store := staffingfile.At(filepath.Join(dir, "teams"))
+	project, err := place.NewProject(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	template, err := name.ParseTemplateName("review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	register := func(raw string) staffing.Run {
+		team, err := name.ParseInstanceName(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gen, err := store.Begin(team, staffingfile.LaunchInputs{Template: template, Project: project, TeamYAML: project,
+			Workspace: staffingfile.Workspace{ID: "session:01a27827-3a32-7de2-8311-7bab3356b0bd"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return staffing.Run{Instance: raw, Launch: gen}
+	}
+	link := staffing.Relation{Kind: staffing.Pair, A: register("studio"), B: register("audit")}
+	return atomicWriteCase{
+		name: "relations", caller: "staffing/statefile.Store.writeRelations",
+		path: filepath.Join(dir, "relations.json"), readsBeforeWrite: true,
+		write: func() error { return store.Link(link) },
 	}
 }
 
@@ -84,6 +119,14 @@ func checkAtomicWrite(t *testing.T, c atomicWriteCase) {
 			t.Error(err)
 		}
 	})
+
+	if c.readsBeforeWrite {
+		var fail *os.PathError
+		if err := c.write(); !errors.As(err, &fail) || fail.Op != "read" || fail.Path != c.path {
+			t.Fatalf("expected a failed read of %q, got %v", c.path, err)
+		}
+		return
+	}
 
 	var fail *os.LinkError
 	if err := c.write(); !errors.As(err, &fail) || fail.Op != "rename" || fail.New != c.path {

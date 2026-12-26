@@ -19,7 +19,7 @@ import (
 	atomicfile "github.com/aq2bq/hergy/internal/statefile"
 )
 
-// Store writes one file per team instance. There is no log replay or backfill.
+// Store keeps launch registrations and the relations between them.
 type Store struct {
 	dir           string
 	newGeneration func() string
@@ -328,7 +328,7 @@ func (s Store) Finish(teamInstance domainname.InstanceName, generation staffing.
 		if !current.model.CanFinishDown(outcome) {
 			return ErrRunChanged
 		}
-		return errors.Join(cleanup(), os.Remove(s.Path(teamInstance)))
+		return errors.Join(cleanup(), s.retireRelations(current.Run()), os.Remove(s.Path(teamInstance)))
 	})
 }
 

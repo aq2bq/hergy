@@ -12,6 +12,7 @@ import (
 	recoveryrex "github.com/aq2bq/hergy/internal/recovery/rexadapter"
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	"github.com/aq2bq/hergy/internal/display/status"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -31,6 +32,7 @@ type InstanceStatus struct {
 	Watching          bool
 	MoveHint          string
 	RexResumeWarnings []display.RexResumeWarning
+	Relations         []staffing.Counterpart
 }
 
 // StatusInput gives status the same unresolved team instance selection and an injectable clock.
@@ -41,7 +43,11 @@ type StatusInput struct {
 
 // Status reads live team instances, rows and turn state and updates screen observations.
 func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
-	reader, err := openRex(ctx)
+	store, err := staffingfile.Open()
+	if err != nil {
+		return nil, err
+	}
+	reader, err := rexdriver.OpenRex(ctx, store)
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +55,10 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	read := observeLocatedSession(ctx, reader, in.Instance.String(), true)
 	if read.Err != nil {
 		return nil, read.Err
+	}
+	relations, err := store.Relations()
+	if err != nil {
+		return nil, err
 	}
 	var assessment recoveryrex.ResumeAssessment
 	if len(read.Runs) > 0 {
@@ -64,7 +74,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 		}
 		state := read.ByInstance[r.Instance.Name.String()].state
 		one := RunningInstance{Name: r.Instance.Name.Observation(), Template: r.Instance.Template.Name.String(), Project: in.Env.ProjectRoot, Built: r, state: state}
-		result, err := statusInstance(ctx, in, one, read.forRun(state), reader, assessment)
+		result, err := statusInstance(ctx, in, one, read.forRun(state), reader, assessment, relations)
 		if err != nil {
 			return nil, err
 		}
@@ -74,7 +84,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	out := make([]InstanceStatus, 0, len(running))
 	var unavailable []error
 	for _, one := range running {
-		result, err := statusInstance(ctx, in, one, read.forRun(one.state), reader, assessment)
+		result, err := statusInstance(ctx, in, one, read.forRun(one.state), reader, assessment, relations)
 		if err != nil {
 			unavailable = append(unavailable, err)
 			continue
@@ -87,8 +97,8 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	return out, nil
 }
 
-func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment) (InstanceStatus, error) {
-	out := InstanceStatus{Instance: one, Watching: read.watching}
+func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment, relations staffing.Relations) (InstanceStatus, error) {
+	out := InstanceStatus{Instance: one, Watching: read.watching, Relations: relations.Of(one.state.Run())}
 	if one.Built == nil {
 		return out, nil
 	}
