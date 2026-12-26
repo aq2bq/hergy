@@ -255,12 +255,12 @@ func testPackagesFor(paths []string) []string {
 		}
 	}
 	for _, p := range paths {
+		if pkg := additionalTestReader(p); pkg != "" {
+			add(pkg)
+		}
 		switch {
 		case strings.HasSuffix(p, ".go"):
 			add("./" + filepath.ToSlash(filepath.Dir(p)))
-			if p == "internal/cheat/cheat.go" {
-				add("./internal/options") // surface_test.go checks the machine cheatsheet
-			}
 		case strings.HasPrefix(p, "internal/i18n/locales/"):
 			add("./internal/i18n")
 			add("./.") // locale_keys_test.go reads both locales
@@ -268,17 +268,11 @@ func testPackagesFor(paths []string) []string {
 			add("./internal/words")
 		case strings.HasPrefix(p, "internal/web/templates/") || strings.HasPrefix(p, "internal/web/static/"):
 			add("./internal/web")
-			if strings.HasSuffix(p, ".html") || strings.HasSuffix(p, ".css") {
-				add("./internal/words")
-			}
 		case strings.HasPrefix(p, "internal/web/src/"):
 			add("./.") // vocabulary and locale keys
 			add("./internal/words")
 		case strings.HasPrefix(p, "internal/apicontract/"):
 			add("./internal/apicontract")
-			if p == "internal/apicontract/openapi.yaml" {
-				add("./internal/words")
-			}
 		case strings.HasPrefix(p, "tools/check/"):
 			add("./tools/check")
 		case p == "README.md" || p == "README.ja.md" || p == "skills/hergy/SKILL.md":
@@ -294,6 +288,24 @@ func testPackagesFor(paths []string) []string {
 	}
 	slices.Sort(pkgs)
 	return pkgs
+}
+
+// additionalTestReader covers files read by the surface and glossary tests
+// beyond the package containing each file.
+func additionalTestReader(path string) string {
+	switch path {
+	case "internal/cheat/cheat.go":
+		return "./internal/options"
+	case "internal/apicontract/openapi.yaml":
+		return "./internal/words"
+	}
+	switch filepath.Ext(path) {
+	case ".html", ".css":
+		if strings.HasPrefix(path, "internal/web/templates/") || strings.HasPrefix(path, "internal/web/static/") {
+			return "./internal/words"
+		}
+	}
+	return ""
 }
 
 // Only these CLI presentation files are known not to run in the browser
