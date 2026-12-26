@@ -71,6 +71,7 @@ func TestRexRelationCommands(t *testing.T) {
 	reject("design is not one of the two team instances", "unlink", "audit", "studio")
 	t.Setenv("REX_BLOCK", worker.ID)
 	mustRun(t, "unlink", "studio", "audit")
+	reject("These team instances have no relation", "unlink", "studio", "audit")
 	if got := mustRun(t, "status", "audit"); got != baselineText {
 		t.Fatalf("unlink did not restore status text: %s", got)
 	}

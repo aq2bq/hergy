@@ -53,7 +53,7 @@ type Counterpart struct {
 // LinkReason identifies the rule that refused a link.
 type LinkReason string
 
-// Reasons returned by Link and its registration checks.
+// Reasons returned by Relations and the registration checks of its store.
 const (
 	UnknownRelation LinkReason = "unknown relation kind"
 	SelfRelation    LinkReason = "cannot link a team instance to itself"
@@ -61,6 +61,7 @@ const (
 	RelationExists  LinkReason = "team instances already have a relation"
 	RelationLimit   LinkReason = "team instance already has a relation in this role"
 	RelationCycle   LinkReason = "relation would create a cycle"
+	NoRelation      LinkReason = "team instances have no relation"
 )
 
 // LinkRefusal keeps the reason and the endpoint whose role is unavailable.
@@ -77,19 +78,14 @@ type Relations struct {
 	rows []Relation
 }
 
-// Link adds the relation once after checking both launches and their roles.
-func (r *Relations) Link(link Relation, live func(Run) bool) error {
+// Link adds the relation once after checking the roles of both launches.
+func (r *Relations) Link(link Relation) error {
 	rule, ok := relationRules[link.Kind]
 	if !ok {
 		return LinkRefusal{Reason: UnknownRelation}
 	}
 	if link.A.Instance == link.B.Instance {
 		return LinkRefusal{Reason: SelfRelation}
-	}
-	for _, end := range link.ends() {
-		if !live(end) {
-			return LinkRefusal{Reason: RunNotLive, Run: end}
-		}
 	}
 	if existing, ok := r.Between(link.A, link.B); ok {
 		if existing.Kind == link.Kind && (!rule.directed || existing.A == link.A) {
@@ -141,11 +137,14 @@ func (r Relations) reaches(kind RelationKind, from, target Run) bool {
 	return false
 }
 
-// Unlink removes a relation in either order and reports whether it existed.
-func (r *Relations) Unlink(a, b Run) bool {
-	before := len(r.rows)
-	r.rows = slices.DeleteFunc(r.rows, func(row Relation) bool { return row.between(a, b) })
-	return len(r.rows) != before
+// Unlink removes the relation between the two launches in either order.
+func (r *Relations) Unlink(a, b Run) error {
+	at := slices.IndexFunc(r.rows, func(row Relation) bool { return row.between(a, b) })
+	if at < 0 {
+		return LinkRefusal{Reason: NoRelation}
+	}
+	r.rows = slices.Delete(r.rows, at, at+1)
+	return nil
 }
 
 // Retire removes every relation of this launch.

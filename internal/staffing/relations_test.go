@@ -17,7 +17,6 @@ func TestRelationRules(t *testing.T) {
 		name     string
 		existing []Relation
 		link     Relation
-		dead     Run
 		reason   LinkReason
 		end      Run
 		role     string
@@ -42,19 +41,17 @@ func TestRelationRules(t *testing.T) {
 		{name: "cycle", existing: []Relation{tree, {ParentChild, audit, design}}, link: Relation{ParentChild, design, studio}, reason: RelationCycle},
 		{name: "self parent", link: Relation{ParentChild, studio, studio}, reason: SelfRelation},
 		{name: "self pair", link: Relation{Pair, studio, studio}, reason: SelfRelation},
-		{name: "dead A", link: tree, dead: studio, reason: RunNotLive, end: studio},
-		{name: "dead B", link: peer, dead: audit, reason: RunNotLive, end: audit},
 		{name: "unknown kind", link: Relation{0, studio, audit}, reason: UnknownRelation},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			var r Relations
 			for _, existing := range tc.existing {
-				if err := r.Link(existing, func(Run) bool { return true }); err != nil {
+				if err := r.Link(existing); err != nil {
 					t.Fatal(err)
 				}
 			}
-			err := r.Link(tc.link, func(run Run) bool { return run != tc.dead })
+			err := r.Link(tc.link)
 			if tc.reason == "" {
 				if err != nil {
 					t.Fatal(err)
@@ -85,7 +82,7 @@ func TestRelationCounterpartsAndRemoval(t *testing.T) {
 	design := Run{"design", "design-1"}
 	var r Relations
 	for _, link := range []Relation{{ParentChild, studio, audit}, {Pair, studio, design}} {
-		if err := r.Link(link, func(Run) bool { return true }); err != nil {
+		if err := r.Link(link); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -95,8 +92,11 @@ func TestRelationCounterpartsAndRemoval(t *testing.T) {
 	if got := r.Of(audit); !reflect.DeepEqual(got, []Counterpart{{"parent", studio}}) {
 		t.Fatalf("audit counterparts = %v", got)
 	}
-	if !r.Unlink(audit, studio) || r.Unlink(studio, audit) {
-		t.Fatalf("unlink left %v", r.All())
+	if err := r.Unlink(audit, studio); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Unlink(studio, audit); err != (LinkRefusal{Reason: NoRelation}) {
+		t.Fatalf("second unlink = %v, relations %v", err, r.All())
 	}
 	r.Retire(studio)
 	if len(r.All()) != 0 {

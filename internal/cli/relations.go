@@ -53,6 +53,8 @@ func relationError(err error) error {
 		return i18n.Errorf("relations.exists")
 	case staffing.RelationLimit:
 		return i18n.Errorf("relations.limit", refusal.Run.Instance, words.TermID(refusal.Role).Text(i18n.English))
+	case staffing.NoRelation:
+		return i18n.Errorf("relations.none")
 	case staffing.RelationCycle:
 		return i18n.Errorf("relations.cycle")
 	default:

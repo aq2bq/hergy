@@ -100,7 +100,7 @@ func (s Store) readRelations() (staffing.Relations, bool, error) {
 				stale = append(stale, run)
 			}
 		}
-		if err := all.Link(relation, func(staffing.Run) bool { return true }); err != nil {
+		if err := all.Link(relation); err != nil {
 			return active, false, fmt.Errorf("%s: %w", path, err)
 		}
 	}
@@ -113,15 +113,14 @@ func (s Store) readRelations() (staffing.Relations, bool, error) {
 // Link adds a relation if both observed launches are still registered and published.
 func (s Store) Link(relation staffing.Relation) error {
 	return s.changeRelation(relation.A, relation.B, func(relations *staffing.Relations) error {
-		return relations.Link(relation, func(staffing.Run) bool { return true })
+		return relations.Link(relation)
 	})
 }
 
 // Unlink removes the relation between two still-registered, published launches.
 func (s Store) Unlink(a, b staffing.Run) error {
 	return s.changeRelation(a, b, func(relations *staffing.Relations) error {
-		relations.Unlink(a, b)
-		return nil
+		return relations.Unlink(a, b)
 	})
 }
 
