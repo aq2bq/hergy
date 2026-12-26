@@ -207,18 +207,20 @@ func teamDownPlan(in DownInput) DownPlan {
 	return plan
 }
 
-func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, report func(launcher.Event)) (*launcher.Launcher, error) {
-	r := plan.Built
-	if r == nil {
-		r = &Resolved{Instance: ResolvedInstance{Name: plan.Instance.Instance}}
+func downLauncher(ctx context.Context, in DownInput, plan *DownPlan, report func(launcher.Event)) (*launcher.PaneOperations, error) {
+	var starts []staffing.MemberStart
+	if plan.Built != nil {
+		starts = plan.Built.Starts
 	}
 	state := in.Target.team.State
 	bound, err := rexdriver.OpenLaunch(ctx, state.Staffing())
 	if err != nil {
 		return nil, err
 	}
-	l := launcher.On(r.Starts, plan.Instance.Instance.Observation(), plan.Project, bound, in.Timeout, launcher.PromptRecording{}).Observe(report)
-	l.WithContext(ctx).WithDownClock(in.Now, in.Pause)
+	l := launcher.OnPanes(starts, plan.Instance.Instance.Observation(), bound, in.Timeout)
+	l.Observe(report)
+	l.WithContext(ctx)
+	l.WithDownClock(in.Now, in.Pause)
 	if !in.Dry && state.Generation().String() != "" {
 		l.WithSessions(sessionRecorder(func() sessionlog.Run {
 			return sessionlog.Run{Instance: state.Name(), Generation: state.Generation(), Project: state.Launch().Project}

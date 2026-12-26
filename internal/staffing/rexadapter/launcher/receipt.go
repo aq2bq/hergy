@@ -37,6 +37,7 @@ func IsUndelivered(err error) bool {
 }
 
 // PromptRecording supplies the operation's prompt metadata and local save reporting.
+// Command identifies the operation and is required for submission.
 // A nil clock uses the launcher's clock. A nil reporter discards save errors.
 type PromptRecording struct {
 	Command, Executable, Lang string

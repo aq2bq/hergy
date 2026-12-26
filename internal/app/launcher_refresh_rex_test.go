@@ -111,7 +111,8 @@ func TestRexRefreshOrRepromptContinuesOnlyAfterMissingReceipt(t *testing.T) {
 			t.Run(op+"/"+label, func(t *testing.T) {
 				f := newRexLaunch(t)
 				f.boot(t)
-				f.Launcher = f.on(3000).Observe(f.writeReport)
+				f.Launcher = f.on(3000)
+				f.Observe(f.writeReport)
 				marker := "fail-prompt-demo-lead"
 				if accepted {
 					marker = "no-receipt-demo-lead"

@@ -19,7 +19,7 @@ func TestQuestionWaitsForReadyBeforeBootstrap(t *testing.T) {
 	}
 	teamInstance, start := questionMember()
 	driver := &questionTerminal{states: []string{"blocked", "idle", "idle"}}
-	l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{})
+	l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{Command: "up"})
 	l.place(start.Name.String(), "fixture-pane")
 	var waits []time.Duration
 	l.WithWaitClock(nil, func(wait time.Duration) {
@@ -65,7 +65,7 @@ func TestStartupWaitNamesTheTabWhereTheAnswerGoes(t *testing.T) {
 					{ID: "rex-tab", Label: name.Observe("Rex label")},
 				},
 			}
-			l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{})
+			l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{Command: "up"})
 			l.progress.TabID = tc.launcherTab
 			l.WithWaitClock(nil, func(time.Duration) {})
 
@@ -91,7 +91,7 @@ func TestStartupWaitNamesTheTabWhereTheAnswerGoes(t *testing.T) {
 func TestStartupImmediatelyRereadsAfterLosingReadiness(t *testing.T) {
 	teamInstance, start := questionMember()
 	driver := &questionTerminal{states: []string{"idle", "blocked", "idle", "idle"}}
-	l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{})
+	l := testLauncher([]staffing.MemberStart{start}, teamInstance.Observation(), driver, PromptRecording{Command: "up"})
 	now := time.Unix(10, 0)
 	var waits []time.Duration
 	l.WithWaitClock(func() time.Time { return now }, func(wait time.Duration) {

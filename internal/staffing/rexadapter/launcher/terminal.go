@@ -16,17 +16,27 @@ type StartWorkspace interface {
 	PaneLabels() ([]string, error)
 }
 
-// Terminal is the set of Rex effects used by a Staffing operation for one launch.
-type Terminal interface {
+// PaneTerminal is the set of Rex effects used to inspect, focus, and close panes.
+type PaneTerminal interface {
 	rexadapter.Sessions
-	SessionID() string
-	PaneLabels() ([]string, error)
 	Tabs() ([]rexadapter.Tab, error)
 	Panes() ([]rexadapter.Pane, error)
 	DownInventory() (staffing.Down, []rexadapter.Pane, error)
 	LiveAgents() ([]rexadapter.Agent, error)
 	FindPane(name.Target) (name.PaneID, error)
 	Vacant(name.PaneID) (bool, error)
+	Focus(name.Target) error
+	ClosePane(name.PaneID) error
+	CloseTab(string) error
+	CloseWorkerDownPane(name.PaneID, staffing.Down) error
+	CloseWorkerDownTab(string, staffing.Down) error
+}
+
+// Terminal adds the Rex effects for starting agents and submitting prompts.
+type Terminal interface {
+	PaneTerminal
+	SessionID() string
+	PaneLabels() ([]string, error)
 	PaneRows(name.PaneID) (int, error)
 
 	OpenTab(workspace, label string, member *staffing.MemberStart, hire *staffing.Hire, onTab func(string)) (name.PaneID, error)
@@ -38,11 +48,6 @@ type Terminal interface {
 	Begin(name.PaneID, int) error
 	ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error)
 
-	Focus(name.Target) error
 	Prompt(name.Target, i18n.AgentText) error
 	SubmitMemberPrompt(name.Target, staffing.PromptInput, i18n.AgentText, func() time.Time) (rexadapter.PromptSubmission, error)
-	ClosePane(name.PaneID) error
-	CloseTab(string) error
-	CloseWorkerDownPane(name.PaneID, staffing.Down) error
-	CloseWorkerDownTab(string, staffing.Down) error
 }

@@ -25,7 +25,7 @@ func TestLegacyWorkerDownPrefersPaneLabelAndKeepsOtherPanes(t *testing.T) {
 			{PaneID: "unnamed", Name: other},
 		},
 	}
-	l := testLauncher(nil, name.Observe("demo"), driver, PromptRecording{})
+	l := OnPanes(nil, name.Observe("demo"), driver, 0)
 	targets, otherPanes, err := l.workerDownPanes("worker-tab", worker, staffing.Down{})
 	if err != nil || !otherPanes || len(targets) != 3 ||
 		targets[0].pane != "named-worker" || targets[0].stopped ||
@@ -36,7 +36,7 @@ func TestLegacyWorkerDownPrefersPaneLabelAndKeepsOtherPanes(t *testing.T) {
 }
 
 type downObservationTerminal struct {
-	Terminal
+	PaneTerminal
 	panes  []rexadapter.Pane
 	agents []rexadapter.Agent
 }
@@ -59,7 +59,8 @@ func TestDownReportsCallerBeforeIssuingClose(t *testing.T) {
 		}
 		return nil
 	}}
-	l := testLauncher(nil, name.Observe("demo"), driver, PromptRecording{}).Observe(func(event Event) {
+	l := OnPanes(nil, name.Observe("demo"), driver, 0)
+	l.Observe(func(event Event) {
 		notice, _ = event.Report.(staffing.DownNotice)
 	})
 	var result staffing.DownExecution
@@ -72,7 +73,7 @@ func TestDownReportsCallerBeforeIssuingClose(t *testing.T) {
 }
 
 type downClosingTerminal struct {
-	Terminal
+	PaneTerminal
 	close func(name.PaneID) error
 }
 

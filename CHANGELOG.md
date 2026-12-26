@@ -20,6 +20,8 @@
   reader and editor had disagreed since 0.8.0.
 - Point to `hergy migrate` when it receives unexpected positional arguments.
   This diagnostic had pointed to `hergy validate` since 0.9.7.
+- Reject prompt submissions with no recording command before sending them to
+  Rex. Such a submission could previously hide a receipt save failure.
 
 ## 0.18.1 - 2026-12-26
 
