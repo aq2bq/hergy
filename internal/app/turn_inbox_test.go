@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/recovery"
+	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
 	"github.com/aq2bq/hergy/internal/staffing"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -47,9 +49,23 @@ func TestInboxWatcherKeepsMessageUntilSavedDeliveryAndDeduplicatesOnRestart(t *t
 	write()
 	f.w.tick()
 	expect(1, turntaking.InboxPending)
-	f.w.closeInbox()
 	f.now = f.now.Add(time.Second)
-	f.set("demo-lead", "idle", 2)
+	f.set("demo-lead", "blocked", 2)
+	f.w.tick()
+	expect(1, turntaking.InboxPending)
+	f.w.closeInbox()
+	f.w.recovery = &turnRecovery{watch: &recoveryfile.Watch{Record: recovery.Record{
+		Generation: f.w.generation, Instance: "instance",
+		Members: map[string]recovery.Phase{"demo-lead": {State: recovery.CheckingPhase{}}},
+	}}}
+	f.now = f.now.Add(time.Second)
+	f.set("demo-lead", "idle", 3)
+	f.w.tick()
+	expect(1, turntaking.InboxPending)
+	if got := f.w.terminal.(*watcherPrompt).deliveries; len(got) != 0 {
+		t.Fatalf("delivered before the recipient was available: %v", got)
+	}
+	f.w.recovery = nil
 	f.w.tick()
 	expect(0, turntaking.InboxFinished)
 	write()
