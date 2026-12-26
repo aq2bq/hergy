@@ -244,3 +244,37 @@ func roundTripTurnResolution(t *testing.T, at time.Time, resolution turntaking.T
 	}
 	return display
 }
+
+func TestForeignSenderKeepsItsNameOnlyInModelDisplay(t *testing.T) {
+	at := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	team := turntaking.NewInstance("studio")
+	dev := staffing.MemberRef{Launch: "studio", Name: "dev"}
+	team.SetParticipations([]staffing.Participation{{Label: "dev", Member: dev}}, at)
+	foreign := staffing.Restore(staffing.Registration{Ref: "audit", Invocations: map[string]staffing.Invocation{
+		"writer": {Label: "writer", ID: "writer-1", Pane: "writer-pane"},
+	}})
+	origin, ok := foreign.ResolveTellOrigin("writer-pane", []staffing.PaneObservation{{Label: "writer", Pane: "writer-pane"}})
+	if !ok || team.RecordTell(origin, team.NamedMember("dev").Party(), "report", at, recovery.RecipientDisposition{}) == nil {
+		t.Fatal("fixture did not create the foreign handoff")
+	}
+	path := filepath.Join(t.TempDir(), "turns.json")
+	if err := Write(path, "studio", team); err != nil {
+		t.Fatal(err)
+	}
+	display, err := ReadDisplay(path)
+	if err != nil || display == nil || display.Holder != "dev" || display.From != "writer" {
+		t.Fatalf("model display = %+v, err = %v", display, err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var legacy LegacyState
+	if err := json.Unmarshal(raw, &legacy); err != nil {
+		t.Fatal(err)
+	}
+	openings := legacy.Opened["dev"]
+	if legacy.Holder != "dev" || legacy.From != "human" || len(openings) != 1 || openings[0].By != "human" {
+		t.Fatalf("legacy display = %q from %q, openings = %+v", legacy.Holder, legacy.From, openings)
+	}
+}

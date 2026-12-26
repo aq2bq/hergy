@@ -16,7 +16,7 @@ func (t *Instance) RollbackQuestions() []RollbackQuestion {
 		for _, q := range m.waitingQuestions {
 			entry := RollbackQuestion{Member: m.Name, Reply: q.turn.reply}
 			for _, from := range q.Waiting() {
-				entry.Waiting = append(entry.Waiting, from.Name)
+				entry.Waiting = append(entry.Waiting, from.Label())
 			}
 			pending = append(pending, entry)
 		}

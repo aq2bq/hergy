@@ -23,17 +23,16 @@ type question struct {
 	askedAt    time.Time
 	turn       *turn
 	handoffs   []*handoff
-	candidates []*Member
+	candidates []Party
 	state      QuestionState
 }
 
-func (q *question) Waiting() []*Member { return waitingMembers(q.handoffs) }
+func (q *question) Candidates() []Party { return slices.Clone(q.candidates) }
 
-// Answer identifies the named destination for a pending reply.
-type Answer struct {
-	To      *Member
-	Outside bool
-	Nobody  bool
+func (q *question) Waiting() []Party { return waitingParties(q.handoffs) }
+
+func (q *question) choices() []Party {
+	return append(q.Candidates(), FromOutside(Human), NoOne())
 }
 
 var outsideWords = []string{"人間", "human", "外側", "outside"}
@@ -44,38 +43,43 @@ func NamesOutside(word string) bool {
 	return slices.Contains(outsideWords, strings.ToLower(strings.TrimSpace(word)))
 }
 
-// ReadAnswer recognises one candidate or an outside/nobody answer. Alias is
-// an optional name supplied by the input boundary for each candidate.
-func ReadAnswer(text string, candidates []*Member, alias func(*Member) string) Answer {
-	if answer := answerIn(text, candidates, alias); answer != (Answer{}) {
+// readAnswer recognises a single choice, using the final line if the whole
+// reply doesn't identify one.
+func readAnswer(text string, choices []Party) Party {
+	if answer := answerIn(text, choices); answer != (Party{}) {
 		return answer
 	}
 	_, last, multiline := strings.Cut(strings.TrimRight(text, "\n \t"), "\n")
 	if !multiline {
-		return Answer{}
+		return Party{}
 	}
 	lines := strings.Split(last, "\n")
-	return answerIn(lines[len(lines)-1], candidates, alias)
+	return answerIn(lines[len(lines)-1], choices)
 }
 
-func answerIn(text string, candidates []*Member, alias func(*Member) string) Answer {
-	var matches []Answer
+func answerIn(text string, choices []Party) Party {
+	var matches []Party
 	text = strings.ToLower(text)
-	for _, c := range candidates {
-		if namesWord(text, c.Name) || (alias != nil && namesWord(text, alias(c))) {
-			matches = append(matches, Answer{To: c})
+	for _, choice := range choices {
+		if choice.matchesAnswer(text) {
+			matches = append(matches, choice)
 		}
 	}
-	if slices.ContainsFunc(outsideWords, func(word string) bool { return namesWord(text, word) }) {
-		matches = append(matches, Answer{Outside: true})
-	}
-	if slices.ContainsFunc(nobodyWords, func(word string) bool { return namesWord(text, word) }) {
-		matches = append(matches, Answer{Nobody: true})
-	}
 	if len(matches) != 1 {
-		return Answer{}
+		return Party{}
 	}
 	return matches[0]
+}
+
+func (p Party) matchesAnswer(text string) bool {
+	switch p {
+	case FromOutside(Human):
+		return slices.ContainsFunc(outsideWords, func(word string) bool { return namesWord(text, word) })
+	case NoOne():
+		return slices.ContainsFunc(nobodyWords, func(word string) bool { return namesWord(text, word) })
+	default:
+		return namesWord(text, p.Label()) || (p.member != nil && namesWord(text, p.member.answerName))
+	}
 }
 
 func namesWord(text, word string) bool {
@@ -93,13 +97,13 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 		setHandoffs(q.handoffs, Passed)
 		return turnResult{Turn: turn, Outcome: passedOutcome{Waiting: waiting}}
 	}
-	answer := ReadAnswer(turn.reply, q.candidates, func(candidate *Member) string { return candidate.answerName })
+	answer := readAnswer(turn.reply, q.choices())
 	switch {
-	case answer.To != nil:
-		if agent := answer.To.agent; agent != nil && agent.exitSettled {
+	case answer.member != nil:
+		if agent := answer.member.agent; agent != nil && agent.exitSettled {
 			return returnOutside(turn, q.handoffs, waiting, RecipientExited, []string{q.turn.reply})
 		}
-		message := t.deliverAnswer(q, answer.To, at)
+		message := t.deliverAnswer(q, answer.member, at)
 		if message == nil {
 			return returnOutside(turn, q.handoffs, waiting, DeliveryUndelivered, []string{q.turn.reply})
 		}
@@ -107,9 +111,9 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 			return turnResult{Turn: turn, Outcome: answerDeliveredOutcome{Question: q, Waiting: waiting, Message: message, Delivery: delivery}}
 		}
 		return turnResult{Turn: turn, Outcome: answerBoxedOutcome{Question: q, Waiting: waiting, Message: message}}
-	case answer.Outside:
+	case answer == FromOutside(Human):
 		return returnOutside(turn, q.handoffs, waiting, "", []string{q.turn.reply})
-	case answer.Nobody:
+	case answer == NoOne():
 		return returnOutside(turn, q.handoffs, waiting, Nobody, nil)
 	default:
 		q.state = QuestionUnclear
