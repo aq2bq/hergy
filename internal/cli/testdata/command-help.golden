@@ -58,6 +58,7 @@ Options
                                team template name)
   --session <name>             Create a new Rex session with this name and start the team instance
                                in it
+  --parent <team>              Start under a running parent on this Rex server
   --host <name>                Create the --session session on another machine known to Rex
   --resume                     Resume members from the last run of this team instance in the project
   --resume-from <member>=<ID>  Resume this member from the given conversation (<member>=<ID>;
@@ -418,7 +419,7 @@ First steps
   edit team.yaml
   hergy up myteam
 
-hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
     Start a team instance or resume its members
 hergy down [team|worker] [--dry] [--json] [-C <dir>]
     Stop a team instance, or one of its workers
@@ -474,7 +475,7 @@ hergy cheat [--ai]
 == hergy cheat --ai ==
 hergy cheat --ai
 
-  hergy up [template] [--as <team>] [--session <name>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
+  hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
       Start a team instance or resume its members
   hergy down [team|worker] [--dry] [--json] [-C <dir>]
       Stop a team instance, or one of its workers

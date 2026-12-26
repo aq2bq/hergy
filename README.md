@@ -59,6 +59,27 @@ others would start fresh. If no member can resume, the instance stays closed.
 
 When unsure, read `hergy cheat` or `hergy <command> --help`.
 
+## Working across team instances
+
+From a member's pane in `studio`, start the `review` template in another project as a child on the same Rex server.
+
+```sh
+hergy up review -C ../other --as audit --parent studio
+hergy status audit
+hergy transcript audit
+hergy down audit
+```
+
+The child gets a separate Rex session. Use `--session` to choose its label. The
+parent-child relation is set up before the first member prompt, so a child member
+can send work back with `hergy tell @studio "<message>"`.
+
+Use `hergy link audit --parent studio` to link running instances, or
+`hergy link audit --pair design` to connect peers. `hergy tell @audit` reaches
+the first member named by a `human -> member` edge in `audit`'s `turns:`.
+Use `hergy tell @audit/writer "<message>"` to address a specific member.
+Stopping a parent leaves its children running. `hergy down` lists those children.
+
 ## A team template (team.yaml)
 
 ```yaml

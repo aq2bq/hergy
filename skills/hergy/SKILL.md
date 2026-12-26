@@ -9,9 +9,26 @@ Use hergy to choose a team template and read its agreement. Read `hergy cheat --
 
 ## Before you run one
 
-Show the person a dry plan before starting a team instance or applying changes. Keep a starting command in the background and read its output so you can tell the person which pane needs an answer. Do not answer startup questions yourself, send keys, change trust settings, or move the person's focus.
+When a person is directing startup or configuration changes, show them a dry plan before starting a team instance or applying changes. Keep a starting command in the background and read its output so you can tell the person which pane needs an answer. Do not answer startup questions yourself, send keys, change trust settings, or move the person's focus.
 
 Start settings work in the project's `.hergy/`; ask the person before changing `~/.config/hergy/`. Before removing a worktree, check its uncommitted changes and commits not in main. When a document is too long, look for duplicate or unnecessary rules before cutting meaning.
 
 When displaying environment variables, pass one name per `printenv` call.
+
+## Run a child team from your pane
+
+When your task calls for a child team on the same Rex server, use your command
+tool in your own registered pane. For example, from `studio`:
+
+```sh
+hergy up review -C ../other --as audit --parent studio
+hergy status audit
+hergy transcript audit
+hergy down audit
+```
+
+Use `hergy tell @studio "<message>"` to hand work back to the parent.
+A linked team address goes to its entry member. Add a member name, as in
+`@studio/writer`, to send to that member. Run `hergy tell` from your own pane
+so hergy can identify the sender.
 
