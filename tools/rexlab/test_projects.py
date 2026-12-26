@@ -83,3 +83,20 @@ class ProjectsTest(unittest.TestCase):
             member_up(Team(self.lab, "studio"), "claude", "audit", "review", ["--session", "audit"])
         self.assertEqual(self.lab.meta["teams"], ["studio"])
         self.assertEqual(self.lab.meta["projects"], {})
+
+    @patch("lab.doctor")
+    @patch.object(Team, "up", side_effect=RuntimeError("hergy up exited 1"))
+    def test_up_failure_before_registration_releases_the_name(self, up, doctor):
+        with self.assertRaisesRegex(RuntimeError, "hergy up exited 1"):
+            begin(self.lab, None, "audit", project="review")
+        self.assertEqual(self.lab.meta["teams"], ["studio"])
+        self.assertEqual(self.lab.meta["projects"], {})
+
+    def test_trust_choice_repeats_a_key_the_prompt_ignored(self):
+        no, yes = "❯ No, exit\n  Yes, I trust this folder", "  No, exit\n❯ Yes, I trust this folder"
+        keys = []
+        self.lab.key = lambda target, key: keys.append(key)
+        self.lab.screen = lambda target: yes if keys.count("down") == 2 else no
+        with patch("probe.time.sleep"), patch("probe.time.monotonic", side_effect=range(100)):
+            Team(self.lab, "studio").accept("pane", r"❯\s*Yes, I trust this folder", no)
+        self.assertEqual(keys, ["down", "down", "enter"])

@@ -195,10 +195,21 @@ class Team:
             raise RuntimeError(f"unexpected {member} prompt:\n{ACCOUNT.sub('[account]', body)}")
 
     def accept(self, target, selected, body):
-        if not re.search(selected, body):
+        def chosen():
+            return re.search(selected, self.lab.screen(target))
+
+        for last in (False, False, True):
+            if re.search(selected, body):
+                break
+            # A key sent while the prompt is still starting has no effect.
             self.lab.key(target, "down")
-            wait(2, lambda: re.search(selected, self.lab.screen(target)),
-                 lambda: f"could not select known trust choice:\n{ACCOUNT.sub('[account]', self.lab.screen(target))}")
+            try:
+                wait(2, chosen, lambda: "could not select known trust choice:\n" +
+                     ACCOUNT.sub("[account]", self.lab.screen(target)))
+                break
+            except RuntimeError:
+                if last:
+                    raise
         self.lab.key(target, "enter")
 
     def up(self, extra=()):

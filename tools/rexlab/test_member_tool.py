@@ -31,7 +31,7 @@ class MemberToolTest(unittest.TestCase):
         write_json(self.pending, self.job)
 
     def execute(self, member="codex"):
-        return member_tool.execute(self.lab, self.team, member, {"request": self.token})
+        return member_tool.execute(self.lab, self.team, member, {"request_id": self.token})
 
     @patch.object(member_tool, "from_pane", return_value=True)
     @patch.object(member_tool.sp, "run")

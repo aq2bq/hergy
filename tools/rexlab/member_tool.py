@@ -108,9 +108,9 @@ def from_pane(lab, caller):
 
 
 def execute(lab, team, member, arguments):
-    if set(arguments) != {"request"} or member not in MEMBERS:
-        raise RuntimeError("expected only a rexlab request ID")
-    pending, outcome = paths(lab, arguments["request"])
+    if set(arguments) != {"request_id"} or member not in MEMBERS:
+        raise RuntimeError("expected only request_id")
+    pending, outcome = paths(lab, arguments["request_id"])
     job = read(pending)
     if job.get("team") != team.name or job.get("member") != member:
         raise RuntimeError("request is absent or belongs to another member")
@@ -153,8 +153,8 @@ def serve(root, name, member):
         "name": "hergy",
         "description": "Run the single lab hergy command selected by the controller for this request ID.",
         "inputSchema": {
-            "type": "object", "properties": {"request": {"type": "string"}},
-            "required": ["request"], "additionalProperties": False,
+            "type": "object", "properties": {"request_id": {"type": "string"}},
+            "required": ["request_id"], "additionalProperties": False,
         },
     }
     for line in sys.stdin:

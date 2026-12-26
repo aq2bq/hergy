@@ -223,8 +223,7 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
         launch_witness(lab)
     doctor(lab)
     chosen = add_team(lab, team, project)
-    sessions = chosen.up(extra)
-    return up_result(chosen, sessions)
+    return start_team(chosen, lambda: chosen.up(extra))
 
 
 def check_team_slot(lab, name):
@@ -250,8 +249,14 @@ def forget_team(team):
     lab.save()
 
 
-def up_result(team, sessions):
+def start_team(team, start):
     lab = team.lab
+    try:
+        sessions = start()
+    except RuntimeError:
+        if not team.registered.exists():
+            forget_team(team)
+        raise
     return {"lab": lab.root.name, "commit": lab.meta["commit"], "version": lab.meta["version"],
             "server_pid": lab.meta["pid"], "endpoint": lab.endpoint, "team": team.name,
             "sessions": sessions, "evidence": str(lab.log), "project": str(team.project)}
@@ -265,10 +270,13 @@ def member_up(caller, member, name, project, extra):
     doctor(lab)
     target = add_team(lab, name, project)
     target.configure()
-    result = member_tool.request(caller, member, target.up_args(extra), target=target)
-    if result["exit_code"] != 0 and not target.registered.exists():
-        forget_team(target)
-    return {**up_result(target, target.finish_up(result)), "command": result}
+    command = {}
+
+    def start():
+        command.update(member_tool.request(caller, member, target.up_args(extra), target=target))
+        return target.finish_up(command)
+
+    return {**start_team(target, start), "command": command}
 
 
 def member_down(caller, member, name):
