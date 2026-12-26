@@ -10,6 +10,7 @@ import {
   syncAssignURL, saveTemplate, tellDirty, settingsForKind,
 } from './state.js';
 import type { Place } from '../lib/api.js';
+import { profileModelValues } from '../lib/profile-model.js';
 import type { Row } from './types.js';
 
 // ---- the toolbar --------------------------------------------------------
@@ -55,9 +56,7 @@ export function pressSetKind(key: string, kind: string): void {
   const settings = settingsForKind(kind);
   changeDraft(key, (draft) => ({
     ...draft, kind,
-    model: settings.model ? draft.model : undefined,
-    effort: settings.effort ? draft.effort : undefined,
-    fast: settings.fast ? draft.fast : undefined,
+    ...profileModelValues(draft, settings),
   }));
   scheduleCheck(key);
   tellDirty();

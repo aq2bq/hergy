@@ -6,6 +6,7 @@ import { signal, computed } from './preact.js';
 import { resource } from './resource.js';
 import { check as apiCheck, save as apiSave, del as apiDel, problemText, Refusal, type Kind, type Request, type Answer, type RawAnswer, type Schemas } from './api.js';
 import { conflictOf, type Conflict } from './conflict.js';
+import { profileModelKeys, profileModelLabels, type ProfileModel, type ProfileModelField } from './profile-model.js';
 import { roleCheckData, type RoleCheckData } from './role-check.js';
 import { resourceIdentity, type ResourceIdentity, type ResourceKind, type ResourceName } from './resource-identity.js';
 type Field<T> = { key: string; label: string; get: (v: T) => unknown };
@@ -100,13 +101,11 @@ const TEAM_AGREEMENT: Shape<Agreement> = { fields: [
   { key: 'text', label: term('team-template-agreement'), get: (v) => v.text },
 ] };
 
-type ProfileWritten = { name: string; kind: string; model?: string; effort?: string; fast?: boolean; args: string[]; env: { key: string; value: string }[] };
+type ProfileWritten = ProfileModel & { name: string; kind: string; args: string[]; env: { key: string; value: string }[] };
 const PROFILE: Shape<ProfileWritten> = { fields: [
   { key: 'name', label: '名前（保存先のファイルも変わる）', get: (v) => v.name },
   { key: 'kind', label: term('kind'), get: (v) => v.kind },
-  { key: 'model', label: 'モデル', get: (v) => v.model },
-  { key: 'effort', label: '推論の強さ', get: (v) => v.effort },
-  { key: 'fast', label: '高速モード', get: (v) => v.fast },
+  ...profileModelKeys.map((key) => ({ key, label: profileModelLabels[key], get: (v: ProfileWritten) => v[key] })),
   { key: 'args', label: '引数', get: (v) => v.args },
   { key: 'env', label: '環境変数', get: (v) => v.env },
 ] };
@@ -125,16 +124,16 @@ const YAML_TEXT: Shape<YamlWritten> = { fields: [
 // profileFlags is which fields of a profile differ, index by index for args and
 // env, from the same value comparison the change test makes (r-1e9a). The count
 // is the owner's diff.
-type ProfileFlags = { name: boolean; kind: boolean; model: boolean; effort: boolean; fast: boolean; args: boolean[]; env: { key: boolean; value: boolean }[]; count: number };
+type ProfileFlags = Record<ProfileModelField, boolean> & { name: boolean; kind: boolean; args: boolean[]; env: { key: boolean; value: boolean }[]; count: number };
 function profileFlags(saved: ProfileWritten | null, draft: ProfileWritten, readable = true): ProfileFlags {
   const count = diff(PROFILE, saved, draft, readable).length;
-  const out: ProfileFlags = { name: false, kind: false, model: false, effort: false, fast: false, args: [], env: [], count };
+  const modelFlags = Object.fromEntries(profileModelKeys.map(
+    (key) => [key, readable && !same(saved?.[key], draft[key])],
+  )) as Record<ProfileModelField, boolean>;
+  const out: ProfileFlags = { ...modelFlags, name: false, kind: false, args: [], env: [], count };
   if (!readable) return out;
   out.name = !saved || !same(saved.name, draft.name);
   out.kind = !saved || !same(saved.kind, draft.kind);
-  out.model = !same(saved?.model, draft.model);
-  out.effort = !same(saved?.effort, draft.effort);
-  out.fast = !same(saved?.fast, draft.fast);
   draft.args.forEach((arg, i) => { out.args[i] = !saved || i >= saved.args.length || !same(saved.args[i], arg); });
   out.env = draft.env.map((pair, i) => ({
     key: !saved || i >= saved.env.length || !same(saved.env[i].key, pair.key),
@@ -410,12 +409,14 @@ function editing<K extends ResourceKind, D, W>(spec: EditingSpec<K, D, W>, initi
 }
 
 const profileDoc = (d: ReadonlyDeep<ProfileDraft>): ProfileWritten => {
-  const model = d.model?.trim();
-  const effort = d.effort?.trim();
+  const model = Object.fromEntries(profileModelKeys.flatMap((key) => {
+    const raw = d[key];
+    const value = typeof raw === 'string' ? raw.trim() || undefined : raw;
+    return value === undefined ? [] : [[key, value]];
+  }));
   return {
     name: d.name || '', kind: d.kind || '', args: [...(d.args || [])], env: (d.env || []).map((p) => ({ ...p })),
-    ...(model ? { model } : {}), ...(effort ? { effort } : {}),
-    ...(d.fast === undefined ? {} : { fast: d.fast }),
+    ...model,
   };
 };
 export type ProfileEditing = Editing<'profile', ProfileDraft, ProfileDraft> & { readonly flags: { readonly value: ReturnType<typeof profileFlags> } };

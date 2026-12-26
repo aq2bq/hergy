@@ -369,6 +369,17 @@ function term(id, lang = "ja") {
   return terms[id][lang];
 }
 
+// lib/profile-model.ts
+var profileModelLabels = {
+  model: "モデル",
+  effort: "推論の強さ",
+  fast: "高速モード"
+};
+var profileModelKeys = Object.keys(profileModelLabels);
+function profileModelValues(source, support) {
+  return Object.fromEntries(profileModelKeys.map((key) => [key, support && !support[key] ? undefined : source[key]]));
+}
+
 // lib/api.ts
 var token3 = document.querySelector("[data-token]")?.dataset?.token || "";
 var enc = (s) => encodeURIComponent(String(s == null ? "" : s));
@@ -545,9 +556,7 @@ function profileRow(item, isOpen) {
       otherLabel: PLACE_LABEL[other],
       name: doc.name || "",
       kind: doc.kind || "",
-      model: doc.model,
-      effort: doc.effort,
-      fast: doc.fast,
+      ...profileModelValues(doc),
       migrate: doc.migrate,
       args: doc.args || [],
       env: doc.env || [],
@@ -576,9 +585,7 @@ function profileRow(item, isOpen) {
     new: false,
     open: !!isOpen,
     places: names.map((file) => ({ label: PLACE_LABEL[file], state: hidden.indexOf(file) >= 0 ? "shadow" : "on" })),
-    model: s.model,
-    effort: s.effort,
-    fast: s.fast,
+    ...profileModelValues(s),
     args: s.args || "",
     env: s.env || [],
     more: s.more || 0,
@@ -632,4 +639,4 @@ function templateModel2(list) {
   };
 }
 
-export { mark, term, token3, Refusal2, call2, profileModelOptions2, readPromptComparison2, read2, suggestSettingsEdit2, suggestWithCurrentNames2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, profileTuning2, roleModel2, templateModel2 };
+export { mark, term, profileModelLabels, profileModelKeys, profileModelValues, token3, Refusal2, call2, profileModelOptions2, readPromptComparison2, read2, suggestSettingsEdit2, suggestWithCurrentNames2, list2, get2, getTopology2, check2, save2, del2, applyList2, applyCount2, applyMembers2, hqList2, saved2, bases2, problemText2, profileModel2, profileTuning2, roleModel2, templateModel2 };

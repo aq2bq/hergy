@@ -10,7 +10,7 @@
 import {
   movePage,
   installWheel
-} from "../chunk/nav-7m3chgns.js";
+} from "../chunk/nav-q2xpagc0.js";
 import {
   S,
   R,
@@ -24,19 +24,21 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "../chunk/nav-95tqqrdh.js";
+} from "../chunk/nav-56szhnvb.js";
 import {
   term,
+  profileModelLabels,
+  profileModelValues,
   profileModelOptions2,
   suggestWithCurrentNames2,
   problemText2,
   profileModel2,
   profileTuning2
-} from "../chunk/nav-bbw1tvbh.js";
+} from "../chunk/nav-rccadyqj.js";
 import {
   takeDraft2,
   setDirty2
-} from "../chunk/nav-s4bd1gvt.js";
+} from "../chunk/nav-hk6rwgg3.js";
 import {
   ConflictNotice,
   resourceIdentity,
@@ -45,7 +47,7 @@ import {
   editYaml,
   profileFiles,
   YamlTab2
-} from "../chunk/nav-y6h5ahsb.js";
+} from "../chunk/nav-1bkn7rgq.js";
 import {
   rowAddress,
   readOpen2,
@@ -54,15 +56,15 @@ import {
   globalTemplateNotice,
   globalPlaceNotice,
   noTeamTemplates
-} from "../chunk/nav-ekwx5p3a.js";
+} from "../chunk/nav-yjqh8n6j.js";
 import {
   copyGroupOf,
   ProjectView
-} from "../chunk/nav-52jmnxrb.js";
+} from "../chunk/nav-6hcn63xh.js";
 import {
   Field
 } from "../chunk/nav-9htrbyn7.js";
-import"../chunk/nav-0ne5smmv.js";
+import"../chunk/nav-zatgxhfq.js";
 
 // profiles/state.ts
 function mustElement(id) {
@@ -219,9 +221,7 @@ function panelOf(p, group, rowKey, retained) {
     saved: p.saved && identity.name ? {
       name: identity.name,
       kind: p.savedKind,
-      model: p.model,
-      effort: p.effort,
-      fast: p.fast,
+      ...profileModelValues(p),
       migrate: p.migrate,
       args: stringList(p.savedArgs),
       env: envList(p.savedEnv)
@@ -229,9 +229,7 @@ function panelOf(p, group, rowKey, retained) {
     draft: {
       name: p.name || "",
       kind: p.kind || DEFAULT_KIND,
-      model: p.model,
-      effort: p.effort,
-      fast: p.fast,
+      ...profileModelValues(p),
       args: (p.args || []).slice(),
       env: (p.env || []).map((pair) => ({ ...pair }))
     },
@@ -297,9 +295,7 @@ function rowOf(row, index, retained) {
     group: row.group || "",
     kind: row.kind || "",
     kindClass: row.kindClass || "",
-    model: row.model,
-    effort: row.effort,
-    fast: row.fast,
+    ...profileModelValues(row),
     args: row.args || "",
     env: row.env || [],
     more: row.more || 0,
@@ -468,9 +464,7 @@ async function duplicateRow(panel) {
     kind: saved.kind,
     kindClass: classOf(saved.kind),
     mark: "",
-    model: saved.model,
-    effort: saved.effort,
-    fast: saved.fast,
+    ...profileModelValues(saved),
     args: saved.args.join(" "),
     env: saved.env.map((pair) => pair.value),
     more: 0,
@@ -490,9 +484,7 @@ async function duplicateRow(panel) {
       saved: false,
       name,
       kind: saved.kind,
-      model: saved.model,
-      effort: saved.effort,
-      fast: saved.fast,
+      ...profileModelValues(saved),
       args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
       argsJSON: "[]",
@@ -534,9 +526,7 @@ function copyPanel(panel) {
     saved: false,
     name: saved.name,
     kind: saved.kind,
-    model: saved.model,
-    effort: saved.effort,
-    fast: saved.fast,
+    ...profileModelValues(saved),
     args: saved.args.slice(),
     env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
     argsJSON: "[]",
@@ -561,9 +551,7 @@ function copyPanel(panel) {
     kind: saved.kind,
     kindClass: classOf(saved.kind),
     mark: "",
-    model: saved.model,
-    effort: saved.effort,
-    fast: saved.fast,
+    ...profileModelValues(saved),
     args: saved.args.join(" "),
     env: saved.env.map((pair) => pair.value),
     more: 0,
@@ -962,9 +950,7 @@ function pressSetKind(key, kind) {
   changeDraft(key, (draft) => ({
     ...draft,
     kind,
-    model: settings.model ? draft.model : undefined,
-    effort: settings.effort ? draft.effort : undefined,
-    fast: settings.fast ? draft.fast : undefined
+    ...profileModelValues(draft, settings)
   }));
   scheduleCheck(key);
   tellDirty();
@@ -1759,7 +1745,7 @@ function ModelFields({ panel, changed }) {
         children: [
           /* @__PURE__ */ u("label", {
             for: `model-${panel.key}`,
-            children: "モデル"
+            children: profileModelLabels.model
           }),
           /* @__PURE__ */ u("div", {
             children: [
@@ -1802,7 +1788,7 @@ function ModelFields({ panel, changed }) {
         children: [
           /* @__PURE__ */ u("label", {
             for: `effort-${panel.key}`,
-            children: "推論の強さ"
+            children: profileModelLabels.effort
           }),
           /* @__PURE__ */ u("div", {
             children: [
@@ -1849,7 +1835,7 @@ function ModelFields({ panel, changed }) {
         children: [
           /* @__PURE__ */ u("label", {
             for: `fast-${panel.key}`,
-            children: "高速モード"
+            children: profileModelLabels.fast
           }),
           /* @__PURE__ */ u("div", {
             children: [

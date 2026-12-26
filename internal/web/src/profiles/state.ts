@@ -8,6 +8,7 @@ import { term } from '../lib/terms.generated.js';
 import { signal, computed } from '../lib/preact.js';
 import { editProfile, editProfileAssignments, editYaml, profileFiles, type ProfileAssignments, type YamlEditing, type ProfileEditing } from '../lib/editing.js';
 import { resourceIdentity } from '../lib/resource-identity.js';
+import { profileModelValues } from '../lib/profile-model.js';
 import { suggestWithCurrentNames, profileModel, profileModelOptions, list as apiList, type Answer, type Place, type ProfilePanel, type ProfileRow, type Schemas } from '../lib/api.js';
 import { readOpen, rowsFor, writeOpen, rowAddress } from '../lib/address.js';
 import { copyGroupOf } from '../lib/copy';
@@ -208,10 +209,10 @@ function panelOf(p: ProfilePanel, group: string | undefined, rowKey: string, ret
   const identity = identityOf(p.file, group, p.saved ? p.savedName : undefined);
   const editing = retained || editProfile(identity, {
     saved: p.saved && identity.name ? {
-      name: identity.name, kind: p.savedKind, model: p.model, effort: p.effort, fast: p.fast, migrate: p.migrate,
+      name: identity.name, kind: p.savedKind, ...profileModelValues(p), migrate: p.migrate,
       args: stringList(p.savedArgs), env: envList(p.savedEnv),
     } : null,
-    draft: { name: p.name || '', kind: p.kind || DEFAULT_KIND, model: p.model, effort: p.effort, fast: p.fast,
+    draft: { name: p.name || '', kind: p.kind || DEFAULT_KIND, ...profileModelValues(p),
       args: (p.args || []).slice(), env: (p.env || []).map((pair) => ({ ...pair })) },
     hash: p.hash || fileBases.hash(identity), readable: !p.problem, savedLine: p.savedLine,
   });
@@ -245,7 +246,7 @@ function rowOf(row: ProfileRow & { group?: string }, index: number, retained?: P
     group: row.group || '',
     kind: row.kind || '',
     kindClass: row.kindClass || '',
-    model: row.model, effort: row.effort, fast: row.fast,
+    ...profileModelValues(row),
     args: row.args || '',
     env: row.env || [],
     more: row.more || 0,
@@ -422,12 +423,12 @@ export async function duplicateRow(panel: Panel): Promise<Row | null> {
   if (at < 0) return null;
   const row: Row = {
     key: newKey(), name: name, group: panel.group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
-    model: saved.model, effort: saved.effort, fast: saved.fast,
+    ...profileModelValues(saved),
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true,
     panels: [panelOf({
       file: panel.file, label: labelOf(panel.file), otherLabel: labelOf(otherOf(panel.file)), path: pathFor(panel.file, panel.group),
-      saved: false, name: name, kind: saved.kind, model: saved.model, effort: saved.effort, fast: saved.fast, args: saved.args.slice(),
+      saved: false, name: name, kind: saved.kind, ...profileModelValues(saved), args: saved.args.slice(),
       env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
       argsJSON: '[]', envJSON: '[]', savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]',
       hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
@@ -454,7 +455,7 @@ export function copyPanel(panel: Panel): Panel | null {
   const group = copyGroupOf(file, panel.group, CURRENT);
   const fresh = panelOf({
     file, label: labelOf(file), otherLabel: labelOf(panel.file), path: pathFor(file, group),
-    saved: false, name: saved.name, kind: saved.kind, model: saved.model, effort: saved.effort, fast: saved.fast, args: saved.args.slice(),
+    saved: false, name: saved.name, kind: saved.kind, ...profileModelValues(saved), args: saved.args.slice(),
     env: saved.env.map((pair) => ({ key: pair.key, value: pair.value })),
     argsJSON: '[]', envJSON: '[]', savedName: '', savedKind: '', savedArgs: '[]', savedEnv: '[]',
     hash: '', users: 0, rename_targets: 0, err: 0, warn: 0,
@@ -462,7 +463,7 @@ export function copyPanel(panel: Panel): Panel | null {
   }, group, panel.rowKey);
   const row: Row = {
     key: newKey(), name: '', group, kind: saved.kind, kindClass: classOf(saved.kind), mark: '',
-    model: saved.model, effort: saved.effort, fast: saved.fast,
+    ...profileModelValues(saved),
     args: saved.args.join(' '), env: saved.env.map((pair) => pair.value), more: 0, users: 0, roles: '', err: 0, warn: 0,
     chips: [], places: [], isNew: true, open: true, panels: [fresh],
   };

@@ -19,19 +19,21 @@ import {
 import {
   dangerAttrs,
   runDanger
-} from "./nav-95tqqrdh.js";
+} from "./nav-56szhnvb.js";
 import {
   term,
+  profileModelLabels,
+  profileModelKeys,
   Refusal2,
   check2,
   save2,
   del2,
   saved2,
   problemText2
-} from "./nav-bbw1tvbh.js";
+} from "./nav-rccadyqj.js";
 import {
   resource
-} from "./nav-0ne5smmv.js";
+} from "./nav-zatgxhfq.js";
 
 // lib/conflict.tsx
 var str = (v) => typeof v === "string" ? v : "";
@@ -349,9 +351,7 @@ var TEAM_AGREEMENT = { fields: [
 var PROFILE = { fields: [
   { key: "name", label: "名前（保存先のファイルも変わる）", get: (v) => v.name },
   { key: "kind", label: term("kind"), get: (v) => v.kind },
-  { key: "model", label: "モデル", get: (v) => v.model },
-  { key: "effort", label: "推論の強さ", get: (v) => v.effort },
-  { key: "fast", label: "高速モード", get: (v) => v.fast },
+  ...profileModelKeys.map((key) => ({ key, label: profileModelLabels[key], get: (v) => v[key] })),
   { key: "args", label: "引数", get: (v) => v.args },
   { key: "env", label: "環境変数", get: (v) => v.env }
 ] };
@@ -363,14 +363,12 @@ var YAML_TEXT = { fields: [
 ] };
 function profileFlags(saved, draft, readable = true) {
   const count = diff(PROFILE, saved, draft, readable).length;
-  const out = { name: false, kind: false, model: false, effort: false, fast: false, args: [], env: [], count };
+  const modelFlags = Object.fromEntries(profileModelKeys.map((key) => [key, readable && !same(saved?.[key], draft[key])]));
+  const out = { ...modelFlags, name: false, kind: false, args: [], env: [], count };
   if (!readable)
     return out;
   out.name = !saved || !same(saved.name, draft.name);
   out.kind = !saved || !same(saved.kind, draft.kind);
-  out.model = !same(saved?.model, draft.model);
-  out.effort = !same(saved?.effort, draft.effort);
-  out.fast = !same(saved?.fast, draft.fast);
   draft.args.forEach((arg, i) => {
     out.args[i] = !saved || i >= saved.args.length || !same(saved.args[i], arg);
   });
@@ -668,16 +666,17 @@ function editing(spec, initial) {
   };
 }
 var profileDoc = (d) => {
-  const model = d.model?.trim();
-  const effort = d.effort?.trim();
+  const model = Object.fromEntries(profileModelKeys.flatMap((key) => {
+    const raw = d[key];
+    const value = typeof raw === "string" ? raw.trim() || undefined : raw;
+    return value === undefined ? [] : [[key, value]];
+  }));
   return {
     name: d.name || "",
     kind: d.kind || "",
     args: [...d.args || []],
     env: (d.env || []).map((p) => ({ ...p })),
-    ...model ? { model } : {},
-    ...effort ? { effort } : {},
-    ...d.fast === undefined ? {} : { fast: d.fast }
+    ...model
   };
 };
 function editProfile(identity, initial) {

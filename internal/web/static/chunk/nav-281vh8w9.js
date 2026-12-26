@@ -20,7 +20,7 @@ import {
   mark,
   term,
   problemText2
-} from "./nav-bbw1tvbh.js";
+} from "./nav-rccadyqj.js";
 import {
   Field
 } from "./nav-9htrbyn7.js";
