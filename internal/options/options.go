@@ -170,12 +170,16 @@ func Read(argv []string) Invocation {
 	switch argv[0] {
 	case "help", "-h", "--help":
 		result.command = &Help{}
-	case "version", "--version":
-		result.command = &Version{}
 	default:
-		reader.spec = specNamed(argv[0])
+		name := argv[0]
+		if name == "--version" {
+			name = "version"
+		}
+		reader.spec = specNamed(name)
 		if reader.spec == nil {
 			result.err = problem("error.unknown_command", argv[0])
+		} else if reader.spec.Bare {
+			result.command, result.err = reader.spec.input(arguments{})
 		}
 	}
 	result.first.observe(argv[0])

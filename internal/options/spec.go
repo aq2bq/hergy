@@ -41,6 +41,7 @@ type Spec struct {
 	// than the table lists.
 	Variadic bool
 
+	flagRules []flagRule
 	input     func(arguments) (Command, error)
 	layerHint string
 }
@@ -69,8 +70,9 @@ const projectsAdd = "add"
 var specs = []Spec{
 	upSpec(),
 	commandSpec[Down](Spec{
-		Name:    "down",
-		Summary: words.Label("down.summary"),
+		flagRules: []flagRule{jsonRequiresDryRun},
+		Name:      "down",
+		Summary:   words.Label("down.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.team-or-worker"), Optional: true,
 			Desc: words.Label("argument.down-target"),
@@ -100,8 +102,9 @@ var specs = []Spec{
 		toggle(flagJSON, words.Sentences("flag.json.transcript"), func(o *Transcript) *bool { return &o.JSON }),
 	),
 	commandSpec[Refresh](Spec{
-		Name:    "refresh",
-		Summary: words.Label("refresh.summary"),
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "refresh",
+		Summary:   words.Label("refresh.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.member"), Or: flagAll,
 			Desc: words.Label("argument.refresh-member"),
@@ -118,8 +121,9 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Refresh) *string { return &o.Dir }),
 	),
 	commandSpec[Reprompt](Spec{
-		Name:    "reprompt",
-		Summary: words.Label("reprompt.summary"),
+		flagRules: []flagRule{jsonRequiresDryRun},
+		Name:      "reprompt",
+		Summary:   words.Label("reprompt.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.member"), Or: flagAll,
 			Desc: words.Label("argument.reprompt-member"),
@@ -132,7 +136,8 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Reprompt) *string { return &o.Dir }),
 	),
 	commandSpec[Apply](Spec{
-		Name: "apply", Variadic: true,
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "apply", Variadic: true,
 		Summary: words.Label("apply.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.member"), Optional: true,
@@ -206,8 +211,9 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Tell) *string { return &o.Dir }),
 	),
 	commandSpec[Hire](Spec{
-		Name:    "hire",
-		Summary: words.Label("hire.summary"),
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "hire",
+		Summary:   words.Label("hire.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.name"),
 			Desc: words.Label("argument.hire-name"),
@@ -295,8 +301,9 @@ var specs = []Spec{
 		word(flagDir, descDir, func(o *Validate) *string { return &o.Dir }),
 	),
 	commandSpec[Serve](Spec{
-		Name:    "serve",
-		Summary: words.Label("serve.summary"),
+		flagRules: []flagRule{listenerPortRange},
+		Name:      "serve",
+		Summary:   words.Label("serve.summary"),
 	}, nil, func(o *Serve, args arguments) error {
 		if !args.has(flagPort) {
 			o.Port = DefaultPort

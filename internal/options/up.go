@@ -32,8 +32,9 @@ var (
 
 func upSpec() Spec {
 	return commandSpec[Up](Spec{
-		Name:    "up",
-		Summary: words.Label("up.summary"),
+		flagRules: []flagRule{startupTimeoutRange, jsonRequiresDryRun},
+		Name:      "up",
+		Summary:   words.Label("up.summary"),
 		Args: []Arg{{
 			Name: words.Label("argument.template"), Optional: true,
 			Desc: words.Label("argument.up-template"),

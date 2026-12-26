@@ -23,13 +23,32 @@ func (s Spec) validateFlags(args arguments) error {
 			return problem("error.flag_not_allowed", flag.Name, s.Name)
 		}
 	}
+	for _, rule := range s.flagRules {
+		if err := rule(args); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type flagRule func(arguments) error
+
+func startupTimeoutRange(args arguments) error {
 	if value, present := args.last[flagTimeout]; present && !staffing.AllowsStartupTimeout(value.number) {
 		return problem("error.timeout_range", minTimeoutMS, maxTimeoutMS)
 	}
+	return nil
+}
+
+func listenerPortRange(args arguments) error {
 	if port := args.last[flagPort].number; port < 0 || port > maxPort {
 		return problem("error.port_range", maxPort)
 	}
-	if args.has(flagJSON) && s.accepts(flagDry) && !args.has(flagDry) {
+	return nil
+}
+
+func jsonRequiresDryRun(args arguments) error {
+	if args.has(flagJSON) && !args.has(flagDry) {
 		return problem("error.json_needs_dry")
 	}
 	return nil
