@@ -120,7 +120,7 @@ type ReplacementApproval struct {
 // conversation after Staffing issues a request for the current agent.
 func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, request staffing.ReplacementRequest, pane PaneObservation, check staffing.ConversationCheck, registered staffing.ConversationRef) ReplacementApproval {
 	p := r.Members[claim.Member()]
-	if !request.Valid() || request.Agent() != claim.agent || !check.Stored() || p.Kind != Restarting ||
+	if !request.Valid() || request.Agent() != claim.agent || !check.Stored() || !inPhase[RestartingPhase](p) ||
 		p.Try != claim.phase.Try+1 || p.Previous != claim.agent.ID || p.Agent != claim.agent ||
 		current.Ref != claim.agent || !claim.pane.valid() || pane != claim.pane.observed ||
 		pane.Pane != claim.agent.Pane || p.Conversation != check.Ref() {
@@ -191,13 +191,15 @@ func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) Re
 // AcceptReplacement records the invocation whose ready report we are waiting for.
 func (r *Record) AcceptReplacement(claim Request, result staffing.ReplacementResult) bool {
 	p := r.Members[claim.Member()]
-	if !result.Valid() || p.Kind != Restarting || p.Try != claim.phase.Try+1 ||
+	restart, restarting := p.State.(RestartingPhase)
+	if !result.Valid() || !restarting || p.Try != claim.phase.Try+1 ||
 		p.Previous != claim.agent.ID || result.Current().Member != claim.agent.Member ||
 		result.Replacement().Previous.ID != claim.agent.ID ||
 		result.Replacement().Previous.Pane != claim.agent.Pane {
 		return false
 	}
-	p.AwaitingReport = result.Current()
+	restart.AwaitingReport = result.Current()
+	p.State = restart
 	r.Members[claim.Member()] = p
 	delete(r.shellChecks, claim.agent)
 	return true

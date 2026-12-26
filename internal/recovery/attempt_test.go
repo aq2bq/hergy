@@ -55,7 +55,7 @@ func TestUnreadablePaneConsumesOnlyAClaimableAttempt(t *testing.T) {
 		t.Fatal("failed observation did not consume a try")
 	}
 	phase := record.Members[req.Member()]
-	if phase.Kind != Checking || phase.Try != 1 || record.RestartInProgress() {
+	if !inPhase[CheckingPhase](phase) || phase.Try != 1 || record.RestartInProgress() {
 		t.Fatalf("after read failure: %+v", phase)
 	}
 	if record.ObservationFailed(*req, now) || !reflect.DeepEqual(record.Members[req.Member()], phase) {
@@ -76,8 +76,8 @@ func TestReviewConversationSkipsStorageUntilAResumableConversationIsKnown(t *tes
 		record, _, claim, _, _ := recoveryApprovalFixture(t, Exited)
 		got := record.ReviewConversation(claim, tc.selected, tc.resumable)
 		phase := record.Members[claim.Member()]
-		if got != tc.want || got && phase.Kind != Restarting ||
-			!got && (phase.Kind != NeedsPerson || phase.On != NoConversation || phase.Conversation != tc.selected || phase.Try != 1) {
+		if got != tc.want || got && !inPhase[RestartingPhase](phase) ||
+			!got && (!inPhase[NeedsPersonPhase](phase) || phase.On != NoConversation || phase.Conversation != tc.selected || phase.Try != 1) {
 			t.Fatalf("%+v: read storage=%v, phase=%+v", tc, got, phase)
 		}
 	}
@@ -101,7 +101,7 @@ func TestPlacementCompletionFollowsTheAcceptedInvocation(t *testing.T) {
 			got := record.CompletePlacement(claim, result, tc.cause, now)
 			phase := record.Members[claim.Member()]
 			if !got.Save || got.Announce != tc.wantAnnounce || !errors.Is(got.Err, tc.cause) ||
-				phase.AwaitingReport != result.Current() || !record.RestartInProgress() {
+				phase.awaitingReport() != result.Current() || !record.RestartInProgress() {
 				t.Fatalf("completion=%+v phase=%+v", got, phase)
 			}
 		})
@@ -113,14 +113,14 @@ func TestPlacementCompletionFollowsTheAcceptedInvocation(t *testing.T) {
 		want     Phase
 		wantErr  error
 	}{
-		{"transport failure", Exited, failure, Phase{Kind: Checking, Try: 1}, failure},
-		{"changed live pane", Live, ErrPaneChanged, Phase{Kind: Waiting, On: RecentInput}, nil},
+		{"transport failure", Exited, failure, Phase{State: CheckingPhase{}, Try: 1}, failure},
+		{"changed live pane", Live, ErrPaneChanged, Phase{State: WaitingPhase{}, On: RecentInput}, nil},
 	} {
 		t.Run(tf.label, func(t *testing.T) {
 			record, _, claim, _, now := recoveryApprovalFixture(t, tf.presence)
 			got := record.CompletePlacement(claim, staffing.ReplacementResult{}, tf.cause, now)
 			phase := record.Members[claim.Member()]
-			if !got.Save || got.Announce || !errors.Is(got.Err, tf.wantErr) || phase.Kind != tf.want.Kind ||
+			if !got.Save || got.Announce || !errors.Is(got.Err, tf.wantErr) || reflect.TypeOf(phase.State) != reflect.TypeOf(tf.want.State) ||
 				phase.Try != tf.want.Try || phase.On != tf.want.On || record.RestartInProgress() {
 				t.Fatalf("completion=%+v phase=%+v", got, phase)
 			}

@@ -166,7 +166,7 @@ func TestRecoveryReloadPreservesClaimAcrossWriterSwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	phase := record.Members["lead"]
-	if phase.Kind != recovery.Restarting || phase.Try != 1 || phase.Previous != "old" || phase.AwaitingReport.ID != "" {
+	if state, ok := phase.State.(recovery.RestartingPhase); !ok || phase.Try != 1 || phase.Previous != "old" || state.AwaitingReport.ID != "" {
 		t.Fatalf("legacy rewrite lost the claim or made up its result: %+v", phase)
 	}
 	if claimed, err := writeModel(path, observation{33, "second", "new", "live", "idle", false}); err != nil || claimed {
@@ -175,7 +175,8 @@ func TestRecoveryReloadPreservesClaimAcrossWriterSwitches(t *testing.T) {
 	if err := statefile.Load(path, &record); err != nil {
 		t.Fatal(err)
 	}
-	if got := record.Members["lead"]; got.Kind != recovery.Settled || got.Outcome != "" {
+	got := record.Members["lead"]
+	if state, ok := got.State.(recovery.SettledPhase); !ok || state.Outcome != "" {
 		t.Fatalf("the registered ready invocation did not settle the claim without inventing the close result: %+v", got)
 	}
 }

@@ -26,19 +26,19 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 		}
 	}
 	for _, tc := range []struct {
-		kind recovery.Kind
-		on   recovery.Reason
-		want string
+		state recovery.PhaseState
+		on    recovery.Reason
+		want  string
 	}{
-		{"", "", `null`},
-		{recovery.Settled, "", `null`},
-		{recovery.Ended, "", `null`},
-		{recovery.Checking, "", `{"phase":"checking"}`},
-		{recovery.Waiting, "", `{"phase":"waiting"}`},
-		{recovery.Restarting, "", `{"phase":"restarting"}`},
-		{recovery.NeedsPerson, recovery.NoConversation, `{"phase":"needs-person","reason":"no-session"}`},
+		{nil, "", `null`},
+		{recovery.SettledPhase{}, "", `null`},
+		{recovery.EndedPhase{}, "", `null`},
+		{recovery.CheckingPhase{}, "", `{"phase":"checking"}`},
+		{recovery.WaitingPhase{}, "", `{"phase":"waiting"}`},
+		{recovery.RestartingPhase{}, "", `{"phase":"restarting"}`},
+		{recovery.NeedsPersonPhase{}, recovery.NoConversation, `{"phase":"needs-person","reason":"no-session"}`},
 	} {
-		check(t, recovery.Phase{Kind: tc.kind, On: tc.on}, tc.want)
+		check(t, recovery.Phase{State: tc.state, On: tc.on}, tc.want)
 	}
 	for _, tc := range []struct {
 		reason recovery.Reason
@@ -62,7 +62,7 @@ func TestStatusRecoveryKeepsPhaseAndReasonJSON(t *testing.T) {
 		if tc.wire != "" {
 			want = `{"phase":"waiting","reason":"` + tc.wire + `","session_id":"native-id"}`
 		}
-		check(t, recovery.Phase{Kind: recovery.Waiting, On: tc.reason, Conversation: "native-id"}, want)
+		check(t, recovery.Phase{State: recovery.WaitingPhase{}, On: tc.reason, Conversation: "native-id"}, want)
 	}
 }
 

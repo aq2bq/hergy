@@ -48,14 +48,14 @@ func recoveryWaitingText(reason recovery.Reason) string {
 //hergy:observation-projection Renders a recovery phase and its saved reason.
 func RecoveryPhaseText(p recovery.Phase, disposition recovery.RecipientDisposition) string {
 	var text string
-	switch p.Kind {
-	case recovery.Settled, recovery.Ended:
+	switch p.State.(type) {
+	case recovery.SettledPhase, recovery.EndedPhase, recovery.UnknownPhase, nil:
 		return ""
-	case recovery.Checking:
+	case recovery.CheckingPhase:
 		text = i18n.T("status.recovery_checking")
-	case recovery.Restarting:
+	case recovery.RestartingPhase:
 		text = i18n.Tf("status.recovery_restarting", p.Try, recovery.MaxTries)
-	case recovery.Waiting:
+	case recovery.WaitingPhase:
 		if p.On == recovery.Question {
 			return words.TermWaitingForPermission.Text(i18n.English)
 		}
@@ -64,7 +64,7 @@ func RecoveryPhaseText(p recovery.Phase, disposition recovery.RecipientDispositi
 			key = "status.recovery_checking"
 		}
 		text = i18n.T(key)
-	case recovery.NeedsPerson:
+	case recovery.NeedsPersonPhase:
 		if p.On == recovery.MissingConversation {
 			text = i18n.Tf("status.recovery_missing_session", p.Conversation)
 			if len(p.Alternatives) > 0 {

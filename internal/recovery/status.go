@@ -16,17 +16,17 @@ func (p Phase) MissedEveryReport() bool {
 
 // reportable identifies phases that have a recovery message.
 func (p Phase) reportable() bool {
-	switch p.Kind {
-	case Checking, Waiting, Restarting:
+	switch p.State.(type) {
+	case CheckingPhase, WaitingPhase, RestartingPhase:
 		return true
-	case NeedsPerson:
+	case NeedsPersonPhase:
 		switch p.On {
 		case MissingConversation, NoConversation, AttemptsExhausted, CannotTellIdle, NoObservation:
 			return true
 		default:
 			return false
 		}
-	case Settled, Ended:
+	case SettledPhase, EndedPhase, UnknownPhase, nil:
 	}
 	return false
 }
@@ -54,13 +54,13 @@ func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.
 	for _, label := range slices.Sorted(maps.Keys(r.Members)) {
 		old, current := previous.Members[label], r.Members[label]
 		switch {
-		case current.Kind == Settled && old.reportable():
+		case inPhase[SettledPhase](current) && old.reportable():
 			since := r.Since
 			if since.IsZero() {
 				since = old.Since
 			}
 			changes = append(changes, Change{Member: label, Back: true, Elapsed: at.Sub(since)})
-		case current.Kind != Restarting && current.reportable():
+		case !inPhase[RestartingPhase](current) && current.reportable():
 			changes = append(changes, Change{Member: label, Previous: old, Current: current,
 				PreviousDisposition: previous.RecipientDisposition(previous.Instance, old.Agent, func() Presence { return before[old.Agent] }),
 				CurrentDisposition:  r.RecipientDisposition(r.Instance, current.Agent, func() Presence { return now[current.Agent] }),

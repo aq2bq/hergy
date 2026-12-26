@@ -15,18 +15,18 @@ func TestRecoveryTellAndExitUseTheSameDecisionForAnExitedAgent(t *testing.T) {
 		t.Fatal("Staffing did not recognize the fixture invocation")
 	}
 	for _, tc := range []struct {
-		phase Kind
+		phase PhaseState
 		waits bool
 	}{
-		{Checking, true},
-		{Waiting, true},
-		{Restarting, true},
-		{Ended, false},
-		{NeedsPerson, false},
+		{CheckingPhase{}, true},
+		{WaitingPhase{}, true},
+		{RestartingPhase{}, true},
+		{EndedPhase{}, false},
+		{NeedsPersonPhase{}, false},
 	} {
-		t.Run(string(tc.phase), func(t *testing.T) {
+		t.Run(recoveryPhaseName(tc.phase), func(t *testing.T) {
 			record := Record{Generation: ref.Member.Launch, Instance: "current",
-				Members: map[string]Phase{ref.Member.Name: {Kind: tc.phase, Agent: ref}}}
+				Members: map[string]Phase{ref.Member.Name: {State: tc.phase, Agent: ref}}}
 			tell := record.RecipientDisposition(record.Instance, ref, func() Presence { return Exited })
 			disposition, issued := record.ExitDisposition(exit)
 			if !issued || disposition.Agent() != ref {
@@ -43,7 +43,7 @@ func TestRecoveryTellAndExitUseTheSameDecisionForAnExitedAgent(t *testing.T) {
 func TestRecoveryNeedsHelpDistinguishesLiveExitedAndUnknownRecipients(t *testing.T) {
 	ref := testAgent("original")
 	record := Record{Generation: ref.Member.Launch, Instance: "current",
-		Members: map[string]Phase{ref.Member.Name: {Kind: NeedsPerson, Agent: ref}}}
+		Members: map[string]Phase{ref.Member.Name: {State: NeedsPersonPhase{}, Agent: ref}}}
 	live := record.RecipientDisposition(record.Instance, ref, func() Presence { return Live })
 	if !live.Valid() || live.Agent() != ref || !live.WaitingForPerson() {
 		t.Fatalf("live needs-person decision = %+v", live)
@@ -71,7 +71,7 @@ func TestRecoveryNeedsHelpDistinguishesLiveExitedAndUnknownRecipients(t *testing
 	}
 
 	starting := record.Members[ref.Member.Name]
-	starting.Kind, starting.AwaitingReport = Restarting, otherInvocation
+	starting.State = RestartingPhase{AwaitingReport: otherInvocation}
 	record.Members[ref.Member.Name] = starting
 	if got := record.RecipientDisposition(record.Instance, otherInvocation, nil); !got.ReplacementPending() || got.Agent() != otherInvocation {
 		t.Fatalf("replacement awaiting a report = %+v", got)
@@ -82,7 +82,7 @@ func TestRecoveryNeedsHelpDistinguishesLiveExitedAndUnknownRecipients(t *testing
 func TestRecipientDispositionRejectsAnotherLaunchEvenWithoutSavedAgent(t *testing.T) {
 	current := testAgent("original")
 	record := Record{Generation: current.Member.Launch, Instance: "current",
-		Members: map[string]Phase{current.Member.Name: {Kind: Waiting}}}
+		Members: map[string]Phase{current.Member.Name: {State: WaitingPhase{}}}}
 	if got := record.RecipientDisposition(record.Instance, current, nil); !got.ReplacementPending() || got.Agent() != current {
 		t.Fatalf("same launch decision = %+v", got)
 	}
@@ -106,12 +106,12 @@ func TestRestoreHeldTellRetainsTheOriginalHold(t *testing.T) {
 func TestRecipientDispositionAfterServerChanges(t *testing.T) {
 	ref := testAgent("original")
 	for _, tc := range []struct {
-		phase Kind
+		phase PhaseState
 		hold  bool
-	}{{NeedsPerson, true}, {Ended, false}} {
-		t.Run(string(tc.phase), func(t *testing.T) {
+	}{{NeedsPersonPhase{}, true}, {EndedPhase{}, false}} {
+		t.Run(recoveryPhaseName(tc.phase), func(t *testing.T) {
 			record := Record{Generation: ref.Member.Launch, Instance: "original",
-				Members: map[string]Phase{ref.Member.Name: {Kind: tc.phase, Agent: ref}}}
+				Members: map[string]Phase{ref.Member.Name: {State: tc.phase, Agent: ref}}}
 			got := record.RecipientDisposition("replacement", ref, func() Presence {
 				t.Fatal("a previous server's phase does not need a pane read")
 				return Unavailable
@@ -127,7 +127,7 @@ func TestRecipientDispositionAfterServerChanges(t *testing.T) {
 func TestRecipientNeedingHelpDoesNotDecideWithoutPaneEvidence(t *testing.T) {
 	ref := testAgent("original")
 	record := Record{Generation: ref.Member.Launch, Instance: "current",
-		Members: map[string]Phase{ref.Member.Name: {Kind: NeedsPerson, Agent: ref}}}
+		Members: map[string]Phase{ref.Member.Name: {State: NeedsPersonPhase{}, Agent: ref}}}
 	if got := record.RecipientDisposition(record.Instance, ref, nil); got != (RecipientDisposition{}) {
 		t.Fatalf("recipient without a pane observation = %+v", got)
 	}

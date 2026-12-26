@@ -67,7 +67,7 @@ func TestStatusRecoveryPrefersTheRecordedConversation(t *testing.T) {
 	}
 	for conversation, want := range map[staffing.ConversationRef]string{"": "reported-id", "recovery-id": "recovery-id"} {
 		record := recovery.Record{Members: map[string]recovery.Phase{
-			"demo-lead": {Kind: recovery.Waiting, Conversation: conversation, Since: now},
+			"demo-lead": {State: recovery.WaitingPhase{}, Conversation: conversation, Since: now},
 		}}
 		got := projectTestStatusRecovery("", false, record, run)
 		if got.Recovery == nil || got.Recovery.SessionID != want {

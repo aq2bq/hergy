@@ -3,24 +3,26 @@ package display
 import "github.com/aq2bq/hergy/internal/recovery"
 
 // RecoveryPhaseValue projects a phase to the status JSON value.
-func RecoveryPhaseValue(kind recovery.Kind) string {
-	switch kind {
-	case recovery.Settled:
+func RecoveryPhaseValue(state recovery.PhaseState) string {
+	switch phase := state.(type) {
+	case recovery.SettledPhase:
 		return "settled"
-	case recovery.Ended:
+	case recovery.EndedPhase:
 		return "ended"
-	case recovery.Checking:
+	case recovery.CheckingPhase:
 		return "checking"
-	case recovery.Waiting:
+	case recovery.WaitingPhase:
 		return "waiting"
-	case recovery.Restarting:
+	case recovery.RestartingPhase:
 		return "restarting"
-	case recovery.NeedsPerson:
+	case recovery.NeedsPersonPhase:
 		return "needs-person"
-	default:
-		// Preserve the spelling of an unrecognized saved phase.
-		return string(kind)
+	case recovery.UnknownPhase:
+		return phase.Name
+	case nil:
+		return ""
 	}
+	return ""
 }
 
 // RecoveryReasonValue projects a reason to the status JSON value.

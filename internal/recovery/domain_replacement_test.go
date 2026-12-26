@@ -184,12 +184,12 @@ func TestRetainedReplacementWaitsForTheNewInvocationReport(t *testing.T) {
 			for _, observed := range []staffing.AgentRef{claim.Agent(), wrongPane} {
 				record.Step(record.Generation, record.Instance, now.Add(time.Second), []Observation{{Agent: observed, Presence: Live, Report: ReadyReport}})
 				p := record.Members[claim.Member()]
-				if p.Kind != Restarting || p.AwaitingReport != result.Current() {
+				if !inPhase[RestartingPhase](p) || p.awaitingReport() != result.Current() {
 					t.Fatalf("unrelated readiness changed recovery: %+v", p)
 				}
 			}
 			record.Step(record.Generation, record.Instance, now.Add(2*time.Second), []Observation{{Agent: result.Current(), Presence: Live, Report: ReadyReport}})
-			if p := record.Members[claim.Member()]; p.Kind != Settled || p.Outcome != Recovered || p.Agent != result.Current() {
+			if p := record.Members[claim.Member()]; !inPhase[SettledPhase](p) || p.outcome() != Recovered || p.Agent != result.Current() {
 				t.Fatalf("replacement report did not settle recovery: %+v", p)
 			}
 		})
@@ -246,7 +246,7 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 		if record.AcceptReplacement(claim, result) {
 			t.Fatal("accepted a result with a different recorded previous invocation")
 		}
-		if p := record.Members[claim.Member()]; p.AwaitingReport != original.AwaitingReport {
+		if p := record.Members[claim.Member()]; p.awaitingReport() != original.awaitingReport() {
 			t.Fatalf("rejected result changed the invocation awaiting a report: %+v", p)
 		}
 
@@ -254,7 +254,7 @@ func TestReplacementMustMatchTheRecordedPreviousInvocation(t *testing.T) {
 		if !record.AcceptReplacement(claim, result) {
 			t.Fatal("rejected a result with a matching recorded previous invocation")
 		}
-		if p := record.Members[claim.Member()]; p.AwaitingReport != result.Current() {
+		if p := record.Members[claim.Member()]; p.awaitingReport() != result.Current() {
 			t.Fatalf("did not wait for the replacement invocation: %+v", p)
 		}
 	})
@@ -279,12 +279,12 @@ func TestChangedPaneUsesTheAttemptBudgetOnlyForShellAndExited(t *testing.T) {
 			decision := record.ReplacementFailed(claim, failure, now)
 			p := record.Members[claim.Member()]
 			if tc.presence == Live {
-				if decision != ReplacementCanceled || p.Kind != Waiting || p.On != RecentInput || !p.RestingSince.IsZero() || p.Try != 0 || len(record.Restarts) != 0 {
+				if decision != ReplacementCanceled || !inPhase[WaitingPhase](p) || p.On != RecentInput || !p.RestingSince.IsZero() || p.Try != 0 || len(record.Restarts) != 0 {
 					t.Fatalf("changed live pane spent a try or kept rest evidence: %+v, restarts = %v", p, record.Restarts)
 				}
 				return
 			}
-			if decision != ReplacementRetry || p.Kind != Checking || p.Try != 1 || len(record.Restarts) != 1 {
+			if decision != ReplacementRetry || !inPhase[CheckingPhase](p) || p.Try != 1 || len(record.Restarts) != 1 {
 				t.Fatalf("changed non-live pane did not use retry: %+v, restarts = %v", p, record.Restarts)
 			}
 			observed := []Observation{{Agent: claim.Agent(), Presence: tc.presence}}

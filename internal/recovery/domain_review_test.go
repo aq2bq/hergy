@@ -1,6 +1,7 @@
 package recovery
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"testing"
@@ -40,7 +41,7 @@ func TestPermissionQuestionBreaksRestAndKeepsMessagesHeld(t *testing.T) {
 	o.Report = PermissionReport
 	now := start.Add(RestingGrace - time.Second)
 	offer := r.Step(agent.Member.Launch, "new", now, []Observation{o})
-	if p := r.Members[o.Member()]; offer != nil || p.Kind != Waiting || p.On != Question || !p.RestingSince.IsZero() {
+	if p := r.Members[o.Member()]; offer != nil || !inPhase[WaitingPhase](p) || p.On != Question || !p.RestingSince.IsZero() {
 		t.Fatalf("question gave offer %+v and phase %+v", offer, p)
 	}
 	if !r.RecipientDisposition("new", agent, nil).ReplacementPending() {
@@ -68,7 +69,7 @@ func TestRexRestoreKeepsTheRegisteredInvocation(t *testing.T) {
 	r.Step(agent.Member.Launch, "new", start, []Observation{o})
 	o.Report = ReadyReport
 	offer := r.Step(agent.Member.Launch, "new", start.Add(time.Second), []Observation{o})
-	if p := r.Members[o.Member()]; offer != nil || p.Kind != Settled || p.Outcome != Restored || p.Agent != agent ||
+	if p := r.Members[o.Member()]; offer != nil || !inPhase[SettledPhase](p) || p.outcome() != Restored || p.Agent != agent ||
 		len(r.Restarts) != 0 || r.RecipientDisposition("new", agent, nil).ReplacementPending() {
 		t.Fatalf("Rex restore: offer = %+v, phase = %+v, restarts = %v", offer, p, r.Restarts)
 	}
@@ -92,7 +93,7 @@ func TestMissingConversationRecordNeverSelectsAnAlternative(t *testing.T) {
 				t.Fatal("unusable conversation was approved")
 			}
 			p := record.Members[claim.Member()]
-			if p.Kind != NeedsPerson || p.On != tc.want || p.Conversation != tc.check.Ref() ||
+			if !inPhase[NeedsPersonPhase](p) || p.On != tc.want || p.Conversation != tc.check.Ref() ||
 				!slices.Equal(p.Alternatives, tc.alternatives) || len(record.Restarts) != 0 {
 				t.Fatalf("unusable conversation: %+v, restarts = %v", p, record.Restarts)
 			}
@@ -130,7 +131,7 @@ func TestPreflightReadFailuresConsumeBoundedAttempts(t *testing.T) {
 			}
 		}
 	}
-	if p := r.Members[agent.Member.Name]; p.Kind != NeedsPerson || p.On != AttemptsExhausted || !p.KnowsReportsMissed {
+	if p := r.Members[agent.Member.Name]; !inPhase[NeedsPersonPhase](p) || p.On != AttemptsExhausted || !p.KnowsReportsMissed {
 		t.Fatalf("exhausted preparation phase = %+v", p)
 	}
 }
@@ -138,24 +139,24 @@ func TestPreflightReadFailuresConsumeBoundedAttempts(t *testing.T) {
 func TestReadyStatusHidesRecordedRecoveryText(t *testing.T) {
 	agent := testAgent("old")
 	for _, p := range []Phase{
-		{Kind: Checking}, {Kind: Waiting, On: BackgroundTask}, {Kind: Restarting},
-		{Kind: NeedsPerson, On: MissingConversation}, {Kind: NeedsPerson, On: NoConversation},
-		{Kind: NeedsPerson, On: AttemptsExhausted}, {Kind: NeedsPerson, On: CannotTellIdle}, {Kind: NeedsPerson, On: NoObservation},
+		{State: CheckingPhase{}}, {State: WaitingPhase{}, On: BackgroundTask}, {State: RestartingPhase{}},
+		{State: NeedsPersonPhase{}, On: MissingConversation}, {State: NeedsPersonPhase{}, On: NoConversation},
+		{State: NeedsPersonPhase{}, On: AttemptsExhausted}, {State: NeedsPersonPhase{}, On: CannotTellIdle}, {State: NeedsPersonPhase{}, On: NoObservation},
 	} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
 		if _, show := r.StatusFor(agent.Member.Name, ReadyReport); show {
-			t.Errorf("ready report displayed %s/%s", p.Kind, p.On)
+			t.Errorf("ready report displayed %s/%s", recoveryPhaseName(p.State), p.On)
 		}
 		for _, status := range []Report{NoReport, PermissionReport, UnreadyReport} {
-			if got, show := r.StatusFor(agent.Member.Name, status); !show || got.Kind != p.Kind || got.On != p.On {
-				t.Errorf("unready report %v did not display %s/%s: %+v, %t", status, p.Kind, p.On, got, show)
+			if got, show := r.StatusFor(agent.Member.Name, status); !show || reflect.TypeOf(got.State) != reflect.TypeOf(p.State) || got.On != p.On {
+				t.Errorf("unready report %v did not display %s/%s: %+v, %t", status, recoveryPhaseName(p.State), p.On, got, show)
 			}
 		}
 	}
-	for _, p := range []Phase{{Kind: Settled}, {Kind: Ended}, {Kind: NeedsPerson, On: UnsentText}} {
+	for _, p := range []Phase{{State: SettledPhase{}}, {State: EndedPhase{}}, {State: NeedsPersonPhase{}, On: UnsentText}} {
 		r := Record{Members: map[string]Phase{agent.Member.Name: p}}
 		if _, show := r.StatusFor(agent.Member.Name, NoReport); show {
-			t.Errorf("status displayed %s/%s", p.Kind, p.On)
+			t.Errorf("status displayed %s/%s", recoveryPhaseName(p.State), p.On)
 		}
 	}
 }
@@ -170,18 +171,18 @@ func TestNextReviewUsesTheEarliestApplicableDeadline(t *testing.T) {
 		observed Observation
 		want     time.Time
 	}{
-		{"checking shell", Phase{Kind: Checking, Since: start}, Observation{Presence: Shell}, start.Add(ShellGrace)},
-		{"checking exited", Phase{Kind: Checking, Since: start}, Observation{Presence: Exited}, start.Add(ShellGrace)},
-		{"checking unavailable", Phase{Kind: Checking, Since: start}, Observation{Presence: Unavailable}, start.Add(ReportGrace)},
-		{"checking silent live", Phase{Kind: Checking, Since: start}, Observation{Presence: Live}, at.Add(time.Second)},
-		{"waiting detailed", Phase{Kind: Waiting}, Observation{Presence: Live, On: UnsentText}, at.Add(time.Second)},
-		{"waiting no classifier", Phase{Kind: Waiting}, Observation{Presence: Live, On: NoClassifier}, time.Time{}},
-		{"needs person unclear", Phase{Kind: NeedsPerson, On: CannotTellIdle}, Observation{Presence: Live, On: CannotTellIdle}, at.Add(time.Second)},
-		{"needs person missing conversation", Phase{Kind: NeedsPerson, On: MissingConversation}, Observation{Presence: Live, On: Resting}, time.Time{}},
-		{"awaiting replacement", Phase{Kind: Restarting, Since: start}, Observation{Presence: Exited}, start.Add(ReportGrace)},
-		{"ended", Phase{Kind: Ended, Since: start}, Observation{Presence: Exited}, time.Time{}},
-		{"ordinary exit grace", Phase{Kind: Settled, Since: start}, Observation{Presence: Exited}, start.Add(EndGrace)},
-		{"overdue", Phase{Kind: Restarting, Since: start.Add(-ReportGrace)}, Observation{Presence: Exited}, at.Add(time.Second)},
+		{"checking shell", Phase{State: CheckingPhase{}, Since: start}, Observation{Presence: Shell}, start.Add(ShellGrace)},
+		{"checking exited", Phase{State: CheckingPhase{}, Since: start}, Observation{Presence: Exited}, start.Add(ShellGrace)},
+		{"checking unavailable", Phase{State: CheckingPhase{}, Since: start}, Observation{Presence: Unavailable}, start.Add(ReportGrace)},
+		{"checking silent live", Phase{State: CheckingPhase{}, Since: start}, Observation{Presence: Live}, at.Add(time.Second)},
+		{"waiting detailed", Phase{State: WaitingPhase{}}, Observation{Presence: Live, On: UnsentText}, at.Add(time.Second)},
+		{"waiting no classifier", Phase{State: WaitingPhase{}}, Observation{Presence: Live, On: NoClassifier}, time.Time{}},
+		{"needs person unclear", Phase{State: NeedsPersonPhase{}, On: CannotTellIdle}, Observation{Presence: Live, On: CannotTellIdle}, at.Add(time.Second)},
+		{"needs person missing conversation", Phase{State: NeedsPersonPhase{}, On: MissingConversation}, Observation{Presence: Live, On: Resting}, time.Time{}},
+		{"awaiting replacement", Phase{State: RestartingPhase{}, Since: start}, Observation{Presence: Exited}, start.Add(ReportGrace)},
+		{"ended", Phase{State: EndedPhase{}, Since: start}, Observation{Presence: Exited}, time.Time{}},
+		{"ordinary exit grace", Phase{State: SettledPhase{}, Since: start}, Observation{Presence: Exited}, start.Add(EndGrace)},
+		{"overdue", Phase{State: RestartingPhase{}, Since: start.Add(-ReportGrace)}, Observation{Presence: Exited}, at.Add(time.Second)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.observed.Agent = agent
@@ -194,7 +195,7 @@ func TestNextReviewUsesTheEarliestApplicableDeadline(t *testing.T) {
 	other := agent
 	other.Member.Name = "other"
 	r := Record{Members: map[string]Phase{
-		agent.Member.Name: {Kind: Checking, Since: start}, other.Member.Name: {Kind: Restarting, Since: start},
+		agent.Member.Name: {State: CheckingPhase{}, Since: start}, other.Member.Name: {State: RestartingPhase{}, Since: start},
 	}}
 	if got := r.NextReview([]Observation{{Agent: other, Presence: Exited}, {Agent: agent, Presence: Exited}}, at); !got.Equal(start.Add(ShellGrace)) {
 		t.Fatalf("review did not pick the earliest member deadline: %v", got)
@@ -236,13 +237,13 @@ func TestNeedsLivePaneOnlyWhenTheDetailsCanAdvanceRecovery(t *testing.T) {
 		report     Report
 		want       bool
 	}{
-		{"new server", "new", agent.Member.Launch, Phase{Kind: Settled}, Live, NoReport, true},
-		{"waiting on this server", "old", agent.Member.Launch, Phase{Kind: Waiting}, Live, NoReport, true},
-		{"unclear on this server", "old", agent.Member.Launch, Phase{Kind: NeedsPerson, On: CannotTellIdle}, Live, NoReport, true},
-		{"ended on this server", "old", agent.Member.Launch, Phase{Kind: Ended}, Live, NoReport, false},
-		{"different launch", "new", "different", Phase{Kind: Waiting}, Live, NoReport, false},
-		{"ready", "new", agent.Member.Launch, Phase{Kind: Waiting}, Live, ReadyReport, false},
-		{"exited", "new", agent.Member.Launch, Phase{Kind: Waiting}, Exited, NoReport, false},
+		{"new server", "new", agent.Member.Launch, Phase{State: SettledPhase{}}, Live, NoReport, true},
+		{"waiting on this server", "old", agent.Member.Launch, Phase{State: WaitingPhase{}}, Live, NoReport, true},
+		{"unclear on this server", "old", agent.Member.Launch, Phase{State: NeedsPersonPhase{}, On: CannotTellIdle}, Live, NoReport, true},
+		{"ended on this server", "old", agent.Member.Launch, Phase{State: EndedPhase{}}, Live, NoReport, false},
+		{"different launch", "new", "different", Phase{State: WaitingPhase{}}, Live, NoReport, false},
+		{"ready", "new", agent.Member.Launch, Phase{State: WaitingPhase{}}, Live, ReadyReport, false},
+		{"exited", "new", agent.Member.Launch, Phase{State: WaitingPhase{}}, Exited, NoReport, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := Record{Generation: agent.Member.Launch, Instance: "old", Members: map[string]Phase{agent.Member.Name: tc.p}}
@@ -255,10 +256,10 @@ func TestNeedsLivePaneOnlyWhenTheDetailsCanAdvanceRecovery(t *testing.T) {
 
 func TestRecoveryChangesReportTheReturnWithoutAnnouncingPlacement(t *testing.T) {
 	start := time.Unix(1000, 0)
-	waiting := Phase{Kind: Waiting, On: Resting, Since: start.Add(time.Second)}
+	waiting := Phase{State: WaitingPhase{}, On: Resting, Since: start.Add(time.Second)}
 	previous := Record{Members: map[string]Phase{"back": waiting}}
 	current := Record{Since: start, Members: map[string]Phase{
-		"back": {Kind: Settled}, "placing": {Kind: Restarting}, "waiting": {Kind: Waiting, On: UnsentText},
+		"back": {State: SettledPhase{}}, "placing": {State: RestartingPhase{}}, "waiting": {State: WaitingPhase{}, On: UnsentText},
 	}}
 	at := start.Add(10 * time.Second)
 	got := current.Changes(previous, at, nil, nil)
@@ -304,7 +305,7 @@ func TestRecoveryDoesNotFollowAReusedWorkerName(t *testing.T) {
 	current.ID, current.Pane, current.Member.Hire.At = "current", "current-pane", now
 	o.Agent = current
 	offer := r.Step(current.Member.Launch, "new", now, []Observation{o})
-	if p := r.Members[o.Member()]; offer != nil || p.Kind != Settled || p.Agent != current || !p.RestingSince.IsZero() || p.Try != 0 {
+	if p := r.Members[o.Member()]; offer != nil || !inPhase[SettledPhase](p) || p.Agent != current || !p.RestingSince.IsZero() || p.Try != 0 {
 		t.Fatalf("new hire inherited recovery from old hire: offer=%+v, phase=%+v", offer, p)
 	}
 }
@@ -340,7 +341,7 @@ func TestLiveReplacementWithoutReportsStopsAtFive(t *testing.T) {
 			t.Fatalf("attempt %d report accounting: %+v", i, p)
 		}
 		if i == MaxTries {
-			if p.Kind != NeedsPerson || p.On != AttemptsExhausted || len(record.Restarts) != MaxTries {
+			if !inPhase[NeedsPersonPhase](p) || p.On != AttemptsExhausted || len(record.Restarts) != MaxTries {
 				t.Fatalf("replacements did not stop: %+v, restarts=%v", p, record.Restarts)
 			}
 			if offer := record.Step(record.Generation, record.Instance, now.Add(time.Hour), observation); offer != nil {
@@ -358,4 +359,26 @@ func TestLiveReplacementWithoutReportsStopsAtFive(t *testing.T) {
 		}
 		claim = *offer
 	}
+}
+
+func recoveryPhaseName(state PhaseState) string {
+	switch phase := state.(type) {
+	case SettledPhase:
+		return "settled"
+	case EndedPhase:
+		return "ended"
+	case CheckingPhase:
+		return "checking"
+	case WaitingPhase:
+		return "waiting"
+	case RestartingPhase:
+		return "restarting"
+	case NeedsPersonPhase:
+		return "needs-person"
+	case UnknownPhase:
+		return phase.Name
+	case nil:
+		return ""
+	}
+	return ""
 }

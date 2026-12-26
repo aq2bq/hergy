@@ -52,7 +52,7 @@ func newTellRecoveryFixture(t *testing.T, presence recovery.Presence, needsHelp,
 		} else {
 			requireRecoveryHelp(t, &record, observed, watcher.now.Add(recovery.ShellGrace))
 		}
-		if phase := record.Members[agent.Ref.Member.Name]; phase.Kind != recovery.NeedsPerson {
+		if phase := record.Members[agent.Ref.Member.Name]; !hasRecoveryPhase[recovery.NeedsPersonPhase](phase) {
 			t.Fatalf("recipient recovery phase = %+v", phase)
 		}
 	}

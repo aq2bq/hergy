@@ -146,10 +146,10 @@ func readModel(raw []byte) (recovery.Record, error) {
 		record.Members = make(map[string]recovery.Phase, len(saved.Members))
 	}
 	for label, member := range saved.Members {
-		phase := member.restore()
+		phase := member.restore(recovery.PhaseHistory{
+			Outcome: readOutcome(member.Outcome), AwaitingReport: member.AwaitingReport.restore(),
+		})
 		phase.Agent = member.Agent.restore()
-		phase.AwaitingReport = member.AwaitingReport.restore()
-		phase.Outcome = readOutcome(member.Outcome)
 		phase.ProcessStarted = member.ProcessStarted
 		if member.ReportsMissed != nil {
 			phase.KnowsReportsMissed, phase.ReportsMissed = true, *member.ReportsMissed
@@ -168,22 +168,39 @@ func importLegacy(old legacyRecord) recovery.Record {
 		record.Members = make(map[string]recovery.Phase, len(old.Members))
 	}
 	for label, member := range old.Members {
-		record.Members[label] = member.restore()
+		record.Members[label] = member.restore(recovery.PhaseHistory{})
 	}
 	return record
 }
 
-func (p phaseFields) restore() recovery.Phase {
+func (p phaseFields) restore(history recovery.PhaseHistory) recovery.Phase {
+	state, history := readPhaseState(p.Kind, history)
 	return recovery.Phase{
-		Kind: readPhaseKind(p.Kind), RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
+		State: state, History: history, RestingIntervalInference: recovery.RestingIntervalInference{RestingSince: p.RestingSince, PID: p.PID},
 		UnclearSince: p.UnclearSince, Since: p.Since, Try: p.Try, On: readPhaseReason(p.On), Previous: p.Previous,
 		Conversation: p.Session, Alternatives: p.Alternatives,
 	}
 }
 
 func projectPhase(p recovery.Phase) phaseFields {
-	return phaseFields{Kind: savePhaseKind(p.Kind), RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
+	return phaseFields{Kind: savePhaseState(p.State), RestingSince: p.RestingSince, PID: p.PID, UnclearSince: p.UnclearSince,
 		Since: p.Since, Try: p.Try, On: savePhaseReason(p.On), Previous: p.Previous, Session: p.Conversation, Alternatives: p.Alternatives}
+}
+
+func projectModelPhase(p recovery.Phase, fields phaseFields) savedPhase {
+	history := p.History
+	if state, ok := p.State.(recovery.SettledPhase); ok {
+		history.Outcome = state.Outcome
+	}
+	if state, ok := p.State.(recovery.RestartingPhase); ok {
+		history.AwaitingReport = state.AwaitingReport
+	}
+	member := savedPhase{phaseFields: fields, ProcessStarted: p.ProcessStarted, Agent: savedAgent(p.Agent),
+		AwaitingReport: savedAgent(history.AwaitingReport), Outcome: saveOutcome(history.Outcome)}
+	if p.KnowsReportsMissed {
+		member.ReportsMissed = &p.ReportsMissed
+	}
+	return member
 }
 
 func convert[T, U any](values []T, f func(T) U) []U {
@@ -215,12 +232,7 @@ func Save(path string, record recovery.Record) error {
 	for label, phase := range record.Members {
 		fields := projectPhase(phase)
 		out.Members[label] = fields
-		member := savedPhase{phaseFields: fields, ProcessStarted: phase.ProcessStarted, Agent: savedAgent(phase.Agent),
-			AwaitingReport: savedAgent(phase.AwaitingReport), Outcome: saveOutcome(phase.Outcome)}
-		if phase.KnowsReportsMissed {
-			member.ReportsMissed = &phase.ReportsMissed
-		}
-		out.Model.Members[label] = member
+		out.Model.Members[label] = projectModelPhase(phase, fields)
 	}
 	raw, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {

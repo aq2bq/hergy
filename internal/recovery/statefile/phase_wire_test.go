@@ -10,28 +10,28 @@ import (
 
 func TestRecoveryPhaseAndReasonKeepTheirSavedValues(t *testing.T) {
 	for _, test := range []struct {
-		kind       recovery.Kind
+		state      recovery.PhaseState
 		reason     recovery.Reason
 		phase, why string
 	}{
-		{"", recovery.NoClassifier, "", ""},
-		{recovery.Settled, recovery.NoClassifier, "settled", ""},
-		{recovery.Ended, recovery.NoClassifier, "ended", ""},
-		{recovery.Checking, recovery.Resting, "checking", "resting"},
-		{recovery.Waiting, recovery.UnsentText, "waiting", "draft"},
-		{recovery.Waiting, recovery.BackgroundTask, "waiting", "background-task"},
-		{recovery.Waiting, recovery.TurnRunning, "waiting", "turn"},
-		{recovery.Waiting, recovery.Question, "waiting", "question"},
-		{recovery.Waiting, recovery.RecentInput, "waiting", "recent-input"},
-		{recovery.Restarting, recovery.NoObservation, "restarting", "no-observation"},
-		{recovery.NeedsPerson, recovery.CannotTellIdle, "needs-person", "unknown"},
-		{recovery.NeedsPerson, recovery.MissingConversation, "needs-person", "missing-session"},
-		{recovery.NeedsPerson, recovery.NoConversation, "needs-person", "no-session"},
-		{recovery.NeedsPerson, recovery.AttemptsExhausted, "needs-person", "attempts-exhausted"},
-		{"future-phase", "future-reason", "future-phase", "future-reason"},
+		{nil, recovery.NoClassifier, "", ""},
+		{recovery.SettledPhase{}, recovery.NoClassifier, "settled", ""},
+		{recovery.EndedPhase{}, recovery.NoClassifier, "ended", ""},
+		{recovery.CheckingPhase{}, recovery.Resting, "checking", "resting"},
+		{recovery.WaitingPhase{}, recovery.UnsentText, "waiting", "draft"},
+		{recovery.WaitingPhase{}, recovery.BackgroundTask, "waiting", "background-task"},
+		{recovery.WaitingPhase{}, recovery.TurnRunning, "waiting", "turn"},
+		{recovery.WaitingPhase{}, recovery.Question, "waiting", "question"},
+		{recovery.WaitingPhase{}, recovery.RecentInput, "waiting", "recent-input"},
+		{recovery.RestartingPhase{}, recovery.NoObservation, "restarting", "no-observation"},
+		{recovery.NeedsPersonPhase{}, recovery.CannotTellIdle, "needs-person", "unknown"},
+		{recovery.NeedsPersonPhase{}, recovery.MissingConversation, "needs-person", "missing-session"},
+		{recovery.NeedsPersonPhase{}, recovery.NoConversation, "needs-person", "no-session"},
+		{recovery.NeedsPersonPhase{}, recovery.AttemptsExhausted, "needs-person", "attempts-exhausted"},
+		{recovery.UnknownPhase{Name: "future-phase"}, "future-reason", "future-phase", "future-reason"},
 	} {
 		t.Run(test.phase+"/"+test.why, func(t *testing.T) {
-			want := recovery.Phase{Kind: test.kind, On: test.reason}
+			want := recovery.Phase{State: test.state, On: test.reason}
 			path := Path(t.TempDir(), "demo")
 			record := recovery.Record{Generation: "generation", Instance: "server",
 				Members: map[string]recovery.Phase{"demo-lead": want}}
@@ -77,8 +77,8 @@ func TestRecoveryPhaseAndReasonKeepTheirSavedValues(t *testing.T) {
 			for _, input := range []string{legacy, expected} {
 				got, err := Read([]byte(input))
 				phase := got.Members["demo-lead"]
-				if err != nil || phase.Kind != want.Kind || phase.On != want.On {
-					t.Fatalf("read Kind=%q, Reason=%q, %v; want Kind=%q, Reason=%q", phase.Kind, phase.On, err, want.Kind, want.On)
+				if err != nil || projectPhase(phase).Kind != projectPhase(want).Kind || phase.On != want.On {
+					t.Fatalf("read Kind=%q, Reason=%q, %v; want Kind=%q, Reason=%q", projectPhase(phase).Kind, phase.On, err, projectPhase(want).Kind, want.On)
 				}
 			}
 		})
@@ -98,7 +98,7 @@ func TestRecoveryOutcomeKeepsItsSavedValue(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			path := Path(t.TempDir(), "demo")
 			record := recovery.Record{Generation: "generation", Instance: "server",
-				Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled, Outcome: tc.outcome}}}
+				Members: map[string]recovery.Phase{"demo-lead": {State: recovery.SettledPhase{Outcome: tc.outcome}}}}
 			if err := Save(path, record); err != nil {
 				t.Fatal(err)
 			}
@@ -134,8 +134,8 @@ func TestRecoveryOutcomeKeepsItsSavedValue(t *testing.T) {
 				t.Fatalf("saved recovery file = %s\nwant %s", raw, want)
 			}
 			got, err := Read(raw)
-			if p := got.Members["demo-lead"]; err != nil || p.Outcome != tc.outcome {
-				t.Fatalf("read outcome = %q, %v; want %q", p.Outcome, err, tc.outcome)
+			if p := got.Members["demo-lead"]; err != nil || readOutcome(projectModelPhase(p, projectPhase(p)).Outcome) != tc.outcome {
+				t.Fatalf("read outcome = %q, %v; want %q", readOutcome(projectModelPhase(p, projectPhase(p)).Outcome), err, tc.outcome)
 			}
 		})
 	}

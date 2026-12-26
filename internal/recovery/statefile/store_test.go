@@ -19,7 +19,7 @@ func TestRecoveryRecordPersistsOnlyItsGeneration(t *testing.T) {
 	}
 	at := time.Unix(1000, 0).UTC()
 	record := recovery.Record{Generation: "first", Instance: "old", Members: map[string]recovery.Phase{
-		"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Conversation: "session"},
+		"demo-lead": {State: recovery.RestartingPhase{}, Since: at, Try: 2, Conversation: "session"},
 	}}
 	path := Path(dir, "demo")
 	if err := Save(path, record); err != nil {
@@ -49,7 +49,7 @@ func TestRecoveryLegacyFileKeepsReleaseKeys(t *testing.T) {
 	record := recovery.Record{
 		Generation: "generation", Instance: "server", Since: at,
 		Members: map[string]recovery.Phase{
-			"demo-lead": {Kind: recovery.Restarting, Since: at, Try: 2, Previous: "original", Conversation: "conversation"},
+			"demo-lead": {State: recovery.RestartingPhase{}, Since: at, Try: 2, Previous: "original", Conversation: "conversation"},
 		},
 		Restarts: []recovery.Restart{{Member: "demo-lead", Conversation: "conversation", At: at, Try: 2}},
 	}
@@ -136,7 +136,7 @@ func TestRecoveryStateReadsEitherModelOrLegacy(t *testing.T) {
 				t.Fatalf("read %+v, err %v", got, err)
 			}
 			p := got.Members["lead"]
-			if p.Kind != "" && (p.KnowsReportsMissed || p.Agent != (staffing.AgentRef{}) || p.AwaitingReport != (staffing.AgentRef{})) {
+			if p.State != nil && (p.KnowsReportsMissed || p.Agent != (staffing.AgentRef{}) || projectModelPhase(p, projectPhase(p)).AwaitingReport.restore() != (staffing.AgentRef{})) {
 				t.Fatalf("manufactured missing facts: %+v", p)
 			}
 		})
@@ -150,8 +150,8 @@ func TestRecoveryStateRestoresKnownReportAndParticipant(t *testing.T) {
 	old := staffing.AgentRef{Member: member, ID: "old", Pane: "old-pane"}
 	next := staffing.AgentRef{Member: member, ID: "next", Pane: "next-pane"}
 	initial := recovery.Record{Generation: member.Launch, Instance: "new", Since: at, Members: map[string]recovery.Phase{
-		member.Name: {Kind: recovery.Restarting, Agent: old, Since: at, Try: 2,
-			Previous: old.ID, AwaitingReport: next, KnowsReportsMissed: true, ReportsMissed: 1},
+		member.Name: {State: recovery.RestartingPhase{AwaitingReport: next}, Agent: old, Since: at, Try: 2,
+			Previous: old.ID, KnowsReportsMissed: true, ReportsMissed: 1},
 	}}
 	if err := Save(path, initial); err != nil {
 		t.Fatal(err)
@@ -163,13 +163,13 @@ func TestRecoveryStateRestoresKnownReportAndParticipant(t *testing.T) {
 	for _, unrelated := range []staffing.AgentRef{old, {Member: member, ID: "other", Pane: "other-pane"}} {
 		restored.Step(member.Launch, "new", at.Add(time.Second),
 			[]recovery.Observation{{Agent: unrelated, Presence: recovery.Live, Report: recovery.ReadyReport}})
-		if restored.Members[member.Name].Kind != recovery.Restarting {
+		if !hasRecoveryPhase[recovery.RestartingPhase](restored.Members[member.Name]) {
 			t.Fatal("a different invocation's ready report settled the stored claim")
 		}
 	}
 	restored.Step(member.Launch, "new", at.Add(2*time.Second),
 		[]recovery.Observation{{Agent: next, Presence: recovery.Live, Report: recovery.ReadyReport}})
-	if got := restored.Members[member.Name]; got.Kind != recovery.Settled || got.Outcome != recovery.Recovered {
+	if got := restored.Members[member.Name]; !hasRecoveryPhase[recovery.SettledPhase](got) || got.State.(recovery.SettledPhase).Outcome != recovery.Recovered {
 		t.Fatalf("ready replacement did not settle the stored claim: %+v", got)
 	}
 }
@@ -184,7 +184,12 @@ func TestLegacyRecoveryDoesNotAttachToAHireMadeAfterTheRestart(t *testing.T) {
 	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: "gen", Name: "worker",
 		Hire: staffing.HireRef{Name: "worker", At: at.Add(time.Second)}}, ID: "new-hire", Pane: "new-pane"}
 	req := record.Step("gen", "new", at.Add(time.Minute), []recovery.Observation{{Agent: ref, Presence: recovery.Shell}})
-	if p := record.Members["worker"]; req != nil || p.Kind != recovery.Settled || p.Try != 0 {
+	if p := record.Members["worker"]; req != nil || !hasRecoveryPhase[recovery.SettledPhase](p) || p.Try != 0 {
 		t.Fatalf("the new hire inherited the legacy recovery: request=%+v, phase=%+v", req, p)
 	}
+}
+
+func hasRecoveryPhase[T recovery.PhaseState](p recovery.Phase) bool {
+	_, ok := p.State.(T)
+	return ok
 }

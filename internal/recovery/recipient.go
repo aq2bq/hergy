@@ -52,28 +52,28 @@ func (r Record) RecipientDisposition(instance ServerInstance, agent staffing.Age
 	}
 	phase := r.Members[agent.Member.Name]
 	if r.previousParticipation(phase, agent) ||
-		(phase.Agent.ID != "" && phase.Agent != agent && phase.AwaitingReport != agent) {
+		(phase.Agent.ID != "" && phase.Agent != agent && phase.awaitingReport() != agent) {
 		return RecipientDisposition{}
 	}
-	if r.Instance != instance && phase.Kind != Ended {
+	if r.Instance != instance && !inPhase[EndedPhase](phase) {
 		return RecipientDisposition{agent: agent, outcome: recipientWaiting}
 	}
-	outcome := recipientPhaseOutcome(phase.Kind, presence)
+	outcome := recipientPhaseOutcome(phase.State, presence)
 	if outcome == recipientUndecided {
 		return RecipientDisposition{}
 	}
 	return RecipientDisposition{agent: agent, outcome: outcome}
 }
 
-func recipientPhaseOutcome(kind Kind, presence func() Presence) recipientOutcome {
-	switch kind {
-	case Checking, Waiting, Restarting:
+func recipientPhaseOutcome(state PhaseState, presence func() Presence) recipientOutcome {
+	switch state.(type) {
+	case CheckingPhase, WaitingPhase, RestartingPhase:
 		return recipientWaiting
-	case Ended:
+	case EndedPhase:
 		return recipientEnded
-	case Settled:
+	case SettledPhase:
 		return recipientUndecided
-	case NeedsPerson:
+	case NeedsPersonPhase:
 		if presence != nil {
 			switch presence() {
 			case Live:
@@ -84,6 +84,7 @@ func recipientPhaseOutcome(kind Kind, presence func() Presence) recipientOutcome
 				return recipientUndecided
 			}
 		}
+	case UnknownPhase, nil:
 	}
 	return recipientUndecided
 }

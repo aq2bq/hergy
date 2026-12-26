@@ -14,13 +14,13 @@ func (record Record) NextReview(observed []Observation, now time.Time) time.Time
 	for _, o := range observed {
 		p := record.Members[o.Member()]
 		var deadline time.Time
-		switch p.Kind {
-		case Ended:
-		case Settled:
+		switch p.State.(type) {
+		case EndedPhase, UnknownPhase, nil:
+		case SettledPhase:
 			if !p.Since.IsZero() {
 				deadline = p.Since.Add(EndGrace)
 			}
-		case Checking:
+		case CheckingPhase:
 			grace := ReportGrace
 			if o.Presence == Shell || o.Presence == Exited {
 				grace = ShellGrace
@@ -29,11 +29,11 @@ func (record Record) NextReview(observed []Observation, now time.Time) time.Time
 			if o.Presence == Live && o.Report == NoReport {
 				deadline = earlierDeadline(deadline, now.Add(time.Second))
 			}
-		case Waiting, NeedsPerson:
+		case WaitingPhase, NeedsPersonPhase:
 			if o.Presence == Live && o.Report == NoReport && o.On != NoClassifier && p.ObservesLive() {
 				deadline = now.Add(time.Second)
 			}
-		case Restarting:
+		case RestartingPhase:
 			deadline = p.Since.Add(ReportGrace)
 		}
 		if !deadline.IsZero() {
