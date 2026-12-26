@@ -42,11 +42,11 @@ func execRexMember(kind, stateDir, attempt string, args, resumeArgs []string) er
 }
 
 type rexCredential struct {
-	Token      string
-	Cwd        string
-	PID        int
-	Args       []string
-	ReportedID string `json:",omitempty"`
+	Token      string   `json:"Token"`
+	Cwd        string   `json:"Cwd"`
+	PID        int      `json:"PID"`
+	Args       []string `json:"Args"`
+	ReportedID string   `json:"ReportedID,omitempty"`
 }
 
 func credentialDir(stateDir string) string {

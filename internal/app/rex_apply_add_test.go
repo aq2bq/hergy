@@ -179,7 +179,9 @@ func TestRexScreenApplyAddsAndResends(t *testing.T) {
 			if calls := strings.TrimPrefix(readFile(t, trace), before); !strings.Contains(calls, "prompt demo-builder\nprompt demo-lead\n") {
 				t.Fatalf("screen apply did not start builder before resending to lead: %s", calls)
 			}
-			var sent struct{ Text string }
+			var sent struct {
+				Text string `json:"Text"`
+			}
 			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 				t.Fatal(err)
 			}

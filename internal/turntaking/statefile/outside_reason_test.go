@@ -64,9 +64,11 @@ func TestOutsideReasonsKeepLegacyAndCheckpointWire(t *testing.T) {
 				Why   json.RawMessage `json:"why"`
 				Model struct {
 					Log []struct {
-						Reason *string
-						Legacy struct{ Why *string }
-					}
+						Reason *string `json:"Reason"`
+						Legacy struct {
+							Why *string `json:"Why"`
+						} `json:"Legacy"`
+					} `json:"Log"`
 				} `json:"turntaking"`
 			}
 			if err := json.Unmarshal(raw, &wire); err != nil {

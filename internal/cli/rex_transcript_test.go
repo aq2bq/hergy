@@ -89,7 +89,9 @@ func TestRexTranscriptWithholdsDamagedTailWhileTheOtherRunIsLive(t *testing.T) {
 
 func cliTranscriptGeneration(t *testing.T, f *fixture, team string) string {
 	t.Helper()
-	var state struct{ Generation string }
+	var state struct {
+		Generation string `json:"Generation"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(f.state, "hergy", "teams", team+".json"))), &state); err != nil {
 		t.Fatal(err)
 	}

@@ -270,15 +270,20 @@ func TestRexStatusReadsMovedMembersAndKeepsTheLocalWorker(t *testing.T) {
 		}
 	})
 	t.Run("json", func(t *testing.T) {
-		type workspace struct{ ID, Label string }
+		type workspace struct {
+			ID    string `json:"ID"`
+			Label string `json:"Label"`
+		}
 		type row struct {
-			Name, State  string
-			Live, Worker bool
-			Session      json.RawMessage
+			Name    string          `json:"Name"`
+			State   string          `json:"State"`
+			Live    bool            `json:"Live"`
+			Worker  bool            `json:"Worker"`
+			Session json.RawMessage `json:"Session"`
 		}
 		var report struct {
 			Instance string `json:"team"`
-			Members  []row
+			Members  []row  `json:"Members"`
 		}
 		out := mustRun(t, "status", "demo", "--json", "--lang", "en")
 		if err := json.Unmarshal([]byte(out), &report); err != nil {
@@ -402,7 +407,10 @@ func assertRexIdentityMoveGuidance(t *testing.T, args ...string) {
 
 func assertRexIdentityPrompt(t *testing.T, root, block, body string) {
 	t.Helper()
-	var sent struct{ Block, Text string }
+	var sent struct {
+		Block string `json:"Block"`
+		Text  string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 		t.Fatal(err)
 	}

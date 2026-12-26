@@ -11,8 +11,16 @@ import (
 // do not hide references that can still be edited.
 func ReferenceEdits(text string, kind domainplace.Kind, name string) ([]settings.TemplateReferenceEdit, error) {
 	var raw struct {
-		Members []struct{ Name, Role, Profile string }
-		Workers []struct{ From, Purpose, Profile string }
+		Members []struct {
+			Name    string `yaml:"name"`
+			Role    string `yaml:"role"`
+			Profile string `yaml:"profile"`
+		} `yaml:"members"`
+		Workers []struct {
+			From    string `yaml:"from"`
+			Purpose string `yaml:"purpose"`
+			Profile string `yaml:"profile"`
+		} `yaml:"workers"`
 	}
 	if err := yaml.Unmarshal([]byte(text), &raw); err != nil {
 		return nil, err

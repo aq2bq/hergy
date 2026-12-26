@@ -23,8 +23,8 @@ func TestApplyChangeKindsKeepTheirCLIJSON(t *testing.T) {
 	var got struct {
 		Instances []struct {
 			Members []struct {
-				Changes json.RawMessage
-			}
+				Changes json.RawMessage `json:"Changes"`
+			} `json:"Members"`
 		} `json:"teams"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &got); err != nil {

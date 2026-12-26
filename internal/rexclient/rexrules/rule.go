@@ -12,12 +12,12 @@ import (
 // Rule is a complete matcher, even when only its additions to a built-in rule
 // are written down.
 type Rule struct {
-	Name    string
-	Command []Word
-	Flags   Flags
-	Detect  bool
-	BuiltIn bool
-	Extend  bool
+	Name    string `json:"Name"`
+	Command []Word `json:"Command"`
+	Flags   Flags  `json:"Flags"`
+	Detect  bool   `json:"Detect"`
+	BuiltIn bool   `json:"BuiltIn"`
+	Extend  bool   `json:"Extend"`
 	dirs    []string
 	unknown bool
 }

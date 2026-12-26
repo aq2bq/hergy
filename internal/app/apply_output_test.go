@@ -103,17 +103,17 @@ func TestRexApplyKeepsListAndDryRunOutput(t *testing.T) {
 			plain, _, plainCode := run("apply", "--dry")
 			raw, _, jsonCode := run("apply", "--dry", "--json")
 			var wire struct {
-				Count     int
+				Count     int `json:"Count"`
 				Instances []struct {
-					Notes   []string
+					Notes   []string `json:"Notes"`
 					Members []struct {
-						Name             string
-						How              string
-						CanApply         bool   `json:"can_apply"`
-						WhyNot           string `json:"why_not"`
-						Changes          []display.ApplyChange
-						ConversationLost bool `json:"conversation_lost"`
-					}
+						Name             string                `json:"Name"`
+						How              string                `json:"How"`
+						CanApply         bool                  `json:"can_apply"`
+						WhyNot           string                `json:"why_not"`
+						Changes          []display.ApplyChange `json:"Changes"`
+						ConversationLost bool                  `json:"conversation_lost"`
+					} `json:"Members"`
 				} `json:"teams"`
 			}
 			if err := json.Unmarshal([]byte(raw), &wire); err != nil {

@@ -18,12 +18,42 @@ import (
 // whom. From is a member's short name, or "" for the person. To is a short
 // name, or Human when the member marked its text as the person's.
 type Tell struct {
-	From         string             `json:"from"`
-	To           string             `json:"to"`
-	At           time.Time          `json:"at"`
-	Body         string             `json:"body,omitempty"`
-	OriginPane   string             `json:"origin_pane,omitempty"`
-	OriginMember staffing.MemberRef `json:"origin_member,omitzero"`
+	From         string
+	To           string
+	At           time.Time
+	Body         string
+	OriginPane   string
+	OriginMember staffing.MemberRef
+}
+
+type savedTellNote struct {
+	From         string         `json:"from"`
+	To           string         `json:"to"`
+	At           time.Time      `json:"at"`
+	Body         string         `json:"body,omitempty"`
+	OriginPane   string         `json:"origin_pane,omitempty"`
+	OriginMember savedMemberRef `json:"origin_member,omitzero"`
+}
+
+func (note Tell) saved() savedTellNote {
+	return savedTellNote{
+		From: note.From, To: note.To, At: note.At, Body: note.Body, OriginPane: note.OriginPane,
+		OriginMember: saveMemberRef(note.OriginMember),
+	}
+}
+
+// MarshalJSON writes the queued tell with its persisted Staffing reference.
+func (note Tell) MarshalJSON() ([]byte, error) { return json.Marshal(note.saved()) }
+
+// UnmarshalJSON reads the persisted reference into the queued tell.
+func (note *Tell) UnmarshalJSON(raw []byte) error {
+	saved := note.saved()
+	err := json.Unmarshal(raw, &saved)
+	*note = Tell{
+		From: saved.From, To: saved.To, At: saved.At, Body: saved.Body, OriginPane: saved.OriginPane,
+		OriginMember: saved.OriginMember.restore(),
+	}
+	return err
 }
 
 // TellDir is where one team instance's tells wait for the watcher:

@@ -12,18 +12,18 @@ func BlockCall(call func(string, any, any) error, session, block, method string,
 
 // ProcessIdentity is the native identity of an observed Rex process.
 type ProcessIdentity struct {
-	PID   int
-	Name  string
-	Argv0 string
-	Path  string
-	Cwd   string
+	PID   int    `json:"PID"`
+	Name  string `json:"Name"`
+	Argv0 string `json:"Argv0"`
+	Path  string `json:"Path"`
+	Cwd   string `json:"Cwd"`
 }
 
 // Process is Rex's process observation for a terminal block.
 type Process struct {
-	Foreground ProcessIdentity
-	Child      ProcessIdentity
-	Ancestors  []ProcessIdentity
+	Foreground ProcessIdentity   `json:"Foreground"`
+	Child      ProcessIdentity   `json:"Child"`
+	Ancestors  []ProcessIdentity `json:"Ancestors"`
 	LastExit   *struct {
 		Code int `json:"exit_code"`
 	} `json:"last_exit"`

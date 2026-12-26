@@ -15,6 +15,7 @@ linters:
     - exhaustive
     - gochecksumtype
     - misspell
+    - musttag
     - gocritic
     - unparam
     - nolintlint
@@ -23,6 +24,27 @@ linters:
     - gocognit
     - cyclop
   settings:
+    # musttag が既定で扱う旧 import path に、現在の YAML API を加える。
+    musttag:
+      functions:
+        - name: go.yaml.in/yaml/v3.Marshal
+          tag: yaml
+          arg-pos: 0
+        - name: go.yaml.in/yaml/v3.Unmarshal
+          tag: yaml
+          arg-pos: 1
+        - name: (*go.yaml.in/yaml/v3.Encoder).Encode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v3.Decoder).Decode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v3.Node).Encode
+          tag: yaml
+          arg-pos: 0
+        - name: (*go.yaml.in/yaml/v3.Node).Decode
+          tag: yaml
+          arg-pos: 0
     errcheck:
       # 標準出力と標準エラーへの書き込みは、失敗しても知らせる先が無い（d-ddd2 D4）。
       exclude-functions:

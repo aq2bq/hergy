@@ -133,7 +133,9 @@ func TestROLES_P16_TheAssignmentSaveTouchesOneRoleLineAndRefusesTheUndocumented(
 		places = append(places, cat.Display(place))
 	}
 	want := tf("error.no_role_doc", "checker", "nosuch", strings.Join(places, i18n.T("list.separator")))
-	var refusal struct{ Text string }
+	var refusal struct {
+		Text string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(body), &refusal); err != nil {
 		t.Fatal(err)
 	}

@@ -97,9 +97,11 @@ func readStopCommand(t *testing.T, args []string) string {
 	var settings struct {
 		Hooks struct {
 			Stop []struct {
-				Hooks []struct{ Command string }
-			}
-		}
+				Hooks []struct {
+					Command string `json:"Command"`
+				} `json:"Hooks"`
+			} `json:"Stop"`
+		} `json:"Hooks"`
 	}
 	if err := json.Unmarshal([]byte(args[i+1]), &settings); err != nil {
 		t.Fatal(err)

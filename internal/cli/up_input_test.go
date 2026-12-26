@@ -30,7 +30,10 @@ func TestUpDispatchUsesExplicitResumeConversation(t *testing.T) {
 			out := mustRun(t, append(argv, tc.args...)...)
 			var plan struct {
 				Instance string `json:"team"`
-				Members  []struct{ Name, Resume string }
+				Members  []struct {
+					Name   string `json:"Name"`
+					Resume string `json:"Resume"`
+				} `json:"Members"`
 			}
 			if err := json.Unmarshal([]byte(out), &plan); err != nil {
 				t.Fatal(err)

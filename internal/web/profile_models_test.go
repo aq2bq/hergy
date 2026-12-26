@@ -68,9 +68,11 @@ profiles:
 	}
 	var envelope struct {
 		Items []struct {
-			Name   string
-			Places map[string]struct{ Doc p2Draft }
-		}
+			Name   string `json:"Name"`
+			Places map[string]struct {
+				Doc p2Draft `json:"Doc"`
+			} `json:"Places"`
+		} `json:"Items"`
 	}
 	if err := json.Unmarshal([]byte(text), &envelope); err != nil {
 		t.Fatal(err)

@@ -39,7 +39,10 @@ func TestRexTellFromAnAgentOrTheHuman(t *testing.T) {
 		if _, err := Tell(t.Context(), in); err != nil {
 			t.Fatal(err)
 		}
-		var sent struct{ Block, Text string }
+		var sent struct {
+			Block string `json:"Block"`
+			Text  string `json:"Text"`
+		}
 		if err := json.Unmarshal([]byte(readFile(t, shown)), &sent); err != nil {
 			t.Fatal(err)
 		}
@@ -89,7 +92,9 @@ func TestRexExplicitTellSenderWinsAndAnEmptyBodyDoesNotSend(t *testing.T) {
 	if err != nil || out.From.String() != "demo-b" || out.To.String() != "demo-a" {
 		t.Fatalf("explicit sender = %+v, %v", out, err)
 	}
-	var sent struct{ Text string }
+	var sent struct {
+		Text string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil || sent.Text != "From demo-b: Review this." {
 		t.Fatalf("sent prompt = %+v, %v", sent, err)
 	}
@@ -123,7 +128,9 @@ func TestRexNudgeAndStopRespectMemberState(t *testing.T) {
 	if err := Nudge(t.Context(), in, "Check the sample."); err != nil {
 		t.Fatal(err)
 	}
-	var sent struct{ Text string }
+	var sent struct {
+		Text string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, prompt)), &sent); err != nil || sent.Text != "From demo-a: Check the sample." {
 		t.Fatalf("nudge prompt = %+v, %v", sent, err)
 	}
@@ -193,7 +200,10 @@ func TestRexTellNamesBadPartiesAndResolvesTheHiredWorker(t *testing.T) {
 	if err != nil || out.To.String() != "demo-helper" || out.From.String() != "demo-a" {
 		t.Fatalf("tell to hired worker = %+v, %v", out, err)
 	}
-	var sent struct{ Block, Text string }
+	var sent struct {
+		Block string `json:"Block"`
+		Text  string `json:"Text"`
+	}
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &sent); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +231,9 @@ func TestRexHireDryUsesRegistrationButLiveHireNeedsATeam(t *testing.T) {
 	root := teststate.RexLaunch(t)
 	seedRunningTeam(t, f.proj, "alias", "demo")
 	dry := mustRun(t, "hire", "helper", "--purpose", "research", "--task", "review", "--dry", "--json")
-	var plan struct{ Team string }
+	var plan struct {
+		Team string `json:"Team"`
+	}
 	if err := json.Unmarshal([]byte(dry), &plan); err != nil || plan.Team != "alias" {
 		t.Fatalf("dry hire alias = %q, %v", plan.Team, err)
 	}

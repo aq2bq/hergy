@@ -24,16 +24,20 @@ const (
 
 // Frame is a message on the Rex control connection.
 type Frame struct {
-	Type, ID string
-	Seq      uint64
-	Payload  json.RawMessage
-	Error    *APIError
-	Event    Event
-	Early    []Event
+	Type    string          `json:"Type"`
+	ID      string          `json:"ID"`
+	Seq     uint64          `json:"Seq"`
+	Payload json.RawMessage `json:"Payload"`
+	Error   *APIError       `json:"Error"`
+	Event   Event           `json:"Event"`
+	Early   []Event         `json:"Early"`
 }
 
 // APIError is an error response from the Rex control server.
-type APIError struct{ Code, Message string }
+type APIError struct {
+	Code    string `json:"Code"`
+	Message string `json:"Message"`
+}
 
 func (e *APIError) Error() string { return "rex: " + e.Code + ": " + e.Message }
 

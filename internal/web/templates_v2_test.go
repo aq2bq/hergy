@@ -84,11 +84,14 @@ type t2TestFile struct {
 
 // t2TestItem is one team template of the list.
 type t2TestItem struct {
-	Name      string                  `json:"name"`
-	Effective string                  `json:"effective"`
-	Hidden    []string                `json:"hidden"`
-	Problems  struct{ Err, Warn int } `json:"problems"`
-	Summary   struct {
+	Name      string   `json:"name"`
+	Effective string   `json:"effective"`
+	Hidden    []string `json:"hidden"`
+	Problems  struct {
+		Err  int `json:"Err"`
+		Warn int `json:"Warn"`
+	} `json:"problems"`
+	Summary struct {
 		Description string `json:"description"`
 		Members     []struct {
 			Name    string `json:"name"`

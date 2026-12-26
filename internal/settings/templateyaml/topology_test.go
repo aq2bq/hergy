@@ -18,9 +18,10 @@ func TestMergeTopologyChangesByIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	var graph struct {
-		Description      string
-		Members, Workers []map[string]string
-		Turns            []string
+		Description string              `yaml:"description"`
+		Members     []map[string]string `yaml:"members"`
+		Workers     []map[string]string `yaml:"workers"`
+		Turns       []string            `yaml:"turns"`
 	}
 	if err := yaml.Unmarshal([]byte(text), &graph); err != nil {
 		t.Fatal(err)

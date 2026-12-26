@@ -12,115 +12,209 @@ import (
 // belongs to this checkpoint only. Staffing's references identify participants
 // and invocations independently of the writer's process.
 type Checkpoint struct {
-	Launch                  staffing.LaunchRef
-	Roster                  []int
-	HandoffOrder, EdgeOrder []int
-	Members                 []savedMember
-	Agents                  []savedAgent
-	Turns                   []savedTurn
-	Handoffs                []savedHandoff
-	Questions               []savedQuestion
-	Tells                   []savedTell
-	Edges                   []savedEdge
-	Log                     []savedLog
-	Hooks                   []savedHook
+	Launch       staffing.LaunchRef `json:"Launch"`
+	Roster       []int              `json:"Roster"`
+	HandoffOrder []int              `json:"HandoffOrder"`
+	EdgeOrder    []int              `json:"EdgeOrder"`
+	Members      []savedMember      `json:"Members"`
+	Agents       []savedAgent       `json:"Agents"`
+	Turns        []savedTurn        `json:"Turns"`
+	Handoffs     []savedHandoff     `json:"Handoffs"`
+	Questions    []savedQuestion    `json:"Questions"`
+	Tells        []savedTell        `json:"Tells"`
+	Edges        []savedEdge        `json:"Edges"`
+	Log          []savedLog         `json:"Log"`
+	Hooks        []savedHook        `json:"Hooks"`
 }
 
 type savedParty struct {
-	Member        int
-	Outside       turntaking.Outside
-	OutsideMember staffing.MemberRef
+	Member        int                `json:"Member"`
+	Outside       turntaking.Outside `json:"Outside"`
+	OutsideMember savedMemberRef     `json:"OutsideMember"`
 }
 
 type savedMember struct {
-	Name, AnswerName                string
-	Ref                             staffing.MemberRef
-	Agent, Hire, Question, LastTell int
-	Box, WaitingQuestions           []int
-	PreviousStart                   time.Time
-	PreviousPane, PreviousReport    *turntaking.ObservedStop
+	Name             string             `json:"Name"`
+	AnswerName       string             `json:"AnswerName"`
+	Ref              savedMemberRef     `json:"Ref"`
+	Agent            int                `json:"Agent"`
+	Hire             int                `json:"Hire"`
+	Question         int                `json:"Question"`
+	LastTell         int                `json:"LastTell"`
+	Box              []int              `json:"Box"`
+	WaitingQuestions []int              `json:"WaitingQuestions"`
+	PreviousStart    time.Time          `json:"PreviousStart"`
+	PreviousPane     *savedObservedStop `json:"PreviousPane"`
+	PreviousReport   *savedObservedStop `json:"PreviousReport"`
 }
 
 type savedAgent struct {
-	Member, Current, Last, StopTurn                           int
-	Ref                                                       staffing.AgentRef
-	Turns                                                     []int
-	Exited, ExitSettled                                       bool
-	Readiness                                                 turntaking.Readiness
-	StoppedAt, LastStart, LegacyStartFromHook, LegacySignalAt time.Time
-	Stop, CompletedPane, CompletedReport, LegacyHanded        *turntaking.ObservedStop
+	Member              int                  `json:"Member"`
+	Current             int                  `json:"Current"`
+	Last                int                  `json:"Last"`
+	StopTurn            int                  `json:"StopTurn"`
+	Ref                 savedAgentRef        `json:"Ref"`
+	Turns               []int                `json:"Turns"`
+	Exited              bool                 `json:"Exited"`
+	ExitSettled         bool                 `json:"ExitSettled"`
+	Readiness           turntaking.Readiness `json:"Readiness"`
+	StoppedAt           time.Time            `json:"StoppedAt"`
+	LastStart           time.Time            `json:"LastStart"`
+	LegacyStartFromHook time.Time            `json:"LegacyStartFromHook"`
+	LegacySignalAt      time.Time            `json:"LegacySignalAt"`
+	Stop                *savedObservedStop   `json:"Stop"`
+	CompletedPane       *savedObservedStop   `json:"CompletedPane"`
+	CompletedReport     *savedObservedStop   `json:"CompletedReport"`
+	LegacyHanded        *savedObservedStop   `json:"LegacyHanded"`
 }
 
 type savedTurn struct {
-	Agent, Tell, Answering  int
-	Start                   turntaking.TurnStart
-	StartedAt               time.Time
-	End                     *turntaking.TurnEnd
-	Reply                   string
-	Handoffs                []int
-	SeenStopped, LegacyRest bool
+	Agent       int                  `json:"Agent"`
+	Tell        int                  `json:"Tell"`
+	Answering   int                  `json:"Answering"`
+	Start       turntaking.TurnStart `json:"Start"`
+	StartedAt   time.Time            `json:"StartedAt"`
+	End         *savedTurnEnd        `json:"End"`
+	Reply       string               `json:"Reply"`
+	Handoffs    []int                `json:"Handoffs"`
+	SeenStopped bool                 `json:"SeenStopped"`
+	LegacyRest  bool                 `json:"LegacyRest"`
 }
 
 type savedHandoff struct {
-	From, To                                           savedParty
-	Edge, Turn, AcceptedDuring, UnseenEnd, CarriedFrom int
-	State                                              turntaking.HandoffState
-	Inference                                          turntaking.HandoffInference
-	LegacyOpenedAt                                     *time.Time
-	Message                                            *savedMessage
+	From           savedParty                  `json:"From"`
+	To             savedParty                  `json:"To"`
+	Edge           int                         `json:"Edge"`
+	Turn           int                         `json:"Turn"`
+	AcceptedDuring int                         `json:"AcceptedDuring"`
+	UnseenEnd      int                         `json:"UnseenEnd"`
+	CarriedFrom    int                         `json:"CarriedFrom"`
+	State          turntaking.HandoffState     `json:"State"`
+	Inference      turntaking.HandoffInference `json:"Inference"`
+	LegacyOpenedAt *time.Time                  `json:"LegacyOpenedAt"`
+	Message        *savedMessage               `json:"Message"`
 }
 
 type savedMessage struct {
-	From, To        savedParty
-	Text            string
-	At, LastAttempt time.Time
-	Delivery        turntaking.Delivery
-	State           turntaking.MessageState
+	From        savedParty              `json:"From"`
+	To          savedParty              `json:"To"`
+	Text        string                  `json:"Text"`
+	At          time.Time               `json:"At"`
+	LastAttempt time.Time               `json:"LastAttempt"`
+	Delivery    turntaking.Delivery     `json:"Delivery"`
+	State       turntaking.MessageState `json:"State"`
 }
 
 type savedQuestion struct {
-	Turn                 int
-	Handoffs, Candidates []int
-	AskedAt              time.Time
-	State                turntaking.QuestionState
+	Turn       int                      `json:"Turn"`
+	Handoffs   []int                    `json:"Handoffs"`
+	Candidates []int                    `json:"Candidates"`
+	AskedAt    time.Time                `json:"AskedAt"`
+	State      turntaking.QuestionState `json:"State"`
 }
 
 type savedTell struct {
-	From, To savedParty
-	At       time.Time
-	Handoff  int
+	From    savedParty `json:"From"`
+	To      savedParty `json:"To"`
+	At      time.Time  `json:"At"`
+	Handoff int        `json:"Handoff"`
 }
 
 type savedEdge struct {
-	Kind     turntaking.EdgeKind
-	Hire     staffing.HireRef
-	From, To savedParty
+	Kind turntaking.EdgeKind `json:"Kind"`
+	Hire savedHireRef        `json:"Hire"`
+	From savedParty          `json:"From"`
+	To   savedParty          `json:"To"`
 }
 
 type savedLog struct {
-	Kind                  turntaking.TurnLogKind
-	At                    time.Time
-	Turn, Handoff, Member int
-	Resolution            turntaking.TurnResultKind
-	Reason                string
-	Legacy                *savedDisplay
+	Kind       turntaking.TurnLogKind    `json:"Kind"`
+	At         time.Time                 `json:"At"`
+	Turn       int                       `json:"Turn"`
+	Handoff    int                       `json:"Handoff"`
+	Member     int                       `json:"Member"`
+	Resolution turntaking.TurnResultKind `json:"Resolution"`
+	Reason     string                    `json:"Reason"`
+	Legacy     *savedDisplay             `json:"Legacy"`
 }
 
 type savedDisplay struct {
-	Holder, From           string
-	HolderParty, FromParty savedParty
-	Since                  time.Time
-	Why                    string
+	Holder      string     `json:"Holder"`
+	From        string     `json:"From"`
+	HolderParty savedParty `json:"HolderParty"`
+	FromParty   savedParty `json:"FromParty"`
+	Since       time.Time  `json:"Since"`
+	Why         string     `json:"Why"`
 }
 
 type savedHook struct {
-	Key         savedHookKey
-	Destination turntaking.HookReplyDestination
+	Key         savedHookKey                    `json:"Key"`
+	Destination turntaking.HookReplyDestination `json:"Destination"`
 }
 
 type savedHookKey struct {
-	Agent staffing.AgentRef
-	Fact  staffing.TurnDoneSignal
+	Agent savedAgentRef       `json:"Agent"`
+	Fact  savedTurnDoneSignal `json:"Fact"`
+}
+
+type savedTurnDoneSignal struct {
+	Launch       staffing.LaunchRef         `json:"Launch"`
+	Label        string                     `json:"Label"`
+	ID           staffing.InvocationID      `json:"ID"`
+	Pane         staffing.PaneRef           `json:"Pane"`
+	At           time.Time                  `json:"At"`
+	Text         string                     `json:"Text"`
+	Source       string                     `json:"Source"`
+	Conversation staffing.ConversationCheck `json:"Conversation"`
+}
+
+type savedObservedStop struct {
+	Kind       turntaking.StopKind `json:"Kind"`
+	Seq        int                 `json:"Seq"`
+	ReportedAt time.Time           `json:"ReportedAt"`
+	SeenAt     time.Time           `json:"SeenAt"`
+}
+
+func saveObservedStop(stop *turntaking.ObservedStop) *savedObservedStop {
+	if stop == nil {
+		return nil
+	}
+	return &savedObservedStop{Kind: stop.Kind, Seq: stop.Seq, ReportedAt: stop.ReportedAt, SeenAt: stop.SeenAt}
+}
+
+func (stop *savedObservedStop) restore() *turntaking.ObservedStop {
+	if stop == nil {
+		return nil
+	}
+	return &turntaking.ObservedStop{Kind: stop.Kind, Seq: stop.Seq, ReportedAt: stop.ReportedAt, SeenAt: stop.SeenAt}
+}
+
+type savedTurnEnd struct {
+	Route            turntaking.EndRoute `json:"Route"`
+	At               time.Time           `json:"At"`
+	Source           string              `json:"Source"`
+	Stop             *savedObservedStop  `json:"Stop"`
+	ObservedSequence *int                `json:"ObservedSequence"`
+}
+
+func saveTurnEnd(end *turntaking.TurnEnd) *savedTurnEnd {
+	if end == nil {
+		return nil
+	}
+	return &savedTurnEnd{
+		Route: end.Route, At: end.At, Source: end.Source, Stop: saveObservedStop(end.Stop),
+		ObservedSequence: end.ObservedSequence,
+	}
+}
+
+func (end *savedTurnEnd) restore() *turntaking.TurnEnd {
+	if end == nil {
+		return nil
+	}
+	return &turntaking.TurnEnd{
+		Route: end.Route, At: end.At, Source: end.Source, Stop: end.Stop.restore(),
+		ObservedSequence: end.ObservedSequence,
+	}
 }
 
 type checkpointWriter struct {
@@ -158,7 +252,7 @@ func captureCheckpoint(t turntaking.InstanceRecord) Checkpoint {
 		w.save.Log = append(w.save.Log, line)
 	}
 	for _, reply := range t.Hooks {
-		w.save.Hooks = append(w.save.Hooks, savedHook{Key: savedHookKey{Agent: reply.Agent, Fact: reply.Signal}, Destination: reply.Destination})
+		w.save.Hooks = append(w.save.Hooks, savedHook{Key: savedHookKey{Agent: saveAgentRef(reply.Agent), Fact: savedTurnDoneSignal(reply.Signal)}, Destination: reply.Destination})
 	}
 	return w.save
 }
@@ -187,16 +281,16 @@ func checkpointIDs[V any](entries []V, lookup func(V) int) []int {
 }
 
 func (w *checkpointWriter) party(p turntaking.PartyRecord) savedParty {
-	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember}
+	return savedParty{Member: w.member(p.Member), Outside: p.Outside, OutsideMember: saveMemberRef(p.OutsideMember)}
 }
 
 func (w *checkpointWriter) member(m *turntaking.MemberRecord) int {
 	i, fresh := reserve(m, w.members, &w.save.Members)
 	if fresh {
-		value := savedMember{Name: m.Name, AnswerName: m.AnswerName, Ref: m.Ref, Agent: w.agent(m.Agent),
+		value := savedMember{Name: m.Name, AnswerName: m.AnswerName, Ref: saveMemberRef(m.Ref), Agent: w.agent(m.Agent),
 			Hire: w.edge(m.Hire), Question: w.question(m.Question), LastTell: w.tell(m.LastTell),
 			WaitingQuestions: checkpointIDs(m.WaitingQuestions, w.question),
-			PreviousStart:    m.PreviousStart, PreviousPane: m.PreviousPane, PreviousReport: m.PreviousReport}
+			PreviousStart:    m.PreviousStart, PreviousPane: saveObservedStop(m.PreviousPane), PreviousReport: saveObservedStop(m.PreviousReport)}
 		for _, msg := range m.Box {
 			value.Box = append(value.Box, w.handoff(msg))
 		}
@@ -208,11 +302,11 @@ func (w *checkpointWriter) member(m *turntaking.MemberRecord) int {
 func (w *checkpointWriter) agent(a *turntaking.AgentRecord) int {
 	i, fresh := reserve(a, w.agents, &w.save.Agents)
 	if fresh {
-		value := savedAgent{Member: w.member(a.Member), Ref: a.Ref, Current: w.turn(a.Current), Last: w.turn(a.Last),
+		value := savedAgent{Member: w.member(a.Member), Ref: saveAgentRef(a.Ref), Current: w.turn(a.Current), Last: w.turn(a.Last),
 			Turns: checkpointIDs(a.Turns, w.turn), Exited: a.Exited, ExitSettled: a.ExitSettled, Readiness: a.Readiness,
 			StoppedAt: a.StoppedAt, LastStart: a.LastStart, LegacyStartFromHook: a.LegacyStartFromHook, LegacySignalAt: a.LegacySignalAt,
-			Stop: a.Stop, CompletedPane: a.CompletedPane, CompletedReport: a.CompletedReport,
-			LegacyHanded: a.LegacyHanded}
+			Stop: saveObservedStop(a.Stop), CompletedPane: saveObservedStop(a.CompletedPane), CompletedReport: saveObservedStop(a.CompletedReport),
+			LegacyHanded: saveObservedStop(a.LegacyHanded)}
 		if a.Stop != nil {
 			value.StopTurn = w.turn(a.StopTurn)
 		}
@@ -225,7 +319,7 @@ func (w *checkpointWriter) turn(tr *turntaking.TurnRecord) int {
 	i, fresh := reserve(tr, w.turns, &w.save.Turns)
 	if fresh {
 		value := savedTurn{Agent: w.agent(tr.Agent), Tell: w.tell(tr.Tell), Answering: w.question(tr.Answering),
-			Start: tr.Start, StartedAt: tr.StartedAt, End: tr.End, Reply: tr.Reply,
+			Start: tr.Start, StartedAt: tr.StartedAt, End: saveTurnEnd(tr.End), Reply: tr.Reply,
 			Handoffs: checkpointIDs(tr.Handoffs, w.handoff), SeenStopped: tr.SeenStopped, LegacyRest: tr.LegacyRest}
 		w.save.Turns[i-1] = value
 	}
@@ -269,7 +363,7 @@ func (w *checkpointWriter) tell(t *turntaking.TellRecord) int {
 func (w *checkpointWriter) edge(e *turntaking.EdgeRecord) int {
 	i, fresh := reserve(e, w.edges, &w.save.Edges)
 	if fresh {
-		value := savedEdge{Kind: e.Kind, Hire: e.Hire, From: w.party(e.From), To: w.party(e.To)}
+		value := savedEdge{Kind: e.Kind, Hire: savedHireRef(e.Hire), From: w.party(e.From), To: w.party(e.To)}
 		w.save.Edges[i-1] = value
 	}
 	return i
@@ -317,7 +411,7 @@ func savedRefs[T any](r *checkpointReader, rows []*T, ids []int) []*T {
 }
 
 func (r *checkpointReader) party(p savedParty) turntaking.PartyRecord {
-	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember}
+	return turntaking.PartyRecord{Member: savedRef(r, r.members, p.Member), Outside: p.Outside, OutsideMember: p.OutsideMember.restore()}
 }
 
 func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
@@ -340,7 +434,7 @@ func restoreCheckpoint(c Checkpoint) (*turntaking.Instance, error) {
 		record.Log = append(record.Log, line)
 	}
 	for _, reply := range c.Hooks {
-		record.Hooks = append(record.Hooks, turntaking.HookRecord{Agent: reply.Key.Agent, Signal: reply.Key.Fact, Destination: reply.Destination})
+		record.Hooks = append(record.Hooks, turntaking.HookRecord{Agent: reply.Key.Agent.restore(), Signal: staffing.TurnDoneSignal(reply.Key.Fact), Destination: reply.Destination})
 	}
 	if !r.valid {
 		return nil, errors.New("invalid turn-taking checkpoint reference")
@@ -361,21 +455,21 @@ func (r *checkpointReader) restoreRelations(c Checkpoint) {
 		}
 	}
 	for i, row := range c.Members {
-		*r.members[i] = turntaking.MemberRecord{Name: row.Name, AnswerName: row.AnswerName, Ref: row.Ref, Agent: savedRef(r, r.agents, row.Agent),
+		*r.members[i] = turntaking.MemberRecord{Name: row.Name, AnswerName: row.AnswerName, Ref: row.Ref.restore(), Agent: savedRef(r, r.agents, row.Agent),
 			Hire: savedRef(r, r.edges, row.Hire), Question: savedRef(r, r.questions, row.Question), LastTell: savedRef(r, r.tells, row.LastTell),
 			Box: savedRefs(r, r.handoffs, row.Box), WaitingQuestions: savedRefs(r, r.questions, row.WaitingQuestions),
-			PreviousStart: row.PreviousStart, PreviousPane: row.PreviousPane, PreviousReport: row.PreviousReport}
+			PreviousStart: row.PreviousStart, PreviousPane: row.PreviousPane.restore(), PreviousReport: row.PreviousReport.restore()}
 	}
 	for i, row := range c.Agents {
-		*r.agents[i] = turntaking.AgentRecord{Ref: row.Ref, Member: savedRef(r, r.members, row.Member), Current: savedRef(r, r.turns, row.Current),
+		*r.agents[i] = turntaking.AgentRecord{Ref: row.Ref.restore(), Member: savedRef(r, r.members, row.Member), Current: savedRef(r, r.turns, row.Current),
 			Last: savedRef(r, r.turns, row.Last), StopTurn: savedRef(r, r.turns, row.StopTurn), Turns: savedRefs(r, r.turns, row.Turns),
 			Exited: row.Exited, ExitSettled: row.ExitSettled, Readiness: row.Readiness, StoppedAt: row.StoppedAt, LastStart: row.LastStart,
-			LegacyStartFromHook: row.LegacyStartFromHook, LegacySignalAt: row.LegacySignalAt, LegacyHanded: row.LegacyHanded,
-			Stop: row.Stop, CompletedPane: row.CompletedPane, CompletedReport: row.CompletedReport}
+			LegacyStartFromHook: row.LegacyStartFromHook, LegacySignalAt: row.LegacySignalAt, LegacyHanded: row.LegacyHanded.restore(),
+			Stop: row.Stop.restore(), CompletedPane: row.CompletedPane.restore(), CompletedReport: row.CompletedReport.restore()}
 	}
 	for i, row := range c.Turns {
 		*r.turns[i] = turntaking.TurnRecord{Agent: savedRef(r, r.agents, row.Agent), Start: row.Start, StartedAt: row.StartedAt,
-			End: row.End, Reply: row.Reply, Tell: savedRef(r, r.tells, row.Tell), Answering: savedRef(r, r.questions, row.Answering),
+			End: row.End.restore(), Reply: row.Reply, Tell: savedRef(r, r.tells, row.Tell), Answering: savedRef(r, r.questions, row.Answering),
 			Handoffs: savedRefs(r, r.handoffs, row.Handoffs), SeenStopped: row.SeenStopped, LegacyRest: row.LegacyRest}
 	}
 	for i, row := range c.Questions {
@@ -386,6 +480,6 @@ func (r *checkpointReader) restoreRelations(c Checkpoint) {
 		*r.tells[i] = turntaking.TellRecord{From: r.party(row.From), To: r.party(row.To), At: row.At, Handoff: savedRef(r, r.handoffs, row.Handoff)}
 	}
 	for i, row := range c.Edges {
-		*r.edges[i] = turntaking.EdgeRecord{Kind: row.Kind, Hire: row.Hire, From: r.party(row.From), To: r.party(row.To)}
+		*r.edges[i] = turntaking.EdgeRecord{Kind: row.Kind, Hire: staffing.HireRef(row.Hire), From: r.party(row.From), To: r.party(row.To)}
 	}
 }

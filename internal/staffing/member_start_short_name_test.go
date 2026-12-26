@@ -29,6 +29,7 @@ func TestMemberStartDecodeValidatesShortName(t *testing.T) {
 			if err := direct.Short.UnmarshalText([]byte(input.name)); (err != nil) != input.invalid {
 				t.Fatalf("decode short name directly: %v, invalid=%t", err, input.invalid)
 			}
+			//nolint:musttag // This checks direct JSON conversion of the internal model. Product plans use ToPlan.
 			if err := json.Unmarshal(body, &start); (err != nil) != input.invalid {
 				t.Fatalf("decode %q: %v, invalid=%t", input.name, err, input.invalid)
 			}

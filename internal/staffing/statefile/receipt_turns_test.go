@@ -61,8 +61,8 @@ func TestConfirmedReceiptTurnDestinationsSurviveMixedWriters(t *testing.T) {
 	raw, err := os.ReadFile(store.Path(teamInstance))
 	requireWire(t, err)
 	var wire struct {
-		Staffing map[string]json.RawMessage `json:"staffing"`
-		Members  []map[string]json.RawMessage
+		Staffing map[string]json.RawMessage   `json:"staffing"`
+		Members  []map[string]json.RawMessage `json:"Members"`
 	}
 	requireWire(t, json.Unmarshal(raw, &wire))
 	var destinations map[string][]map[string]string

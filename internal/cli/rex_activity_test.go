@@ -69,7 +69,9 @@ func TestRexActivityListsOnlyRegisteredTeamsAndReadsTileData(t *testing.T) {
 func checkRexTile(t *testing.T, base string) {
 	t.Helper()
 	out := cliActivityRequest(t, base, http.MethodGet, "/api/activity/stalled", http.StatusOK)
-	var tile struct{ Doc display.ActivityDoc }
+	var tile struct {
+		Doc display.ActivityDoc `json:"Doc"`
+	}
 	if err := json.Unmarshal(out, &tile); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +84,9 @@ func checkRexTile(t *testing.T, base string) {
 		}
 	}
 	out = cliActivityRequest(t, base, http.MethodGet, "/api/activity/blocked", http.StatusOK)
-	var wire struct{ Doc map[string]json.RawMessage }
+	var wire struct {
+		Doc map[string]json.RawMessage `json:"Doc"`
+	}
 	if err := json.Unmarshal(out, &wire); err != nil {
 		t.Fatal(err)
 	}

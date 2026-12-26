@@ -102,7 +102,9 @@ func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
 				]}`), nil
 			}
 		case "do":
-			var input struct{ App string }
+			var input struct {
+				App string `json:"App"`
+			}
 			if err := json.Unmarshal(in, &input); err != nil {
 				t.Fatal(err)
 			}

@@ -121,10 +121,10 @@ func layerOf(pkg string) packageLayer {
 }
 
 type listedPackage struct {
-	ImportPath   string
-	Imports      []string
-	TestImports  []string
-	XTestImports []string
+	ImportPath   string   `json:"ImportPath"`
+	Imports      []string `json:"Imports"`
+	TestImports  []string `json:"TestImports"`
+	XTestImports []string `json:"XTestImports"`
 }
 
 func goListInternalPackages(t *testing.T) []listedPackage {

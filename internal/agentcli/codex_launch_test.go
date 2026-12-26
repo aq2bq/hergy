@@ -46,6 +46,25 @@ func TestCodexLaunchDefaultsAndProfileOverrides(t *testing.T) {
 	}
 }
 
+func TestRexCredentialFileKeepsJSONKeys(t *testing.T) {
+	dir := t.TempDir()
+	record := rexCredential{
+		Token: "fixture-token", Cwd: "/fixture", PID: 42, Args: []string{"-C", "/fixture"},
+		ReportedID: "fixture-conversation",
+	}
+	if err := saveRexCredential(dir, "test-attempt", record); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(credentialDir(dir), credentialName("test-attempt")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `{"Token":"fixture-token","Cwd":"/fixture","PID":42,"Args":["-C","/fixture"],"ReportedID":"fixture-conversation"}` + "\n"
+	if string(data) != want {
+		t.Errorf("credential wire = %q, want %q", data, want)
+	}
+}
+
 func TestRexCodexCredentialAndOSC(t *testing.T) {
 	t.Setenv(EnvRexResumeToken, "")
 	dir := t.TempDir()
