@@ -41,14 +41,6 @@ var productionDeadcodeAllowlist = map[string][]string{
 		"sessionID",
 		"traceLaunchCapture",
 	},
-	"internal/gycli": {
-		"CLI.captureList",
-		"CLI.list",
-		"CLI.questions",
-		"CLI.writers",
-		"OpenQuestionsBy",
-		"parseTime",
-	},
 	"internal/options": {
 		"Commands",
 		"Flags",
@@ -90,10 +82,10 @@ func (r *runner) deadcodeGate() error {
 	if err != nil {
 		return err
 	}
-	return checkProductionDeadcode(out)
+	return checkProductionDeadcode(out, productionDeadcodeAllowlist)
 }
 
-func checkProductionDeadcode(out string) error {
+func checkProductionDeadcode(out string, allowlist map[string][]string) error {
 	var packages []struct {
 		Path  string
 		Funcs []struct{ Name string }
@@ -101,21 +93,30 @@ func checkProductionDeadcode(out string) error {
 	if err := json.Unmarshal([]byte(out), &packages); err != nil {
 		return fmt.Errorf("read deadcode report: %w", err)
 	}
-	var excess []string
+	var problems []string
+	found := make(map[string][]string)
 	for _, pkg := range packages {
 		path := strings.TrimPrefix(pkg.Path, "github.com/aq2bq/hergy/")
 		if productionDeadcodeFrozenPackages[path] {
 			continue
 		}
 		for _, fn := range pkg.Funcs {
-			if !slices.Contains(productionDeadcodeAllowlist[path], fn.Name) {
-				excess = append(excess, fmt.Sprintf("%s: %s", path, fn.Name))
+			found[path] = append(found[path], fn.Name)
+			if !slices.Contains(allowlist[path], fn.Name) {
+				problems = append(problems, fmt.Sprintf("unlisted function: %s: %s", path, fn.Name))
 			}
 		}
 	}
-	if len(excess) > 0 {
-		slices.Sort(excess)
-		return fmt.Errorf("production unreachable functions:\n%s", strings.Join(excess, "\n"))
+	for path, names := range allowlist {
+		for _, name := range names {
+			if !slices.Contains(found[path], name) {
+				problems = append(problems, fmt.Sprintf("remove stale allowlist entry: %s: %s", path, name))
+			}
+		}
+	}
+	if len(problems) > 0 {
+		slices.Sort(problems)
+		return fmt.Errorf("production deadcode:\n%s", strings.Join(problems, "\n"))
 	}
 	return nil
 }

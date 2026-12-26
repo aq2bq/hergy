@@ -8,16 +8,19 @@ import (
 
 func TestProductionDeadcodeAllowlist(t *testing.T) {
 	const module = "github.com/aq2bq/hergy/"
+	words := map[string][]string{
+		"internal/words": {"Labels", "Rules", "Terms", "GeneratedLocaleKey"},
+	}
 	cases := []struct {
-		name  string
-		pkg   string
-		names []string
-		want  string
+		name      string
+		pkg       string
+		names     []string
+		allowlist map[string][]string
+		want      string
 	}{
-		{"allowed names", "internal/words", []string{"Labels", "Rules", "Terms", "GeneratedLocaleKey"}, ""},
-		{"subset", "internal/words", []string{"Labels"}, ""},
-		{"unlisted package", "internal/staffing", []string{"Terms"}, "internal/staffing: Terms"},
-		{"frozen package", "internal/staffing/statefile/internal/v017", []string{"anotherFrozenFunction"}, ""},
+		{"allowed names", "internal/words", words["internal/words"], words, ""},
+		{"unlisted package", "internal/staffing", []string{"Terms"}, words, "unlisted function: internal/staffing: Terms"},
+		{"frozen package", "internal/staffing/statefile/internal/v017", []string{"anotherFrozenFunction"}, nil, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -32,7 +35,7 @@ func TestProductionDeadcodeAllowlist(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = checkProductionDeadcode(string(out))
+			err = checkProductionDeadcode(string(out), tc.allowlist)
 			if tc.want == "" {
 				if err != nil {
 					t.Fatal(err)
@@ -47,7 +50,7 @@ func TestProductionDeadcodeAllowlist(t *testing.T) {
 }
 
 func TestProductionDeadcodeRejectsInvalidReport(t *testing.T) {
-	if err := checkProductionDeadcode("invalid"); err == nil {
+	if err := checkProductionDeadcode("invalid", nil); err == nil {
 		t.Fatal("invalid deadcode JSON passed")
 	}
 }
@@ -56,7 +59,19 @@ func TestProductionDeadcodeRejectsSameCountWithNewName(t *testing.T) {
 	const report = `[{"Path":"github.com/aq2bq/hergy/internal/words","Funcs":[
 		{"Name":"Labels"},{"Name":"Rules"},{"Name":"Terms"},{"Name":"unexpected"}
 	]}]`
-	if err := checkProductionDeadcode(report); err == nil || !strings.Contains(err.Error(), "internal/words: unexpected") {
+	allowlist := map[string][]string{
+		"internal/words": {"Labels", "Rules", "Terms", "GeneratedLocaleKey"},
+	}
+	if err := checkProductionDeadcode(report, allowlist); err == nil || !strings.Contains(err.Error(), "internal/words: unexpected") {
 		t.Fatalf("checkProductionDeadcode = %v, want internal/words: unexpected", err)
+	}
+}
+
+func TestProductionDeadcodeRejectsStaleAllowlistName(t *testing.T) {
+	const report = `[{"Path":"github.com/aq2bq/hergy/internal/words","Funcs":[{"Name":"Terms"}]}]`
+	const want = "remove stale allowlist entry: internal/words: Labels"
+	allowlist := map[string][]string{"internal/words": {"Terms", "Labels"}}
+	if err := checkProductionDeadcode(report, allowlist); err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("checkProductionDeadcode = %v, want %q", err, want)
 	}
 }
