@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/domain/document"
 
 	"github.com/aq2bq/hergy/internal/source"
@@ -33,7 +35,7 @@ func cacheCatalog(t *testing.T) (*Catalog, *source.Memo) {
 	cacheWrite(t, filepath.Join(local, "profiles.yaml"),
 		"version: 1\nprofiles:\n  coder:\n    kind: claude\n")
 	memo := source.NewMemo()
-	return New(global, local, projectPath(filepath.Join(root, "proj")), memo, func(p string) string { return p }), memo
+	return New(agentcli.ProfileRules{}, global, local, projectPath(filepath.Join(root, "proj")), memo, func(p string) string { return p }), memo
 }
 
 // TestATemplateIsParsedOnceAndAgainWhenAFileChanges: a second request parses

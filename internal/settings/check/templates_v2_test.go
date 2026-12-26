@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/domain/document"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -37,7 +39,7 @@ func teamsV2Catalog(t *testing.T) *catalog.Catalog {
 	global := filepath.Join(root, "config", "hergy")
 	teamsV2Copy(t, filepath.Join(src, "project"), proj)
 	teamsV2Copy(t, filepath.Join(src, "config", "hergy"), global)
-	return catalog.New(global, filepath.Join(proj, ".hergy"), projectPath(proj), source.Disk{},
+	return catalog.New(agentcli.ProfileRules{}, global, filepath.Join(proj, ".hergy"), projectPath(proj), source.Disk{},
 		func(path string) string { return path })
 }
 

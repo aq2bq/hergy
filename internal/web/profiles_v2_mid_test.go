@@ -8,6 +8,8 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
 	"github.com/aq2bq/hergy/internal/source"
@@ -349,7 +351,7 @@ func pv2HomeServer(t *testing.T) (*Server, string, string) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", config)
 	t.Chdir(proj)
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}

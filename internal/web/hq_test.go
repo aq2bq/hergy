@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/display/hqprogress"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
@@ -93,7 +95,7 @@ func (f *fixture) hqServer(t *testing.T) *Server {
 			Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy"},
 		},
 		cats:   map[domainplace.Project]*catalog.Catalog{projectPath(f.proj): f.catalog()},
-		global: catalog.New(f.global, filepath.Join(f.global, "no-local"), projectPath(f.proj), source.Disk{}, func(p string) string { return p }),
+		global: catalog.New(agentcli.ProfileRules{}, f.global, filepath.Join(f.global, "no-local"), projectPath(f.proj), source.Disk{}, func(p string) string { return p }),
 	}
 	server.hq = hq
 	server.projects = hq
@@ -218,7 +220,7 @@ func TestAScreenReadsOneProjectWithProject(t *testing.T) {
 	}
 	server := f.hqServer(t)
 	hq := server.hq.(fakeHQ)
-	hq.cats[projectPath(other)] = catalog.New(f.global, filepath.Join(other, ".hergy"), projectPath(other), source.Disk{}, func(p string) string { return p })
+	hq.cats[projectPath(other)] = catalog.New(agentcli.ProfileRules{}, f.global, filepath.Join(other, ".hergy"), projectPath(other), source.Disk{}, func(p string) string { return p })
 	server.hq = hq
 	server.projects = hq
 
@@ -317,7 +319,7 @@ func TestHQBandCountsEveryGroup(t *testing.T) {
 		},
 		Global: display.HQGlobal{Path: f.global, Display: "~/.config/hergy", Templates: 1, Roles: 3, Profiles: 2},
 	}
-	hq.cats[projectPath(other)] = catalog.New(f.global, filepath.Join(other, ".hergy"), projectPath(other), source.Disk{}, func(p string) string { return p })
+	hq.cats[projectPath(other)] = catalog.New(agentcli.ProfileRules{}, f.global, filepath.Join(other, ".hergy"), projectPath(other), source.Disk{}, func(p string) string { return p })
 	server.hq, server.projects = hq, hq
 
 	nav := server.navOf("teams")

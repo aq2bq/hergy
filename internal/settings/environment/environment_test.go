@@ -6,7 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
 )
@@ -25,11 +27,7 @@ func write(t *testing.T, path, text string) {
 func newEnv(t *testing.T) Env {
 	t.Helper()
 	root := t.TempDir()
-	return Env{
-		ProjectRoot: projectPath(root),
-		GlobalDir:   filepath.Join(root, "global"),
-		LocalDir:    filepath.Join(root, "local"),
-	}
+	return newEnvAt(agentcli.ProfileRules{}, projectPath(root), filepath.Join(root, "global"), filepath.Join(root, "local"), false)
 }
 
 func TestLangReadsTheGlobalConfig(t *testing.T) {
@@ -56,7 +54,7 @@ func TestLangReadsTheGlobalConfig(t *testing.T) {
 func TestInRepoFollowsTheGitRoot(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	if env, err := NewEnv(); err != nil {
+	if env, err := NewEnv(agentcli.ProfileRules{}); err != nil {
 		t.Fatal(err)
 	} else if env.InRepo() {
 		t.Error("InRepo() = true in a directory that is not a git repository")
@@ -68,7 +66,7 @@ func TestInRepoFollowsTheGitRoot(t *testing.T) {
 	if out, err := exec.Command("git", "init", dir).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
-	if env, err := NewEnv(); err != nil {
+	if env, err := NewEnv(agentcli.ProfileRules{}); err != nil {
 		t.Fatal(err)
 	} else if !env.InRepo() {
 		t.Error("InRepo() = false inside a git repository")
@@ -123,4 +121,36 @@ func projectPath(raw string) domainplace.Project {
 		panic(err)
 	}
 	return p
+}
+
+func TestCatalogForRegistrationUsesProfileRulesAtSavedLayer(t *testing.T) {
+	if err := i18n.Init(); err != nil {
+		t.Fatal(err)
+	}
+	env := newEnv(t)
+	savedDir := t.TempDir()
+	profilePath := filepath.Join(savedDir, "profiles.yaml")
+	savedPath := projectPath(filepath.Join(savedDir, "teams", "demo", "team.yaml"))
+	caller := catalog.New(agentcli.ProfileRules{}, env.GlobalDir, env.LocalDir, env.ProjectRoot, source.Disk{},
+		func(path string) string { return "shown " + path }).InRepo(true)
+	caller = caller.With(profilePath, "version: 1\nprofiles:\n  fixture:\n    kind: agy\n    model: example-model\n    effort: high\n")
+	caller, reader := caller.Track()
+
+	cat := CatalogForRegistration(caller, env.ProjectRoot, "demo", domainplace.Selection(source.LayerGlobal), savedPath)
+	if got := cat.NewPlace(catalog.NewProfile, "fixture"); got != filepath.Join(env.LocalDir, "profiles.yaml") {
+		t.Errorf("new profile goes to %q after resolving the saved layer; want the project layer", got)
+	}
+	if got := cat.Display(profilePath); got != caller.Display(profilePath) {
+		t.Errorf("saved layer display = %q; want %q", got, caller.Display(profilePath))
+	}
+	if cat.Reader() != reader {
+		t.Error("saved layer replaced the caller's reader")
+	}
+	profiles, _, err := cat.Profiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := profiles["fixture"].ModelSettings; got.Model != "example-model" || got.Effort != "high" {
+		t.Fatalf("saved layer profile model settings = %+v", got)
+	}
 }

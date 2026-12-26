@@ -110,7 +110,7 @@ func readFile(t *testing.T, path string) string {
 
 // catalog is the catalog the screens read through.
 func (f *fixture) catalog() *catalog.Catalog {
-	return catalog.New(f.global, filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path }).InRepo(true).WithProfileRules(agentcli.ProfileRules{})
+	return catalog.New(agentcli.ProfileRules{}, f.global, filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path }).InRepo(true)
 }
 
 // server builds the server over the fixture, with no activity reading: the

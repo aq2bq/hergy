@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/app"
 
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -523,7 +525,7 @@ func TestSharedAgreementIsNotReadAndStops(t *testing.T) {
 			}
 			writeFile(t, path, shared)
 
-			cat := catalog.New(filepath.Join(f.cfg, "hergy"), filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path })
+			cat := catalog.New(agentcli.ProfileRules{}, filepath.Join(f.cfg, "hergy"), filepath.Join(f.proj, ".hergy"), projectPath(f.proj), source.Disk{}, func(path string) string { return path })
 			r, err := app.ReadTemplate(cat, projectPath(f.proj), "demo", "")
 			if err != nil {
 				t.Fatalf("the template does not read: %v", err)

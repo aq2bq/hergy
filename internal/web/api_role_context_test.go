@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/display"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
@@ -51,7 +53,7 @@ func TestRoleContextResolutionAndReadStates(t *testing.T) {
 	// A catalog whose project layer holds nothing: the global document is the
 	// one that reads, without a layer-only catalog (r-ea17).
 	empty := t.TempDir()
-	global := catalog.New(f.global, empty, projectPath(empty), source.Disk{}, func(p string) string { return p })
+	global := catalog.New(agentcli.ProfileRules{}, f.global, empty, projectPath(empty), source.Disk{}, func(p string) string { return p })
 	hq := fakeHQ{global: global, cats: map[domainplace.Project]*catalog.Catalog{projectPath(f.proj): f.catalog()}, projects: display.HQProjects{Mode: "current", Current: display.HQProject{Path: projectPath(f.proj), Name: "sample"}}}
 	s.hq = hq
 	s.projects = hq

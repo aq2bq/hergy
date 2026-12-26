@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/source"
 )
 
@@ -31,7 +33,7 @@ func newLayers(t *testing.T) layers {
 }
 
 func (l layers) catalog() *Catalog {
-	return New(l.global, l.local, projectPath(l.global), source.Disk{}, func(path string) string { return path })
+	return New(agentcli.ProfileRules{}, l.global, l.local, projectPath(l.global), source.Disk{}, func(path string) string { return path })
 }
 
 func (l layers) writeTeam(t *testing.T, layer, name string) {

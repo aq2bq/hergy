@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/scaffold"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
@@ -27,7 +29,7 @@ func starterIn(t *testing.T) (In, string) {
 			t.Fatal(err)
 		}
 	}
-	cat := catalog.New(global, filepath.Join(proj, ".hergy"), projectPath(proj), source.Disk{}, func(path string) string { return path })
+	cat := catalog.New(agentcli.ProfileRules{}, global, filepath.Join(proj, ".hergy"), projectPath(proj), source.Disk{}, func(path string) string { return path })
 	files, err := scaffold.Template("ja")
 	if err != nil {
 		t.Fatal(err)

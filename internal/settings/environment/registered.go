@@ -8,27 +8,31 @@ import (
 	"github.com/aq2bq/hergy/internal/source"
 )
 
-// CatalogForRegistration preserves the caller's reader but selects the registered
-// project's sources and the saved template's layer directory.
+// CatalogForRegistration uses the registered project and the saved template's
+// layer directory with the caller's catalog dependencies.
 func CatalogForRegistration(cat *catalog.Catalog, project domainplace.Project, template string, layer domainplace.Selection, path domainplace.Project) *catalog.Catalog {
-	if project.Compare(cat.Base()) == domainplace.Same && cat.TeamPath(template, layer.String()).Compare(path) == domainplace.Same {
+	sameProject := project.Compare(cat.Base()) == domainplace.Same
+	if sameProject && cat.TeamPath(template, layer.String()).Compare(path) == domainplace.Same {
 		return cat
 	}
-	env := Env{ProjectRoot: project, GlobalDir: cat.LayerDir(source.LayerGlobal), LocalDir: cat.LayerDir(source.LayerLocal)}
-	if project.Compare(cat.Base()) != domainplace.Same {
-		env.LocalDir = filepath.Join(project.String(), ".hergy")
+	global, local := cat.LayerDir(source.LayerGlobal), cat.LayerDir(source.LayerLocal)
+	if !sameProject {
+		local = filepath.Join(project.String(), ".hergy")
 	}
-	candidate := env.Catalog(cat.Reader())
-	if candidate.TeamPath(template, layer.String()).Compare(path) == domainplace.Same {
-		return candidate
+	candidate := cat.ForProject(project, global, local)
+	if candidate.TeamPath(template, layer.String()).Compare(path) != domainplace.Same {
+		// The saved YAML's layer directory may differ from this invocation's.
+		dir := filepath.Dir(filepath.Dir(filepath.Dir(path.String())))
+		if layer.Layer() == source.LayerGlobal {
+			global = dir
+		} else {
+			local = dir
+		}
+		candidate = cat.ForProject(project, global, local)
 	}
-	// A different invocation may have a different XDG_CONFIG_HOME. The saved
-	// YAML, rather than that invocation's global directory, owns this template.
-	dir := filepath.Dir(filepath.Dir(filepath.Dir(path.String())))
-	if layer.Layer() == source.LayerGlobal {
-		env.GlobalDir = dir
-	} else {
-		env.LocalDir = dir
+	if !sameProject {
+		_, inRepo := gitRoot(project.String())
+		candidate = candidate.InRepo(inRepo)
 	}
-	return env.Catalog(cat.Reader())
+	return candidate
 }

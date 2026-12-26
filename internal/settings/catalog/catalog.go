@@ -87,18 +87,21 @@ type defResult struct {
 	err error
 }
 
-// New builds a catalog over the two layer directories and the project root.
-func New(globalDir, localDir string, base domainplace.Project, reader source.Reader, display func(string) string) *Catalog {
-	globalBase, _ := domainplace.NewProject(globalDir)
-	return &Catalog{
-		globalBase: globalBase,
-		globalDir:  globalDir,
-		localDir:   localDir,
-		base:       base,
-		reader:     reader,
-		display:    display,
-		held:       &heldReadings{defs: map[[32]byte]defResult{}, dirs: map[string]dirResult{}},
-	}
+// New builds a catalog over the two layers with the supplied profile rules.
+func New(rules settings.ProfileRules, globalDir, localDir string, base domainplace.Project, reader source.Reader, display func(string) string) *Catalog {
+	c := Catalog{reader: reader, profileRules: rules, display: display}
+	return c.ForProject(base, globalDir, localDir)
+}
+
+// ForProject selects a project and its layers while carrying the catalog's
+// reader, display and profile rules forward.
+func (c *Catalog) ForProject(base domainplace.Project, globalDir, localDir string) *Catalog {
+	out := *c
+	out.base, out.globalDir, out.localDir = base, globalDir, localDir
+	out.globalBase, _ = domainplace.NewProject(globalDir)
+	// Template readings include the old project base, so they cannot be reused.
+	out.held = &heldReadings{defs: map[[32]byte]defResult{}, dirs: map[string]dirResult{}}
+	return &out
 }
 
 // InRepo returns a catalog that knows whether the project root is a git
@@ -110,13 +113,6 @@ func (c *Catalog) InRepo(inRepo bool) *Catalog {
 	out := *c
 	out.inRepo = inRepo
 	out.inRepoKnown = true
-	return &out
-}
-
-// WithProfileRules supplies the CLI rules for profile reads and edits.
-func (c *Catalog) WithProfileRules(rules settings.ProfileRules) *Catalog {
-	out := *c
-	out.profileRules = rules
 	return &out
 }
 

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 	"github.com/aq2bq/hergy/internal/source"
@@ -127,7 +129,7 @@ func TestResourceTargetsKeepObservedNamesSeparateFromDestinations(t *testing.T) 
 			t.Fatalf("unsafe component accepted: %q", n)
 		}
 	}
-	cat := catalog.New(dir, filepath.Join(dir, ".hergy"), project, source.Disk{}, func(p string) string { return p })
+	cat := catalog.New(agentcli.ProfileRules{}, dir, filepath.Join(dir, ".hergy"), project, source.Disk{}, func(p string) string { return p })
 	next, _ := NewRef(domainplace.Role, at, "valid")
 	other, _ := Observe(domainplace.Profile, at, "old")
 	if _, bad := (Scope{Catalog: cat}).SaveResource(next, Edit{Original: &other}); bad == nil {

@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/settings/environment"
 
@@ -92,7 +94,7 @@ func newActivityFixture(t *testing.T) *activityFixture {
 
 func (f *activityFixture) reader(t *testing.T) *activityRead {
 	t.Helper()
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}

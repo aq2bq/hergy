@@ -16,7 +16,6 @@ const (
 var localeMessages = map[string]Text{
 	"profile.model-value-string":          english("must be a non-empty string"),
 	"profile.fast-value-boolean":          english("must be true or false"),
-	"profile.model-rules-unavailable":     english("model settings require agent CLI rules"),
 	"profile.model-field-problem":         english("profiles.%s.%s: %s"),
 	"profile.model-duplicate":             english("%s is set both in a profile field and in CLI arguments or environment variables"),
 	"profile.model-invalid":               english("%s contains an invalid value"),

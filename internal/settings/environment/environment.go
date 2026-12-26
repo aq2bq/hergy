@@ -29,7 +29,7 @@ type Env struct {
 }
 
 // NewEnv finds the project root and the global config directory.
-func NewEnv() (Env, error) {
+func NewEnv(rules settings.ProfileRules) (Env, error) {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return Env{}, err
@@ -39,12 +39,17 @@ func NewEnv() (Env, error) {
 	if err != nil {
 		return Env{}, err
 	}
+	return newEnvAt(rules, project, globalDir(), filepath.Join(project.String(), ".hergy"), inRepo), nil
+}
+
+func newEnvAt(rules settings.ProfileRules, project domainplace.Project, global, local string, inRepo bool) Env {
 	return Env{
-		ProjectRoot: project,
-		GlobalDir:   globalDir(),
-		LocalDir:    filepath.Join(project.String(), ".hergy"),
-		inRepo:      inRepo,
-	}, nil
+		ProjectRoot:  project,
+		GlobalDir:    global,
+		LocalDir:     local,
+		inRepo:       inRepo,
+		profileRules: rules,
+	}
 }
 
 func globalDir() string {
@@ -62,17 +67,11 @@ func globalDir() string {
 // writes to the local layer then, and to the global layer otherwise (K2).
 func (e Env) InRepo() bool { return e.inRepo }
 
-// WithProfileRules supplies the rules to catalogs built from this environment.
-func (e Env) WithProfileRules(rules settings.ProfileRules) Env {
-	e.profileRules = rules
-	return e
-}
-
 // Catalog builds the lookup over this environment's two layers. It carries
 // whether the project root is a git repository, which is where NewPlace reads
 // K2 from (C13).
 func (e Env) Catalog(reader source.Reader) *catalog.Catalog {
-	return catalog.New(e.GlobalDir, e.LocalDir, e.ProjectRoot, reader, e.Display).InRepo(e.inRepo).WithProfileRules(e.profileRules)
+	return catalog.New(e.profileRules, e.GlobalDir, e.LocalDir, e.ProjectRoot, reader, e.Display).InRepo(e.inRepo)
 }
 
 // Display is how a path is shown to a person: relative to the project root when

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/agentcli"
+
 	"github.com/aq2bq/hergy/internal/rexclient/rexfixture"
 
 	"github.com/aq2bq/hergy/internal/settings/environment"
@@ -132,7 +134,7 @@ func hqFixture(t *testing.T) (*fixture, environment.Env, string) {
 		}
 	}
 	hqRexFixture(t)
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,7 +459,7 @@ func TestALaunchSaysWhereAStartupQuestionWaits(t *testing.T) {
 // screen writes, not the ones a person reading config.yaml gets (audit B3).
 func TestAScreenPathSaysWhatToWrite(t *testing.T) {
 	f := newFixture(t)
-	env, err := environment.NewEnv()
+	env, err := environment.NewEnv(agentcli.ProfileRules{})
 	if err != nil {
 		t.Fatal(err)
 	}
