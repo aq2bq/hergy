@@ -42,11 +42,7 @@ var productionDeadcodeAllowlist = map[string][]string{
 		"traceLaunchCapture",
 	},
 	"internal/options": {
-		"Commands",
-		"Flags",
 		"Help.kind",
-		"Invocation.ParsedLanguage",
-		"OwnFlags",
 	},
 	"internal/rexclient/rexfixture": {
 		"RexRequest.Args",
@@ -56,12 +52,6 @@ var productionDeadcodeAllowlist = map[string][]string{
 	"internal/staffing/statefile/internal/legacyname": {
 		"ParseDefinitionName",
 		"ParseTeamName",
-	},
-	"internal/words": {
-		"GeneratedLocaleKey",
-		"Labels",
-		"Rules",
-		"Terms",
 	},
 }
 

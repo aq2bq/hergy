@@ -117,7 +117,7 @@ func allowedGoVocabularyLiteral(path, value string) bool {
 		return !oldTemplateWord.MatchString(oldJSONTags.ReplaceAllString(value, ""))
 	}
 	switch path {
-	case "terms_test.go":
+	case "internal/words/glossary_test.go":
 		// Literal input to the user-facing old-word bans.
 		return value == `"team definition"` || value == `"team definitions"` ||
 			value == `"Team definition"` || value == `"Team definitions"`

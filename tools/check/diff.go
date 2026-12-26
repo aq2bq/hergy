@@ -72,8 +72,8 @@ func (r *runner) git(args ...string) (string, error) {
 // gatesFor returns, in the table's order, the gates a change to these paths
 // can fail. test is among them whenever anything changed: in the diff run it
 // keeps go test's cache, which reruns only the packages whose sources, or the
-// files and environment their tests read, have changed (terms_test.go reads
-// the documents, so a change to a README reruns it).
+// files and environment their tests read, have changed. For example, a README
+// change reruns the glossary tests that read it.
 func gatesFor(paths []string) []gate {
 	want := map[string]bool{
 		"words": slices.ContainsFunc(paths, wordsPath),
@@ -240,7 +240,7 @@ func gateNames(gs []gate) string {
 // testPackagesFor is what the diff run's test gate tests: the packages whose Go
 // files changed, by their directory, and for a file that is not Go, the package
 // that embeds or reads it (the locales, the templates, the API's promise, the
-// documents terms_test.go holds to the glossary). A file nothing here names
+// documents the glossary tests check). A file nothing here names
 // keeps ./..., which go test's cache makes cheap when it holds. The packages
 // that import a changed one (internal/cli imports nearly everything, and its
 // 259 tests take a minute) are CI's. existingTestPackages then removes the
@@ -255,22 +255,31 @@ func testPackagesFor(paths []string) []string {
 		}
 	}
 	for _, p := range paths {
+		if pkg := additionalTestReader(p); pkg != "" {
+			add(pkg)
+		}
 		switch {
 		case strings.HasSuffix(p, ".go"):
 			add("./" + filepath.ToSlash(filepath.Dir(p)))
 		case strings.HasPrefix(p, "internal/i18n/locales/"):
 			add("./internal/i18n")
-			add("./.") // terms_test.go reads the locales too
+			add("./.") // locale_keys_test.go reads both locales
+			add("./internal/options")
+			add("./internal/words")
 		case strings.HasPrefix(p, "internal/web/templates/") || strings.HasPrefix(p, "internal/web/static/"):
 			add("./internal/web")
 		case strings.HasPrefix(p, "internal/web/src/"):
-			add("./.") // terms_test.go reads the screens' words
+			add("./.") // vocabulary and locale keys
+			add("./internal/words")
 		case strings.HasPrefix(p, "internal/apicontract/"):
 			add("./internal/apicontract")
 		case strings.HasPrefix(p, "tools/check/"):
 			add("./tools/check")
+		case p == "README.md" || p == "README.ja.md" || p == "skills/hergy/SKILL.md":
+			add("./internal/options")
+			add("./internal/words")
 		case strings.HasSuffix(p, ".md") || strings.HasPrefix(p, "skills/") || strings.HasPrefix(p, "internal/cheat/"):
-			add("./.") // the documents terms_test.go holds to the glossary
+			add("./.")
 		case p == ".gitignore" || p == ".golangci.yml" || p == ".testcoverage.yml" || strings.HasPrefix(p, ".github/") || strings.HasPrefix(p, "e2e/") || strings.HasPrefix(p, "tools/webtools/") || strings.HasPrefix(p, "tools/webvendor/"):
 			// Nothing a Go test reads.
 		default:
@@ -279,6 +288,24 @@ func testPackagesFor(paths []string) []string {
 	}
 	slices.Sort(pkgs)
 	return pkgs
+}
+
+// additionalTestReader covers files read by the surface and glossary tests
+// beyond the package containing each file.
+func additionalTestReader(path string) string {
+	switch path {
+	case "internal/cheat/cheat.go":
+		return "./internal/options"
+	case "internal/apicontract/openapi.yaml":
+		return "./internal/words"
+	}
+	switch filepath.Ext(path) {
+	case ".html", ".css":
+		if strings.HasPrefix(path, "internal/web/templates/") || strings.HasPrefix(path, "internal/web/static/") {
+			return "./internal/words"
+		}
+	}
+	return ""
 }
 
 // Only these CLI presentation files are known not to run in the browser

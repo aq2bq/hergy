@@ -113,9 +113,13 @@ func TestTestPackagesForTestsWhatChanged(t *testing.T) {
 		want  []string
 	}{
 		{[]string{"internal/catalog/rows.go", "internal/catalog/rows_test.go", "internal/web/api.go"}, []string{"./internal/catalog", "./internal/web"}},
-		{[]string{"internal/catalog/rows.go", "README.md"}, []string{"./.", "./internal/catalog"}},
-		{[]string{"internal/i18n/locales/ja.json"}, []string{"./.", "./internal/i18n"}},
-		{[]string{"internal/web/src/profiles/state.ts", "internal/web/static/profiles/main.js"}, []string{"./.", "./internal/web"}},
+		{[]string{"internal/catalog/rows.go", "README.md"}, []string{"./internal/catalog", "./internal/options", "./internal/words"}},
+		{[]string{"internal/i18n/locales/ja.json"}, []string{"./.", "./internal/i18n", "./internal/options", "./internal/words"}},
+		{[]string{"internal/web/src/profiles/state.ts", "internal/web/static/profiles/main.js"}, []string{"./.", "./internal/web", "./internal/words"}},
+		{[]string{"skills/hergy/SKILL.md"}, []string{"./internal/options", "./internal/words"}},
+		{[]string{"internal/cheat/cheat.go"}, []string{"./internal/cheat", "./internal/options"}},
+		{[]string{"internal/apicontract/openapi.yaml"}, []string{"./internal/apicontract", "./internal/words"}},
+		{[]string{"internal/web/templates/layout.html", "internal/web/static/app.css"}, []string{"./internal/web", "./internal/words"}},
 		{[]string{"e2e/tests/nav.spec.ts", ".gitignore"}, nil},
 		{[]string{"testdata/hq/config/hergy/config.yaml"}, []string{"./..."}},
 		{[]string{"go.mod"}, []string{"./..."}},

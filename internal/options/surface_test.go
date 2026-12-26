@@ -1,4 +1,4 @@
-package main
+package options_test
 
 import (
 	"encoding/json"
@@ -31,7 +31,7 @@ func surfaces(t *testing.T) []surface {
 	t.Helper()
 	out := []surface{{"hergy cheat --ai", cheat.Machine}}
 	for _, lang := range []string{"en", "ja"} {
-		raw, err := os.ReadFile("internal/i18n/locales/" + lang + ".json")
+		raw, err := os.ReadFile("../../internal/i18n/locales/" + lang + ".json")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -44,7 +44,7 @@ func surfaces(t *testing.T) []surface {
 			surface{"hergy --help (" + lang + ")", messages["usage"]})
 	}
 	for _, path := range []string{"README.md", "README.ja.md", "skills/hergy/SKILL.md"} {
-		raw, err := os.ReadFile(path)
+		raw, err := os.ReadFile("../../" + path)
 		if err != nil {
 			t.Fatal(err)
 		}

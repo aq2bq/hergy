@@ -7,7 +7,7 @@ import (
 
 func TestTermsHaveUniqueIDsAndNames(t *testing.T) {
 	ids, english, japanese := map[TermID]bool{}, map[string]bool{}, map[string]bool{}
-	for _, term := range Terms() {
+	for _, term := range terms {
 		if term.ID == "" || term.English == "" || term.Japanese == "" || term.Meaning == "" {
 			t.Fatalf("incomplete term: %+v", term)
 		}
@@ -26,7 +26,7 @@ func TestGeneratedTermsCoverEveryID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, term := range Terms() {
+	for _, term := range terms {
 		for _, path := range []string{"internal/words/terms_generated.go", "internal/web/src/lib/terms.generated.ts"} {
 			if !strings.Contains(string(outputs[path]), string(term.ID)) {
 				t.Errorf("%s omits %s", path, term.ID)

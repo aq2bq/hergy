@@ -106,9 +106,6 @@ var terms = []Term{
 	{ID: "watcher", English: "watcher", Japanese: "watcher", Meaning: "A watcher is a hergy turns process attached to one launch. At most one runs for the same team at a time. It reads Rex state and turn-done and tell notices, passes them to Staffing, Recovery, and Turn-taking, and executes the actions those domains decide."},
 }
 
-// Terms returns the vocabulary records in their defined order.
-func Terms() []Term { return append([]Term(nil), terms...) }
-
 // Text returns a term in the requested language, falling back to English.
 func (id TermID) Text(lang string) string {
 	for _, term := range terms {

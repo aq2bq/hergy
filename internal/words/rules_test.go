@@ -8,7 +8,7 @@ import (
 
 func TestRuleCatalogIsCompleteAndRenderable(t *testing.T) {
 	ids, keys := map[RuleID]bool{}, map[string]bool{}
-	for _, rule := range Rules() {
+	for _, rule := range rules {
 		if rule.ID == "" || ids[rule.ID] {
 			t.Fatalf("duplicate or empty ID: %s", rule.ID)
 		}

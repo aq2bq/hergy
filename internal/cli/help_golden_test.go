@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/version"
 )
 
@@ -48,7 +47,7 @@ func commandHelpAndCheat(t *testing.T, lang string) string {
 		text.WriteByte('\n')
 	}
 	appendOutput("--help")
-	for _, command := range options.Commands() {
+	for _, command := range commandNames() {
 		if command == "version" {
 			continue // version returns a build-dependent line, even with --help.
 		}

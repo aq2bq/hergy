@@ -1298,7 +1298,7 @@ func TestUpDryPromptShowsWorkerPairs(t *testing.T) {
 func TestCheatAIListsEveryCommand(t *testing.T) {
 	newFixture(t)
 	got := mustRun(t, "cheat", "--ai")
-	for _, command := range options.Commands() {
+	for _, command := range commandNames() {
 		if !strings.Contains(got, "hergy "+command) {
 			t.Errorf("cheat --ai does not name the command %q", command)
 		}
@@ -1393,4 +1393,13 @@ func TestTeamCommandsRejectAs(t *testing.T) {
 			t.Fatalf("%v does not say why:\n%s", argv, stderr)
 		}
 	}
+}
+
+// commandNames projects the command words from the CLI syntax table.
+func commandNames() []string {
+	names := make([]string, 0, len(options.Kinds))
+	for _, kind := range options.Kinds {
+		names = append(names, strings.Fields(options.Synopsis(kind, "en"))[1])
+	}
+	return names
 }

@@ -1,8 +1,6 @@
 package options
 
 import (
-	"sort"
-
 	target "github.com/aq2bq/hergy/internal/selection"
 
 	"github.com/aq2bq/hergy/internal/words"
@@ -386,41 +384,4 @@ func specNamed(name string) *Spec {
 		}
 	}
 	return nil
-}
-
-// Commands returns every command word, in the order Kinds lists them.
-func Commands() []string {
-	names := make([]string, len(specs))
-	for i, s := range specs {
-		names[i] = s.Name
-	}
-	return names
-}
-
-// Flags returns the flags one command accepts, --lang and --help included: the
-// names the parser lets through. A cheatsheet test checks it names every flag.
-// The names are the long spellings, without the leading dashes, sorted.
-func Flags(kind Kind) []string {
-	out := make([]string, 0, len(allowed[kind]))
-	for name := range allowed[kind] {
-		out = append(out, name)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// OwnFlags returns the flags that belong to one command, without the --lang
-// and --help every command has. It is what the command's own line in a
-// cheatsheet has to name.
-func OwnFlags(kind Kind) []string {
-	s := specOf(kind)
-	if s == nil {
-		return nil
-	}
-	out := make([]string, 0, len(s.Flags))
-	for _, u := range s.Flags {
-		out = append(out, u.Flag.Name)
-	}
-	sort.Strings(out)
-	return out
 }

@@ -4,8 +4,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/aq2bq/hergy/internal/options"
 )
 
 // TestCommandHelpNeedsNoHerdrAndPrintsThatCommandsFlags: hergy <command> --help
@@ -66,7 +64,7 @@ func TestHelpOfNoCommandIsTheFullListAndPointsAtCommandHelp(t *testing.T) {
 			}
 		}
 		bare := flagged
-		for _, command := range options.Commands() {
+		for _, command := range commandNames() {
 			if !strings.Contains(bare, "  "+command) {
 				t.Errorf("[%s] the full list does not name %q", lang, command)
 			}
