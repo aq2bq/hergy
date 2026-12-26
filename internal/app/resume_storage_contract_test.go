@@ -86,11 +86,11 @@ func TestRecoveryChecksNativeStorageBeforeRestart(t *testing.T) {
 				t.Fatal(err)
 			}
 			p := saved.Members["demo-lead"]
-			if p.Kind != tt.wantPhase || p.Conversation != "saved-session" || driver.starts != tt.launches {
+			if p.Kind() != tt.wantPhase || p.StatusConversation("") != "saved-session" || driver.starts != tt.launches {
 				t.Fatalf("persisted phase = %+v, launches = %d, want %s and %d launches", p, driver.starts, tt.wantPhase, tt.launches)
 			}
-			if tt.launches == 0 && p.On != recovery.MissingConversation {
-				t.Fatalf("missing session reason = %q, want %q", p.On, recovery.MissingConversation)
+			if tt.launches == 0 && p.Reason() != recovery.MissingConversation {
+				t.Fatalf("missing session reason = %q, want %q", p.Reason(), recovery.MissingConversation)
 			}
 		})
 	}

@@ -16,17 +16,16 @@ func (p Phase) MissedEveryReport() bool {
 
 // reportable identifies phases that have a recovery message.
 func (p Phase) reportable() bool {
-	switch p.Kind {
-	case Checking, Waiting, Restarting:
+	switch state := p.State.(type) {
+	case CheckingPhase, WaitingPhase, RestartingPhase:
 		return true
-	case NeedsPerson:
-		switch p.On {
-		case MissingConversation, NoConversation, AttemptsExhausted, CannotTellIdle, NoObservation:
+	case NeedsPersonPhase:
+		switch state.Cause.(type) {
+		case ObservationUnavailable, ConversationUnavailable, AttemptsExhaustedCause:
 			return true
 		default:
 			return false
 		}
-	case Settled, Ended:
 	}
 	return false
 }
@@ -54,13 +53,13 @@ func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.
 	for _, label := range slices.Sorted(maps.Keys(r.Members)) {
 		old, current := previous.Members[label], r.Members[label]
 		switch {
-		case current.Kind == Settled && old.reportable():
+		case current.Kind() == Settled && old.reportable():
 			since := r.Since
 			if since.IsZero() {
-				since = old.Since
+				since = old.since()
 			}
 			changes = append(changes, Change{Member: label, Back: true, Elapsed: at.Sub(since)})
-		case current.Kind != Restarting && current.reportable():
+		case current.Kind() != Restarting && current.reportable():
 			changes = append(changes, Change{Member: label, Previous: old, Current: current,
 				PreviousDisposition: previous.RecipientDisposition(previous.Instance, old.Agent, func() Presence { return before[old.Agent] }),
 				CurrentDisposition:  r.RecipientDisposition(r.Instance, current.Agent, func() Presence { return now[current.Agent] }),
@@ -72,8 +71,17 @@ func (r Record) Changes(previous Record, at time.Time, before, now map[staffing.
 
 // StatusConversation prefers the conversation recorded by this recovery phase.
 func (p Phase) StatusConversation(registered staffing.ConversationRef) staffing.ConversationRef {
-	if p.Conversation != "" {
-		return p.Conversation
+	var conversation staffing.ConversationRef
+	switch state := p.State.(type) {
+	case RestartingPhase:
+		conversation = state.Conversation
+	case NeedsPersonPhase:
+		if cause, ok := state.Cause.(ConversationUnavailable); ok {
+			conversation = cause.Conversation
+		}
+	}
+	if conversation != "" {
+		return conversation
 	}
 	return registered
 }

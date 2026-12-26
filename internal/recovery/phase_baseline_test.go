@@ -18,7 +18,7 @@ func TestRecoveryClaimSurvivesLearningTheProcessStartDuringRest(t *testing.T) {
 	}
 	o.Started = now.Add(-time.Hour)
 	record.Step(o.Agent.Member.Launch, "new", now, []Observation{o})
-	if got := record.Members[o.Member()].ProcessStarted; !got.Equal(o.Started) {
+	if got := record.Members[o.Member()].State.(WaitingPhase).Rest.ProcessStarted; !got.Equal(o.Started) {
 		t.Fatalf("stored process start = %v, want %v", got, o.Started)
 	}
 	if !record.Begin(*offer, now) {
@@ -30,23 +30,23 @@ func TestRecoveryKeepsAnUnreadableSampleWhenResumingChecking(t *testing.T) {
 	now := time.Unix(1000, 0).UTC()
 	o := Observation{Agent: testAgent("old"), Presence: Live, On: NoObservation, PID: 42}
 	record := Record{Generation: o.Agent.Member.Launch, Instance: "server",
-		Members: map[string]Phase{o.Member(): {Agent: o.Agent, Kind: Restarting, Try: 3}}}
+		Members: map[string]Phase{o.Member(): {State: RestartingPhase{}, Agent: o.Agent, Attempts: Attempts{Try: 3}}}}
 	record.Retry(o.Member(), now)
 	record.Step(o.Agent.Member.Launch, "server", now, []Observation{o})
 	record.Step(o.Agent.Member.Launch, "server", now.Add(ReportGrace), []Observation{o})
-	if got := record.Members[o.Member()]; got.Kind != NeedsPerson || got.On != NoObservation {
+	if got := record.Members[o.Member()]; got.Kind() != NeedsPerson || got.Reason() != NoObservation {
 		t.Fatalf("unreadable pane did not reach NeedsPerson: %+v", got)
 	}
 
 	o.On = NoClassifier
 	record.Step(o.Agent.Member.Launch, "server", now.Add(ReportGrace+time.Second), []Observation{o})
-	if got := record.Members[o.Member()]; got.Kind != Checking || got.On != NoObservation || got.PID != o.PID || !got.UnclearSince.Equal(now) {
+	if got := record.Members[o.Member()]; got.Kind() != Checking || got.Reason() != NoObservation || got.State.(CheckingPhase).Unreadable.PID != o.PID || !got.State.(CheckingPhase).Unreadable.UnclearSince.Equal(now) {
 		t.Fatalf("checking lost the unreadable sample: %+v", got)
 	}
 
 	o.On = NoObservation
 	record.Step(o.Agent.Member.Launch, "server", now.Add(ReportGrace+2*time.Second), []Observation{o})
-	if got := record.Members[o.Member()]; got.Kind != NeedsPerson || got.On != NoObservation {
+	if got := record.Members[o.Member()]; got.Kind() != NeedsPerson || got.Reason() != NoObservation {
 		t.Fatalf("repeated unreadable sample started a new grace period: %+v", got)
 	}
 }

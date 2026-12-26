@@ -51,14 +51,15 @@ func (r Record) RecipientDisposition(instance ServerInstance, agent staffing.Age
 		return RecipientDisposition{}
 	}
 	phase := r.Members[agent.Member.Name]
+	restart, _ := phase.State.(RestartingPhase)
 	if r.previousParticipation(phase, agent) ||
-		(phase.Agent.ID != "" && phase.Agent != agent && phase.AwaitingReport != agent) {
+		(phase.Agent.ID != "" && phase.Agent != agent && restart.AwaitingReport != agent) {
 		return RecipientDisposition{}
 	}
-	if r.Instance != instance && phase.Kind != Ended {
+	if r.Instance != instance && phase.Kind() != Ended {
 		return RecipientDisposition{agent: agent, outcome: recipientWaiting}
 	}
-	outcome := recipientPhaseOutcome(phase.Kind, presence)
+	outcome := recipientPhaseOutcome(phase.Kind(), presence)
 	if outcome == recipientUndecided {
 		return RecipientDisposition{}
 	}

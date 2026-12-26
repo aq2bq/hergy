@@ -16,13 +16,13 @@ func TestRecoveryLogsOnlyReportedChanges(t *testing.T) {
 	var out bytes.Buffer
 	at := time.Unix(1000, 0)
 	ref := staffing.AgentRef{Member: staffing.MemberRef{Launch: "launch", Name: "demo-lead"}, ID: "agent"}
-	initial := recovery.Record{Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}}
+	initial := recovery.Record{Members: map[string]recovery.Phase{"demo-lead": {State: recovery.SettledPhase{}}}}
 	r := turnRecovery{out: &out, watch: &recoveryfile.Watch{Record: recovery.Record{Since: at, Generation: ref.Member.Launch, Instance: "current",
-		Members: map[string]recovery.Phase{"demo-lead": {Kind: recovery.Checking, Since: at, Agent: ref}}}}}
+		Members: map[string]recovery.Phase{"demo-lead": {State: recovery.CheckingPhase{Since: at}, Agent: ref}}}}}
 	r.logChanges(initial, nil, at)
 	seen := r.watch.Record
 	r.logChanges(seen, nil, at.Add(time.Second))
-	r.watch.Record.Members = map[string]recovery.Phase{"demo-lead": {Kind: recovery.Settled}}
+	r.watch.Record.Members = map[string]recovery.Phase{"demo-lead": {State: recovery.SettledPhase{}}}
 	r.logChanges(seen, nil, at.Add(40*time.Second))
 	got := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(got) != 2 || got[0] != "recovery: demo-lead: recovering after the Rex restart (messages are held)" ||
@@ -41,7 +41,7 @@ func TestStatusUsesReadyObservationEvenWithARecordedRecoveryPhase(t *testing.T) 
 		t.Fatal("missing registered recipient")
 	}
 	record := recovery.Record{Generation: run.Generation(), Instance: "current",
-		Members: map[string]recovery.Phase{member: {Kind: recovery.Checking, Agent: agent.Ref}}}
+		Members: map[string]recovery.Phase{member: {State: recovery.CheckingPhase{}, Agent: agent.Ref}}}
 	for _, state := range []string{"idle", "done", "working"} {
 		t.Run(state, func(t *testing.T) {
 			row := projectTestStatusRecovery(state, true, record, run)

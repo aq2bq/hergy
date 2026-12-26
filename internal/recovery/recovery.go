@@ -53,18 +53,6 @@ const (
 	AttemptsExhausted   Reason = "attempts-exhausted"
 )
 
-// RestingIntervalInference links consecutive resting observations of one process.
-// Rex cannot report whether a process was resting between observations.
-type RestingIntervalInference struct {
-	ProcessStarted time.Time
-	RestingSince   time.Time
-	PID            int
-}
-
-func (r RestingIntervalInference) reachedGrace(now time.Time) bool {
-	return !r.RestingSince.IsZero() && !now.Before(r.RestingSince.Add(RestingGrace))
-}
-
 // Outcome records how the member returned after the server restarted.
 type Outcome string
 
@@ -73,30 +61,6 @@ const (
 	Restored  Outcome = "restored"
 	Recovered Outcome = "recovered"
 )
-
-// Phase records one member's current recovery state.
-type Phase struct {
-	Outcome Outcome
-	Kind    Kind
-	RestingIntervalInference
-	UnclearSince       time.Time
-	Since              time.Time
-	Try                int
-	On                 Reason
-	Previous           staffing.InvocationID
-	Conversation       staffing.ConversationRef
-	Alternatives       []string
-	Agent              staffing.AgentRef
-	AwaitingReport     staffing.AgentRef
-	ReportsMissed      int
-	KnowsReportsMissed bool
-}
-
-// ObservesLive reports whether another screen observation can advance the phase.
-func (p Phase) ObservesLive() bool {
-	return p.Kind == Checking || p.Kind == Waiting ||
-		p.Kind == NeedsPerson && (p.On == CannotTellIdle || p.On == NoObservation)
-}
 
 // ServerInstance identifies the observed Rex server between restarts.
 type ServerInstance string
@@ -124,10 +88,10 @@ type Restart struct {
 func (r *Record) PrepareConversation(req Request, canResume bool, check staffing.ConversationCheck, alternatives []string) bool {
 	switch {
 	case !canResume || check.Ref() == "":
-		r.needsHelp(req, NoConversation, check.Ref(), nil)
+		r.needsHelp(req, NeedsPersonReason(NoConversation), check.Ref(), nil)
 		return false
 	case !check.Stored():
-		r.needsHelp(req, MissingConversation, check.Ref(), alternatives)
+		r.needsHelp(req, NeedsPersonReason(MissingConversation), check.Ref(), alternatives)
 		return false
 	default:
 		return true
@@ -137,30 +101,43 @@ func (r *Record) PrepareConversation(req Request, canResume bool, check staffing
 // RecordRestart saves the conversation and time of a claimed replacement.
 func (r *Record) RecordRestart(member string, conversation staffing.ConversationRef) {
 	p := r.Members[member]
-	p.Conversation = conversation
+	state, ok := p.State.(RestartingPhase)
+	if !ok {
+		return
+	}
+	state.Conversation = conversation
+	p.State = state
 	r.Members[member] = p
-	r.Restarts = append(r.Restarts, Restart{Member: member, Conversation: conversation, At: p.Since, Try: p.Try})
+	r.Restarts = append(r.Restarts, Restart{Member: member, Conversation: conversation, At: state.Since, Try: p.Try})
 }
 
 func (r *Record) cancelRestart(req Request) {
 	p := req.phase
-	p.RestingIntervalInference, p.On = RestingIntervalInference{}, RecentInput
+	state := p.State.(WaitingPhase)
+	state.Rest, state.Reason = nil, WaitingReason(RecentInput)
+	p.State = state
 	r.Members[req.Member()] = p
 	if n := len(r.Restarts); n > 0 && r.Restarts[n-1].Member == req.Member() {
 		r.Restarts = r.Restarts[:n-1]
 	}
 }
 
-func (r *Record) needsHelp(req Request, reason Reason, conversation staffing.ConversationRef, alternatives []string) {
+func (r *Record) needsHelp(req Request, reason NeedsPersonReason, conversation staffing.ConversationRef, alternatives []string) {
 	p := r.Members[req.Member()]
-	p.Kind, p.On, p.Conversation, p.Alternatives = NeedsPerson, reason, conversation, alternatives
+	cause := ConversationUnavailable{Reason: reason, Conversation: conversation, Alternatives: alternatives}
+	if state, ok := p.State.(RestartingPhase); ok {
+		cause.Claim = &FailedClaim{Previous: state.Previous, At: state.Since}
+	} else {
+		cause.ObservedSince = p.since()
+	}
+	p.State = NeedsPersonPhase{Cause: cause}
 	r.Members[req.Member()] = p
 }
 
 // RestartInProgress reports whether a replacement still awaits status.
 func (r Record) RestartInProgress() bool {
 	for _, p := range r.Members {
-		if p.Kind == Restarting {
+		if p.Kind() == Restarting {
 			return true
 		}
 	}
@@ -213,15 +190,15 @@ func (o Observation) Member() string { return o.Agent.Member.Name }
 // Request is eligible to run only while the phase that produced it still holds.
 type Request struct {
 	pane  replacementPane
-	agent staffing.AgentRef
 	phase Phase
+	key   offerKey
 }
 
 // Member identifies the registration label addressed by the offer.
-func (r Request) Member() string { return r.agent.Member.Name }
+func (r Request) Member() string { return r.key.agent.Member.Name }
 
 // Agent identifies the placed invocation addressed by the offer.
-func (r Request) Agent() staffing.AgentRef { return r.agent }
+func (r Request) Agent() staffing.AgentRef { return r.key.agent }
 
 // NeedsLivePane tells the reader when a detailed observation might advance recovery.
 func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance ServerInstance, observed Observation) bool {
@@ -230,7 +207,7 @@ func (r Record) NeedsLivePane(launch staffing.LaunchRef, instance ServerInstance
 }
 
 // Step updates recovery from observations of every registered member in the generation, including members with unavailable panes.
-// Begin claims an offer under the machine lock.
+// It offers at most one restart. Begin claims the offer under the machine lock.
 func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, now time.Time, observed []Observation) *Request {
 	if generation == "" || !r.CanReview(instance) {
 		return nil
@@ -251,27 +228,25 @@ func (r *Record) Step(generation staffing.LaunchRef, instance ServerInstance, no
 	var next *Request
 	active := false
 	for _, member := range observed {
-		phase := r.Members[member.Member()]
-		if r.previousParticipation(phase, member.Agent) {
-			phase = Phase{}
+		phase, found := r.Members[member.Member()]
+		if !found || r.previousParticipation(phase, member.Agent) {
+			phase = Phase{State: SettledPhase{}, Attempts: Attempts{KnowsReportsMissed: true}}
 		}
 		if phase.Agent.ID != "" && phase.Agent != member.Agent {
-			phase.RestingIntervalInference = RestingIntervalInference{}
+			phase = phase.forgetProcess()
 		}
-		if phase.Kind == "" {
-			phase = Phase{Kind: Settled, KnowsReportsMissed: true}
-		}
-		if replaced && phase.Kind != Ended {
-			phase = Phase{Kind: Checking, Since: now, Agent: member.Agent, KnowsReportsMissed: true}
+		if replaced && phase.Kind() != Ended {
+			phase = Phase{State: CheckingPhase{Since: now}, Agent: member.Agent, Attempts: Attempts{KnowsReportsMissed: true}}
 		}
 		phase = advance(phase, member, now)
-		if phase.Kind != Restarting || phase.Agent.ID == "" && phase.Previous == member.Agent.ID {
+		restart, restarting := phase.State.(RestartingPhase)
+		if !restarting || phase.Agent.ID == "" && restart.Previous == member.Agent.ID {
 			phase.Agent = member.Agent
 		}
 		r.Members[member.Member()] = phase
-		active = active || phase.Kind == Restarting
+		active = active || restarting
 		if next == nil && eligible(phase, member, now) {
-			next = &Request{agent: member.Agent, phase: phase}
+			next = &Request{phase: phase, key: phase.offerKey()}
 		}
 	}
 	if active {
@@ -298,178 +273,215 @@ func (r Record) previousParticipation(phase Phase, agent staffing.AgentRef) bool
 	if phase.Agent.Member != (staffing.MemberRef{}) {
 		return phase.Agent.Member != agent.Member
 	}
+	return r.previousLegacyParticipation(phase.previousInvocation(), agent)
+}
+
+func (r Record) previousLegacyParticipation(previous staffing.InvocationID, agent staffing.AgentRef) bool {
 	return !r.Since.IsZero() && agent.Member.Hire.At.After(r.Since) &&
-		(phase.Previous == "" || phase.Previous != agent.ID)
+		(previous == "" || previous != agent.ID)
 }
 
 func eligible(p Phase, o Observation, now time.Time) bool {
 	if o.Agent.ID == "" || o.Busy {
 		return false
 	}
-	if o.Presence == Live {
-		return p.Kind == Waiting && p.On == Resting && p.reachedGrace(now) &&
-			(p.Try == 0 || !now.Before(p.Since.Add(ShellGrace)))
+	switch s := p.State.(type) {
+	case WaitingPhase:
+		return o.Presence == Live && Reason(s.Reason) == Resting && s.Rest != nil && s.Rest.reachedGrace(now) &&
+			(p.Try == 0 || !now.Before(s.Since.Add(ShellGrace)))
+	case CheckingPhase:
+		return (o.Presence == Shell || o.Presence == Exited) && !now.Before(s.Since.Add(ShellGrace))
+	default:
+		return false
 	}
-	return p.Kind == Checking && (o.Presence == Shell || o.Presence == Exited) && !now.Before(p.Since.Add(ShellGrace))
+}
+
+type offerKey struct {
+	kind         Kind
+	since        time.Time
+	try          int
+	restingSince time.Time
+	pid          int
+	reason       WaitingReason
+	agent        staffing.AgentRef
+}
+
+func (p Phase) offerKey() offerKey {
+	key := offerKey{kind: p.Kind(), try: p.Try, agent: p.Agent}
+	switch s := p.State.(type) {
+	case CheckingPhase:
+		key.since, key.pid, key.reason = s.Since, s.Unreadable.PID, s.Unreadable.Reason
+	case WaitingPhase:
+		key.since, key.pid, key.reason = s.Since, s.PID, s.Reason
+		if s.Rest != nil {
+			key.restingSince = s.Rest.Since
+		}
+	}
+	return key
 }
 
 // Begin claims a request after the watcher has acquired the restart lock.
 func (r *Record) Begin(req Request, now time.Time) bool {
 	current := r.Members[req.Member()]
-	if req.agent.ID == "" || current.Kind != req.phase.Kind || current.Since != req.phase.Since || current.Try != req.phase.Try ||
-		current.RestingSince != req.phase.RestingSince || current.PID != req.phase.PID || current.On != req.phase.On || current.Agent != req.agent {
+	if req.Agent().ID == "" || current.offerKey() != req.key || r.RestartInProgress() {
 		return false
 	}
-	for _, phase := range r.Members {
-		if phase.Kind == Restarting {
-			return false
-		}
-	}
-	r.Members[req.Member()] = Phase{Kind: Restarting, Try: current.Try + 1, Since: now, Previous: req.agent.ID, Agent: req.agent,
-		ReportsMissed: current.ReportsMissed, KnowsReportsMissed: current.KnowsReportsMissed}
+	current.Try++
+	current.State = RestartingPhase{Since: now, Previous: req.Agent().ID}
+	r.Members[req.Member()] = current
 	return true
 }
 
 // Retry records a failed start without waiting out its report deadline.
 func (r *Record) Retry(member string, now time.Time) {
-	if p := r.Members[member]; p.Kind == Restarting {
+	if p := r.Members[member]; p.Kind() == Restarting {
 		r.Members[member] = retry(p, now)
 	}
 }
 
 func retry(p Phase, now time.Time) Phase {
-	next := Phase{Agent: p.Agent, Try: p.Try, ReportsMissed: p.ReportsMissed, KnowsReportsMissed: p.KnowsReportsMissed}
 	if p.Try >= MaxTries {
-		next.Kind, next.On = NeedsPerson, AttemptsExhausted
-		return next
+		p.State = NeedsPersonPhase{Cause: AttemptsExhaustedCause{}}
+	} else {
+		p.State = CheckingPhase{Since: now.Add(time.Minute << max(0, p.Try-1)).Add(-ShellGrace)}
 	}
-	next.Kind, next.Since = Checking, now.Add(time.Minute<<max(0, p.Try-1)).Add(-ShellGrace)
-	return next
+	return p
 }
 
 func advance(p Phase, o Observation, now time.Time) Phase {
-	if p.Kind == Restarting {
-		if o.Report == ReadyReport && o.Agent.ID != "" && o.Agent.ID != p.Previous &&
-			(p.AwaitingReport.ID == "" || o.Agent == p.AwaitingReport) {
-			if p.AwaitingReport.ID != "" {
-				return Phase{Kind: Settled, Outcome: Recovered}
+	if s, ok := p.State.(RestartingPhase); ok {
+		if o.Report == ReadyReport && o.Agent.ID != "" && o.Agent.ID != s.Previous &&
+			(s.AwaitingReport.ID == "" || o.Agent == s.AwaitingReport) {
+			if s.AwaitingReport.ID != "" {
+				return Phase{State: SettledPhase{Outcome: Recovered}}
 			}
-			return Phase{Kind: Settled}
+			return Phase{State: SettledPhase{}}
 		}
-		if now.Before(p.Since.Add(ReportGrace)) {
+		if now.Before(s.Since.Add(ReportGrace)) {
 			return p
 		}
-		if p.AwaitingReport.ID != "" {
+		if s.AwaitingReport.ID != "" {
 			p.ReportsMissed++
 		}
 		return retry(p, now)
 	}
 	if o.Report == ReadyReport {
-		if (p.Kind == Checking || p.Kind == Waiting || p.Kind == NeedsPerson) && p.Agent.ID != "" && p.Agent == o.Agent {
-			return Phase{Kind: Settled, Outcome: Restored}
+		state, _ := p.State.(SettledPhase)
+		switch p.State.(type) {
+		case CheckingPhase, WaitingPhase, NeedsPersonPhase:
+			if p.Agent.ID != "" && p.Agent == o.Agent {
+				state.Outcome = Restored
+			}
 		}
-		return Phase{Kind: Settled, Outcome: p.Outcome}
+		return Phase{State: SettledPhase{Outcome: state.Outcome}}
 	}
-	switch p.Kind {
-	case Settled, Ended:
-		return advanceSettled(p, o, now)
-	case Checking, Waiting:
-		return advanceChecking(p, o, now)
-	case NeedsPerson:
-		if o.Presence == Live && o.On != NoClassifier && p.ObservesLive() {
-			return advanceChecking(p, o, now)
+	switch s := p.State.(type) {
+	case SettledPhase:
+		return advanceSettled(p, s, o, now)
+	case CheckingPhase:
+		return advanceChecking(p, s.Since, s.Unreadable, o, now)
+	case WaitingPhase:
+		return advanceChecking(p, s.Since, s.LiveReading, o, now)
+	case NeedsPersonPhase:
+		cause, observes := s.Cause.(ObservationUnavailable)
+		if observes && o.Presence == Live && o.On != NoClassifier {
+			return advanceChecking(p, cause.Since, cause.Reading, o, now)
 		}
-		if p.On == NoObservation && o.Presence != Unavailable {
-			p.Kind = Checking
-			return advanceChecking(p, o, now)
+		if observes && cause.unreadable() && o.Presence != Unavailable {
+			p.State = CheckingPhase{Since: cause.Since, Unreadable: cause.Reading}
+			return advanceChecking(p, cause.Since, cause.Reading, o, now)
 		}
-		return p
-	default:
-		return p
-	}
-}
-
-func advanceSettled(p Phase, o Observation, now time.Time) Phase {
-	if p.Kind == Ended {
-		return p
-	}
-	if o.Presence != Exited {
-		return Phase{Kind: Settled, Outcome: p.Outcome}
-	}
-	if p.Since.IsZero() {
-		p.Since = now
-	}
-	if !now.Before(p.Since.Add(EndGrace)) {
-		return Phase{Kind: Ended}
 	}
 	return p
 }
 
-func advanceChecking(p Phase, o Observation, now time.Time) Phase {
+func advanceSettled(p Phase, s SettledPhase, o Observation, now time.Time) Phase {
+	if o.Presence != Exited {
+		return Phase{State: SettledPhase{Outcome: s.Outcome}}
+	}
+	if s.ExitSeen.IsZero() {
+		s.ExitSeen = now
+	}
+	if !now.Before(s.ExitSeen.Add(EndGrace)) {
+		return Phase{State: EndedPhase{}}
+	}
+	p.State = s
+	return p
+}
+
+func advanceChecking(p Phase, since time.Time, reading LiveReading, o Observation, now time.Time) Phase {
 	if o.Report == PermissionReport {
-		return p.await(Waiting, Question)
+		p.State = WaitingPhase{Since: since, LiveReading: LiveReading{Reason: WaitingReason(Question)}}
+		return p
 	}
 	switch o.Presence {
 	case Shell, Exited:
-		return p.await(Checking, NoClassifier)
-	case Live:
-		return advanceLive(p, o, now)
-	default:
-		if !now.Before(p.Since.Add(ReportGrace)) {
-			return p.await(NeedsPerson, NoObservation)
-		}
-		p.UnclearSince = time.Time{}
-		p.breakRest()
+		p.State = CheckingPhase{Since: since}
 		return p
-	}
-}
-
-func (p Phase) await(kind Kind, reason Reason) Phase {
-	return Phase{Kind: kind, On: reason, Since: p.Since, Try: p.Try, Agent: p.Agent,
-		ReportsMissed: p.ReportsMissed, KnowsReportsMissed: p.KnowsReportsMissed}
-}
-
-func (p *Phase) breakRest() {
-	p.RestingSince, p.ProcessStarted = time.Time{}, time.Time{}
-}
-
-func advanceLive(p Phase, o Observation, now time.Time) Phase {
-	if o.On == NoClassifier {
-		p.breakRest()
-		if now.Before(p.Since.Add(ReportGrace)) {
+	case Live:
+		return advanceLive(p, since, reading, o, now)
+	default:
+		if !now.Before(since.Add(ReportGrace)) {
+			p.State = unavailablePhase(since, LiveReading{Reason: WaitingReason(NoObservation)})
 			return p
 		}
-		return p.await(NeedsPerson, CannotTellIdle)
-	}
-	if o.On == CannotTellIdle || o.On == NoObservation {
-		return advanceUnclear(p, o, now)
-	}
-	p.Kind, p.On, p.UnclearSince = Waiting, o.On, time.Time{}
-	if o.On != Resting {
-		p.breakRest()
-		p.PID = o.PID
+		reading.UnclearSince = time.Time{}
+		switch s := p.State.(type) {
+		case CheckingPhase:
+			s.Unreadable = reading
+			p.State = s
+		case WaitingPhase:
+			s.LiveReading, s.Rest = reading, nil
+			p.State = s
+		}
 		return p
 	}
-	if p.RestingSince.IsZero() || o.PID != p.PID ||
-		!p.ProcessStarted.IsZero() && !o.Started.Equal(p.ProcessStarted) ||
-		o.Started.After(p.RestingSince) {
-		p.RestingSince, p.PID = now, o.PID
+}
+
+func unavailablePhase(since time.Time, reading LiveReading) NeedsPersonPhase {
+	return NeedsPersonPhase{Cause: ObservationUnavailable{Since: since, Reading: reading}}
+}
+
+func advanceLive(p Phase, since time.Time, reading LiveReading, o Observation, now time.Time) Phase {
+	if o.On == NoClassifier {
+		if !now.Before(since.Add(ReportGrace)) {
+			p.State = unavailablePhase(since, LiveReading{Reason: WaitingReason(CannotTellIdle)})
+		} else if s, ok := p.State.(WaitingPhase); ok {
+			s.Rest = nil
+			p.State = s
+		}
+		return p
 	}
-	p.ProcessStarted = o.Started
-	if !TerminalQuiet(o.LastInput, now) {
-		p.On = RecentInput
+	if o.On == CannotTellIdle || o.On == NoObservation {
+		return advanceUnclear(p, since, reading, o, now)
 	}
+	next := WaitingPhase{Since: since, LiveReading: LiveReading{Reason: WaitingReason(o.On), PID: o.PID}}
+	if o.On == Resting {
+		previous, _ := p.State.(WaitingPhase)
+		rest := previous.Rest
+		start := now
+		if rest != nil && !rest.Since.IsZero() && o.PID == previous.PID &&
+			(rest.ProcessStarted.IsZero() || o.Started.Equal(rest.ProcessStarted)) &&
+			!o.Started.After(rest.Since) {
+			start = rest.Since
+		}
+		next.Rest = &RestInterval{Since: start, ProcessStarted: o.Started}
+		if !TerminalQuiet(o.LastInput, now) {
+			next.Reason = WaitingReason(RecentInput)
+		}
+	}
+	p.State = next
 	return p
 }
 
-func advanceUnclear(p Phase, o Observation, now time.Time) Phase {
-	if p.On != o.On || p.PID != o.PID || p.UnclearSince.IsZero() {
-		p.UnclearSince = now
+func advanceUnclear(p Phase, since time.Time, reading LiveReading, o Observation, now time.Time) Phase {
+	if Reason(reading.Reason) != o.On || reading.PID != o.PID || reading.UnclearSince.IsZero() {
+		reading = LiveReading{Reason: WaitingReason(o.On), PID: o.PID, UnclearSince: now}
 	}
-	p.breakRest()
-	p.Kind, p.On, p.PID = Waiting, o.On, o.PID
-	if !now.Before(p.UnclearSince.Add(ReportGrace)) {
-		p.Kind = NeedsPerson
+	if !now.Before(reading.UnclearSince.Add(ReportGrace)) {
+		p.State = unavailablePhase(since, reading)
+	} else {
+		p.State = WaitingPhase{Since: since, LiveReading: reading}
 	}
 	return p
 }
@@ -490,7 +502,23 @@ func (r Record) Snapshot() Record {
 	if r.Members != nil {
 		snapshot.Members = make(map[string]Phase, len(r.Members))
 		for member, phase := range r.Members {
-			phase.Alternatives = slices.Clone(phase.Alternatives)
+			switch state := phase.State.(type) {
+			case WaitingPhase:
+				if state.Rest != nil {
+					rest := *state.Rest
+					state.Rest = &rest
+					phase.State = state
+				}
+			case NeedsPersonPhase:
+				if cause, ok := state.Cause.(ConversationUnavailable); ok {
+					cause.Alternatives = slices.Clone(cause.Alternatives)
+					if cause.Claim != nil {
+						claim := *cause.Claim
+						cause.Claim = &claim
+					}
+					phase.State = NeedsPersonPhase{Cause: cause}
+				}
+			}
 			snapshot.Members[member] = phase
 		}
 	}

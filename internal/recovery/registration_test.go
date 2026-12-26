@@ -45,7 +45,7 @@ func TestRecoveryStartsSettledWhenAWorkerNameIsRegisteredAgain(t *testing.T) {
 	now := time.Unix(1000, 0).UTC()
 	old := Observation{Agent: testAgent("old"), Presence: Shell}
 	record := Record{Generation: old.Agent.Member.Launch, Instance: "server",
-		Members: map[string]Phase{old.Member(): {Agent: old.Agent, Kind: Ended}}}
+		Members: map[string]Phase{old.Member(): {State: EndedPhase{}, Agent: old.Agent}}}
 	record.Step(old.Agent.Member.Launch, "server", now, nil)
 	if _, found := record.Members[old.Member()]; found {
 		t.Fatal("the removed worker still has a recovery phase")
@@ -56,7 +56,7 @@ func TestRecoveryStartsSettledWhenAWorkerNameIsRegisteredAgain(t *testing.T) {
 	if offer := record.Step(newHire.Agent.Member.Launch, "server", now, []Observation{newHire}); offer != nil {
 		t.Fatal("the new registration received a recovery offer")
 	}
-	if phase := record.Members[newHire.Member()]; phase.Kind != Settled || phase.Agent != newHire.Agent {
+	if phase := record.Members[newHire.Member()]; phase.Kind() != Settled || phase.Agent != newHire.Agent {
 		t.Fatalf("the new registration did not start settled: %+v", phase)
 	}
 }

@@ -35,7 +35,8 @@ type replacementPane struct {
 	observed   PaneObservation
 	observedAt time.Time
 	shell      shellCheck
-	rest       RestingIntervalInference
+	rest       RestInterval
+	pid        int
 }
 
 func (p replacementPane) valid() bool {
@@ -51,7 +52,7 @@ func (p replacementPane) permits(now time.Time) bool {
 		return (o.State == NoClassifier || o.State == Resting) &&
 			o.QuietSince(p.shell.pane, p.shell.since, p.observedAt)
 	case Live:
-		return o.State == Resting && o.PID > 0 && o.PID == p.rest.PID &&
+		return o.State == Resting && o.PID > 0 && o.PID == p.pid &&
 			o.Started.Equal(p.rest.ProcessStarted) && p.rest.reachedGrace(p.observedAt) &&
 			TerminalQuiet(o.LastInput, now)
 	case Unavailable:
@@ -73,7 +74,7 @@ func (r *Record) MayClaim(req *Request, pane PaneObservation, now time.Time) boo
 		return false
 	}
 	req.pane = replacementPane{}
-	if pane.Pane != req.agent.Pane {
+	if pane.Pane != req.Agent().Pane {
 		return false
 	}
 	evidence := r.replacementEvidence(*req, pane, now)
@@ -89,22 +90,22 @@ func (r *Record) replacementEvidence(req Request, pane PaneObservation, now time
 	switch pane.Presence {
 	case Exited:
 	case Live:
-		delete(r.shellChecks, req.agent)
-		if req.phase.On == Resting {
-			evidence.rest = req.phase.RestingIntervalInference
+		delete(r.shellChecks, req.Agent())
+		if state, ok := req.phase.State.(WaitingPhase); ok && Reason(state.Reason) == Resting && state.Rest != nil {
+			evidence.rest, evidence.pid = *state.Rest, state.PID
 		}
 	case Shell:
-		sample, seen := r.shellChecks[req.agent]
+		sample, seen := r.shellChecks[req.Agent()]
 		if !seen || pane != sample.pane {
 			if r.shellChecks == nil {
 				r.shellChecks = make(map[staffing.AgentRef]shellCheck)
 			}
 			sample = shellCheck{pane: pane, since: now}
-			r.shellChecks[req.agent] = sample
+			r.shellChecks[req.Agent()] = sample
 		}
 		evidence.shell = sample
 	case Unavailable:
-		delete(r.shellChecks, req.agent)
+		delete(r.shellChecks, req.Agent())
 	}
 	return evidence
 }
@@ -120,10 +121,11 @@ type ReplacementApproval struct {
 // conversation after Staffing issues a request for the current agent.
 func (r *Record) ApproveReplacement(claim Request, current staffing.Agent, request staffing.ReplacementRequest, pane PaneObservation, check staffing.ConversationCheck, registered staffing.ConversationRef) ReplacementApproval {
 	p := r.Members[claim.Member()]
-	if !request.Valid() || request.Agent() != claim.agent || !check.Stored() || p.Kind != Restarting ||
-		p.Try != claim.phase.Try+1 || p.Previous != claim.agent.ID || p.Agent != claim.agent ||
-		current.Ref != claim.agent || !claim.pane.valid() || pane != claim.pane.observed ||
-		pane.Pane != claim.agent.Pane || p.Conversation != check.Ref() {
+	state, restarting := p.State.(RestartingPhase)
+	if !request.Valid() || request.Agent() != claim.Agent() || !check.Stored() || !restarting ||
+		p.Try != claim.key.try+1 || state.Previous != claim.Agent().ID || p.Agent != claim.Agent() ||
+		current.Ref != claim.Agent() || !claim.pane.valid() || pane != claim.pane.observed ||
+		pane.Pane != claim.Agent().Pane || state.Conversation != check.Ref() {
 		return ReplacementApproval{}
 	}
 	if current.Conversation.Active() != registered {
@@ -191,15 +193,17 @@ func (r *Record) ReplacementFailed(claim Request, cause error, now time.Time) Re
 // AcceptReplacement records the invocation whose ready report we are waiting for.
 func (r *Record) AcceptReplacement(claim Request, result staffing.ReplacementResult) bool {
 	p := r.Members[claim.Member()]
-	if !result.Valid() || p.Kind != Restarting || p.Try != claim.phase.Try+1 ||
-		p.Previous != claim.agent.ID || result.Current().Member != claim.agent.Member ||
-		result.Replacement().Previous.ID != claim.agent.ID ||
-		result.Replacement().Previous.Pane != claim.agent.Pane {
+	state, restarting := p.State.(RestartingPhase)
+	if !result.Valid() || !restarting || p.Try != claim.key.try+1 ||
+		state.Previous != claim.Agent().ID || result.Current().Member != claim.Agent().Member ||
+		result.Replacement().Previous.ID != claim.Agent().ID ||
+		result.Replacement().Previous.Pane != claim.Agent().Pane {
 		return false
 	}
-	p.AwaitingReport = result.Current()
+	state.AwaitingReport = result.Current()
+	p.State = state
 	r.Members[claim.Member()] = p
-	delete(r.shellChecks, claim.agent)
+	delete(r.shellChecks, claim.Agent())
 	return true
 }
 
@@ -212,8 +216,9 @@ func (r *Record) ObservationInterrupted(launch staffing.LaunchRef) bool {
 	clear(r.shellChecks)
 	changed := false
 	for label, phase := range r.Members {
-		if !phase.RestingSince.IsZero() {
-			phase.breakRest()
+		if state, ok := phase.State.(WaitingPhase); ok && state.Rest != nil {
+			state.Rest = nil
+			phase.State = state
 			r.Members[label] = phase
 			changed = true
 		}

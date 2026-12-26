@@ -54,7 +54,7 @@ func rowOf(line turntaking.StatusLine) Row {
 	}
 	if observed := line.Recovery; observed != nil {
 		phase := observed.Phase
-		row.Recovery = &MemberRecovery{Phase: display.RecoveryPhaseValue(phase.Kind), Reason: display.RecoveryReasonValue(phase.On),
+		row.Recovery = &MemberRecovery{Phase: display.RecoveryPhaseValue(phase.Kind()), Reason: display.RecoveryReasonValue(phase.Reason()),
 			SessionID: string(observed.Conversation)}
 		if text := display.RecoveryPhaseText(phase, observed.Disposition); text != "" {
 			row.text = text

@@ -48,31 +48,29 @@ func recoveryWaitingText(reason recovery.Reason) string {
 //hergy:observation-projection Renders a recovery phase and its saved reason.
 func RecoveryPhaseText(p recovery.Phase, disposition recovery.RecipientDisposition) string {
 	var text string
-	switch p.Kind {
-	case recovery.Settled, recovery.Ended:
-		return ""
-	case recovery.Checking:
+	switch phase := p.State.(type) {
+	case recovery.CheckingPhase:
 		text = i18n.T("status.recovery_checking")
-	case recovery.Restarting:
+	case recovery.RestartingPhase:
 		text = i18n.Tf("status.recovery_restarting", p.Try, recovery.MaxTries)
-	case recovery.Waiting:
-		if p.On == recovery.Question {
+	case recovery.WaitingPhase:
+		if p.Reason() == recovery.Question {
 			return words.TermWaitingForPermission.Text(i18n.English)
 		}
-		key := recoveryWaitingText(p.On)
+		key := recoveryWaitingText(p.Reason())
 		if key == "" {
 			key = "status.recovery_checking"
 		}
 		text = i18n.T(key)
-	case recovery.NeedsPerson:
-		if p.On == recovery.MissingConversation {
-			text = i18n.Tf("status.recovery_missing_session", p.Conversation)
-			if len(p.Alternatives) > 0 {
-				text += i18n.Tf("status.recovery_alternatives", strings.Join(p.Alternatives, ", "))
+	case recovery.NeedsPersonPhase:
+		if cause, ok := phase.Cause.(recovery.ConversationUnavailable); ok && recovery.Reason(cause.Reason) == recovery.MissingConversation {
+			text = i18n.Tf("status.recovery_missing_session", cause.Conversation)
+			if len(cause.Alternatives) > 0 {
+				text += i18n.Tf("status.recovery_alternatives", strings.Join(cause.Alternatives, ", "))
 			}
-		} else if p.On == recovery.AttemptsExhausted && !p.MissedEveryReport() {
+		} else if p.Reason() == recovery.AttemptsExhausted && !p.MissedEveryReport() {
 			text = i18n.Tf("status.recovery_attempts_failed", p.Try)
-		} else if key := recoveryFailureText(p.On); key != "" {
+		} else if key := recoveryFailureText(p.Reason()); key != "" {
 			text = i18n.T(key)
 		}
 	}

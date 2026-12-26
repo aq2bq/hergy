@@ -128,8 +128,8 @@ func TestReplacementApprovalRequiresEligiblePaneEvidence(t *testing.T) {
 			claim.pane = replacementPane{
 				observed: observed, observedAt: now,
 				shell: shellCheck{pane: observed, since: now.Add(-tc.stable)},
-				rest: RestingIntervalInference{PID: observed.PID, ProcessStarted: observed.Started,
-					RestingSince: now.Add(-tc.stable)},
+				pid:   observed.PID,
+				rest:  RestInterval{ProcessStarted: observed.Started, Since: now.Add(-tc.stable)},
 			}
 			approval := record.ApproveReplacement(claim, agent, request, observed, check, agent.Conversation.Active())
 			if approved := approval.request.Valid(); approved != tc.want {

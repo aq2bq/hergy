@@ -2,131 +2,107 @@ package statefile
 
 import "github.com/aq2bq/hergy/internal/recovery"
 
-// Keep the spellings shared by the legacy fields and recovery_model. A file
-// with an unrecognized phase or reason has always kept that text on rewrite.
-func savePhaseKind(value recovery.Kind) string {
-	switch value {
+func (p savedPhase) restore() recovery.Phase {
+	if p.Kind == "" {
+		return recovery.Phase{State: recovery.SettledPhase{}, Attempts: recovery.Attempts{KnowsReportsMissed: true}}
+	}
+	phase := recovery.Phase{Agent: p.Agent.restore(), Attempts: recovery.Attempts{Try: p.Try}, State: p.state()}
+	if p.ReportsMissed != nil {
+		phase.KnowsReportsMissed, phase.ReportsMissed = true, *p.ReportsMissed
+	}
+	return phase
+}
+
+//hergy:observation-projection Decodes the saved phase and reason.
+func (p savedPhase) state() recovery.PhaseState {
+	reason := recovery.Reason(p.On)
+	reading := recovery.LiveReading{Reason: recovery.WaitingReason(reason), PID: p.PID, UnclearSince: p.UnclearSince}
+	switch recovery.Kind(p.Kind) {
 	case recovery.Settled:
-		return "settled"
+		return recovery.SettledPhase{Outcome: recovery.Outcome(p.Outcome), ExitSeen: p.Since}
 	case recovery.Ended:
-		return "ended"
+		return recovery.EndedPhase{}
 	case recovery.Checking:
-		return "checking"
+		switch reason {
+		case recovery.NoClassifier, recovery.NoObservation:
+		case recovery.Resting, recovery.UnsentText, recovery.BackgroundTask, recovery.TurnRunning, recovery.Question,
+			recovery.CannotTellIdle, recovery.RecentInput, recovery.MissingConversation, recovery.NoConversation, recovery.AttemptsExhausted:
+			reading = recovery.LiveReading{}
+		}
+		return recovery.CheckingPhase{Since: p.Since, Unreadable: reading}
 	case recovery.Waiting:
-		return "waiting"
+		wait := recovery.WaitingPhase{Since: p.Since, LiveReading: reading}
+		if !p.RestingSince.IsZero() {
+			wait.Rest = &recovery.RestInterval{Since: p.RestingSince, ProcessStarted: p.ProcessStarted}
+		}
+		return wait
 	case recovery.Restarting:
-		return "restarting"
+		return recovery.RestartingPhase{Since: p.Since, Previous: p.Previous, Conversation: p.Session,
+			AwaitingReport: p.AwaitingReport.restore()}
 	case recovery.NeedsPerson:
-		return "needs-person"
+		return recovery.NeedsPersonPhase{Cause: p.needsPersonCause(reason, reading)}
 	default:
-		return string(value)
+		return recovery.UnknownPhase{Name: recovery.Kind(p.Kind), Reason: reason}
 	}
 }
 
-func readPhaseKind(value string) recovery.Kind {
-	switch value {
-	case "settled":
-		return recovery.Settled
-	case "ended":
-		return recovery.Ended
-	case "checking":
-		return recovery.Checking
-	case "waiting":
-		return recovery.Waiting
-	case "restarting":
-		return recovery.Restarting
-	case "needs-person":
-		return recovery.NeedsPerson
-	default:
-		return recovery.Kind(value)
-	}
-}
-
-//hergy:observation-projection Writes the saved value of a recovery reason.
-func savePhaseReason(value recovery.Reason) string {
-	switch value {
-	case recovery.NoClassifier:
-		return ""
-	case recovery.Resting:
-		return "resting"
-	case recovery.UnsentText:
-		return "draft"
-	case recovery.BackgroundTask:
-		return "background-task"
-	case recovery.TurnRunning:
-		return "turn"
-	case recovery.Question:
-		return "question"
-	case recovery.CannotTellIdle:
-		return "unknown"
-	case recovery.RecentInput:
-		return "recent-input"
-	case recovery.NoObservation:
-		return "no-observation"
-	case recovery.MissingConversation:
-		return "missing-session"
-	case recovery.NoConversation:
-		return "no-session"
+//hergy:observation-projection Decodes the saved reason for needing a person.
+func (p savedPhase) needsPersonCause(reason recovery.Reason, reading recovery.LiveReading) recovery.NeedsPersonCause {
+	switch reason {
+	case recovery.CannotTellIdle, recovery.NoObservation:
+		return recovery.ObservationUnavailable{Since: p.Since, Reading: reading}
 	case recovery.AttemptsExhausted:
-		return "attempts-exhausted"
+		return recovery.AttemptsExhaustedCause{}
+	case recovery.MissingConversation, recovery.NoConversation:
+		cause := recovery.ConversationUnavailable{
+			Reason: recovery.NeedsPersonReason(reason), Conversation: p.Session, Alternatives: p.Alternatives,
+		}
+		if p.Previous != "" {
+			cause.Claim = &recovery.FailedClaim{Previous: p.Previous, At: p.Since}
+		} else {
+			cause.ObservedSince = p.Since
+		}
+		return cause
 	default:
-		return string(value)
+		return recovery.UnknownCause{Reason: recovery.NeedsPersonReason(reason)}
 	}
 }
 
-func readPhaseReason(value string) recovery.Reason {
-	switch value {
-	case "":
-		return recovery.NoClassifier
-	case "resting":
-		return recovery.Resting
-	case "draft":
-		return recovery.UnsentText
-	case "background-task":
-		return recovery.BackgroundTask
-	case "turn":
-		return recovery.TurnRunning
-	case "question":
-		return recovery.Question
-	case "unknown":
-		return recovery.CannotTellIdle
-	case "recent-input":
-		return recovery.RecentInput
-	case "no-observation":
-		return recovery.NoObservation
-	case "missing-session":
-		return recovery.MissingConversation
-	case "no-session":
-		return recovery.NoConversation
-	case "attempts-exhausted":
-		return recovery.AttemptsExhausted
-	default:
-		return recovery.Reason(value)
+// projectPhase writes the original keys in both the legacy row and the model.
+//
+//hergy:observation-projection Writes the saved recovery phase and reason.
+func projectPhase(phase recovery.Phase) savedPhase {
+	p := savedPhase{phaseFields: phaseFields{Kind: string(phase.Kind()), On: string(phase.Reason()), Try: phase.Try},
+		Agent: savedAgent(phase.Agent)}
+	if phase.KnowsReportsMissed {
+		p.ReportsMissed = &phase.ReportsMissed
 	}
-}
 
-func saveOutcome(value recovery.Outcome) string {
-	switch value {
-	case recovery.Restored:
-		return "restored"
-	case recovery.Recovered:
-		return "recovered"
-	case "":
-		return ""
-	default:
-		return string(value)
+	switch s := phase.State.(type) {
+	case recovery.SettledPhase:
+		p.Since, p.Outcome = s.ExitSeen, string(s.Outcome)
+	case recovery.CheckingPhase:
+		p.Since, p.PID, p.UnclearSince = s.Since, s.Unreadable.PID, s.Unreadable.UnclearSince
+	case recovery.WaitingPhase:
+		p.Since, p.PID, p.UnclearSince = s.Since, s.PID, s.UnclearSince
+		if s.Rest != nil {
+			p.RestingSince, p.ProcessStarted = s.Rest.Since, s.Rest.ProcessStarted
+		}
+	case recovery.RestartingPhase:
+		p.Since, p.Previous, p.Session = s.Since, s.Previous, s.Conversation
+		p.AwaitingReport = savedAgent(s.AwaitingReport)
+	case recovery.NeedsPersonPhase:
+		switch cause := s.Cause.(type) {
+		case recovery.ObservationUnavailable:
+			p.Since, p.PID, p.UnclearSince = cause.Since, cause.Reading.PID, cause.Reading.UnclearSince
+		case recovery.ConversationUnavailable:
+			p.Session, p.Alternatives = cause.Conversation, cause.Alternatives
+			if cause.Claim != nil {
+				p.Since, p.Previous = cause.Claim.At, cause.Claim.Previous
+			} else {
+				p.Since = cause.ObservedSince
+			}
+		}
 	}
-}
-
-func readOutcome(value string) recovery.Outcome {
-	switch value {
-	case "restored":
-		return recovery.Restored
-	case "recovered":
-		return recovery.Recovered
-	case "":
-		return ""
-	default:
-		return recovery.Outcome(value)
-	}
+	return p
 }
