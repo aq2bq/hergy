@@ -24,17 +24,21 @@ func TestDownExecutionDistinguishesPreviewRefusalAndSuccessfulRequests(t *testin
 		!watcher.Watcher || !worker.Caller || worker.Watcher || member.Watcher {
 		t.Fatalf("attempts = %+v, counts = %+v", result.Panes, result.Counts())
 	}
-	if got := result.InstanceSummary(teamInstance, true, 1); got.Kind != DownCompleted || got.Count != 2 || got.Missing != 1 || !got.Dry {
-		t.Fatalf("team summary = %+v", got)
+	teamSummary := result.InstanceSummary(teamInstance, true, 1).Detail()
+	if got, ok := teamSummary.(DownCompleted); !ok || got.Count != 2 || got.Missing != 1 || !got.Dry {
+		t.Fatalf("team summary = %+v", teamSummary)
 	}
-	if got := (DownExecution{}).InstanceSummary(teamInstance, true, 1); got.Kind != DownNothingVisible {
-		t.Fatalf("absent team summary = %+v", got)
+	absentTeam := (DownExecution{}).InstanceSummary(teamInstance, true, 1).Detail()
+	if _, ok := absentTeam.(DownNothingVisible); !ok {
+		t.Fatalf("absent team summary = %+v", absentTeam)
 	}
-	if got := (DownExecution{}).WorkerSummary(worker.Name, true, false); got.Kind != DownSkippedWorker || got.Target != worker.Name {
-		t.Fatalf("absent worker summary = %+v", got)
+	workerSummary := (DownExecution{}).WorkerSummary(worker.Name, true, false).Detail()
+	if got, ok := workerSummary.(DownSkippedWorker); !ok || got.Target != worker.Name {
+		t.Fatalf("absent worker summary = %+v", workerSummary)
 	}
-	if got := (DownExecution{}).WorkerSummary(worker.Name, false, true); got.Kind != DownCompleted || got.Count != 0 {
-		t.Fatalf("tab-only close summary = %+v", got)
+	tabSummary := (DownExecution{}).WorkerSummary(worker.Name, false, true).Detail()
+	if got, ok := tabSummary.(DownCompleted); !ok || got.Count != 0 {
+		t.Fatalf("tab-only close summary = %+v", tabSummary)
 	}
 }
 
@@ -106,21 +110,22 @@ func TestAcceptedCloseRequestCanLeavePaneVisible(t *testing.T) {
 }
 
 func TestDownNoticeSelectsCloseKind(t *testing.T) {
+	preview := PaneCloseNotice{Pane: "member", Dry: true}
 	for _, tc := range []struct {
 		name                    string
 		caller, stopped, worker bool
-		want                    DownNoticeKind
+		want                    DownNoticeDetail
 	}{
-		{name: "member", want: DownClosingMember},
-		{name: "worker", worker: true, want: DownClosingWorker},
-		{name: "stopped worker", stopped: true, worker: true, want: DownClosingStopped},
-		{name: "stopped caller", caller: true, stopped: true, want: DownClosingCaller},
-		{name: "stopped worker caller", caller: true, stopped: true, worker: true, want: DownClosingWorkerCaller},
+		{name: "member", want: DownClosingMember{preview}},
+		{name: "worker", worker: true, want: DownClosingWorker{preview}},
+		{name: "stopped worker", stopped: true, worker: true, want: DownClosingStopped{preview}},
+		{name: "stopped caller", caller: true, stopped: true, want: DownClosingCaller{preview}},
+		{name: "stopped worker caller", caller: true, stopped: true, worker: true, want: DownClosingWorkerCaller{preview}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pane := DownPane{PlannedPaneClose: PlannedPaneClose{Pane: "member", Stopped: tc.stopped, Worker: tc.worker}, Caller: tc.caller}
-			if got := pane.Notice(true); got.Kind != tc.want || got.Pane != pane || !got.Dry {
-				t.Fatalf("notice = %+v, want kind %v for preview of %+v", got, tc.want, pane)
+			if got := pane.Notice(true).Detail(); got != tc.want {
+				t.Fatalf("notice = %T %+v, want %T %+v", got, got, tc.want, tc.want)
 			}
 		})
 	}
