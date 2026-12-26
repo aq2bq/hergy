@@ -134,7 +134,8 @@ func (s Store) LinkParentForStartup(parent, child staffing.Run) error {
 // RetireStartupRelations removes links made before publishing a failed start.
 func (s Store) RetireStartupRelations(team name.InstanceName, generation staffing.LaunchRef) error {
 	return s.WithGeneration(team, generation, func(current Reading) error {
-		return s.retireRelations(current.Run())
+		_, err := s.retireRelations(current.Run())
+		return err
 	})
 }
 
@@ -180,11 +181,14 @@ func (s Store) requireRun(team name.InstanceName, run staffing.Run, reserved boo
 }
 
 // retireRelations runs while Finish holds the retiring launch's name lock.
-func (s Store) retireRelations(run staffing.Run) error {
-	return s.updateRelations(func(relations *staffing.Relations) error {
+func (s Store) retireRelations(run staffing.Run) ([]staffing.Counterpart, error) {
+	var counterparts []staffing.Counterpart
+	err := s.updateRelations(func(relations *staffing.Relations) error {
+		counterparts = relations.Of(run)
 		relations.Retire(run)
 		return nil
 	})
+	return counterparts, err
 }
 
 func (s Store) updateRelations(change func(*staffing.Relations) error) error {

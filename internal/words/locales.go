@@ -81,6 +81,7 @@ var localeMessages = map[string]Text{
 	"error.team_tell_old_watcher":         english("%s has a watcher that cannot read the inbox. Update the watcher before sending."),
 	"error.team_tell_recipient_left":      english("the recipient has left the {{team-instance}}"),
 	"error.one_of_flags":                  bilingual("Choose exactly one of these flags (%s)", "次のオプションから 1 つだけ指定してください（%s）"),
+	"relations.unavailable":               bilingual("Could not read or update team instance relations: %v", "チームインスタンスの関係を読み取り、または更新できませんでした：%v"),
 	"relations.prompt_tell":               bilingual("You can also hand off to your %s with hergy tell %s \"<message>\".", "%sへの引き継ぎには hergy tell %s \"<本文>\" が使えます。"),
 	"up.parent.local_only":                bilingual("--parent and --host cannot be used together", "--parent と --host は同時に使えません"),
 	"up.parent.caller":                    bilingual("%s cannot start a child of %s. Run this from the {{parent}} {{team-instance}}", "%s から %s の配下は起動できません。{{parent}}の{{team-instance}}から実行してください"),

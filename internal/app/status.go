@@ -58,7 +58,7 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 	}
 	relations, err := store.Relations()
 	if err != nil {
-		return nil, err
+		warning(in.Observe, relationWarning(err))
 	}
 	var assessment recoveryrex.ResumeAssessment
 	if len(read.Runs) > 0 {

@@ -97,6 +97,10 @@ func startParentRun(ctx context.Context, parent, child name.InstanceName) (staff
 	return run, nil
 }
 
+func relationWarning(err error) string {
+	return i18n.Tf("relations.unavailable", err)
+}
+
 func runningRelationRun(ctx context.Context, reader *rexdriver.RexReader, team name.InstanceName) (staffing.Run, error) {
 	read := observeLocatedSession(ctx, reader, team.String(), true)
 	if read.Err != nil {

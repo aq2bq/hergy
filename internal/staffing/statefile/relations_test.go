@@ -88,8 +88,8 @@ func TestFinishRetiresRelations(t *testing.T) {
 	name := testName(t, studio.Instance)
 	reg := requireState(t, store, name)
 	outcome, _ := reg.Staffing().PlanDown().CheckClosed(nil, time.Time{}, time.Time{})
-	if err := store.Finish(name, studio.Launch, outcome, func() error { return nil }); err != nil {
-		t.Fatal(err)
+	if result, err := store.Finish(name, studio.Launch, outcome, func() error { return nil }); err != nil || result.RelationErr != nil {
+		t.Fatalf("finish: %+v, %v", result, err)
 	}
 	active, err := store.Relations()
 	if err != nil || len(active.Of(audit)) != 1 || len(active.Of(studio)) != 0 {

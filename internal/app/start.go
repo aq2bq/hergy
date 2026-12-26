@@ -169,8 +169,7 @@ func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, 
 	}
 	emit(in.Observe, Event{Text: pluginNote()})
 	var warnings recordingWarnings
-	recording := promptRecording(launchlog.CommandUp, in.Now, &warnings)
-	recording.Preamble = teamPromptPreamble(r)
+	recording := promptRecording(r, launchlog.CommandUp, in.Now, &warnings)
 	l := launcher.OnBoot(r.Starts, r.Instance.Name.Observation(), in.Env.ProjectRoot, start, in.Timeout, recording)
 	l.WithContext(ctx)
 	l.WithWatcher(watcherCommand(r.Instance.Name.String(), in.Env.ProjectRoot))

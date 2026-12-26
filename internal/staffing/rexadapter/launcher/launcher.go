@@ -1254,11 +1254,7 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 		return errors.New("launcher: prompt submission requires a recording command")
 	}
 	if l.prompt.Preamble != nil {
-		text, err := l.prompt.Preamble(member)
-		if err != nil {
-			return err
-		}
-		preamble += text
+		preamble += l.prompt.Preamble(member)
 	}
 	label := member.Name.String()
 	l.stage(progress.Step{Stage: progress.SubmittingPrompt, Member: label})

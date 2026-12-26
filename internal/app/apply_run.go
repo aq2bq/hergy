@@ -133,7 +133,7 @@ func applyGroup(ctx context.Context, in ApplyInput, selection ApplySelection, ba
 	if err != nil {
 		return err
 	}
-	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(launchlog.CommandApply, in.Now, warnings), in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(r, launchlog.CommandApply, in.Now, warnings), in.Observe)
 	if err != nil {
 		return err
 	}

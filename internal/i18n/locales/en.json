@@ -800,6 +800,7 @@
   "projects.added": "added to projects: %s (%s)",
   "start.project_unlisted": "hergy serve does not show this project: it is not in the projects: of %s. To list it: hergy projects add %s",
   "projects.already": "already in projects: %s (%s)",
+  "relations.unavailable": "Could not read or update team instance relations: %v",
   "relations.prompt_tell": "You can also hand off to your %s with hergy tell %s \"<message>\".",
   "up.parent.local_only": "--parent and --host cannot be used together",
   "up.parent.caller": "%s cannot start a child of %s. Run this from the parent team instance",

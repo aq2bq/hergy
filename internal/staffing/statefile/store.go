@@ -322,14 +322,24 @@ func (s Store) WithGeneration(teamInstance domainname.InstanceName, generation s
 	})
 }
 
+// FinishResult describes the surviving counterparts and any relation cleanup error.
+type FinishResult struct {
+	Counterparts []staffing.Counterpart
+	RelationErr  error
+}
+
 // Finish runs cleanup and removes the matching generation under its lock.
-func (s Store) Finish(teamInstance domainname.InstanceName, generation staffing.LaunchRef, outcome staffing.LaunchDown, cleanup func() error) error {
-	return s.WithGeneration(teamInstance, generation, func(current Reading) error {
+func (s Store) Finish(teamInstance domainname.InstanceName, generation staffing.LaunchRef, outcome staffing.LaunchDown, cleanup func() error) (FinishResult, error) {
+	var result FinishResult
+	err := s.WithGeneration(teamInstance, generation, func(current Reading) error {
 		if !current.model.CanFinishDown(outcome) {
 			return ErrRunChanged
 		}
-		return errors.Join(cleanup(), s.retireRelations(current.Run()), os.Remove(s.Path(teamInstance)))
+		cleanupErr := cleanup()
+		result.Counterparts, result.RelationErr = s.retireRelations(current.Run())
+		return errors.Join(cleanupErr, os.Remove(s.Path(teamInstance)))
 	})
+	return result, err
 }
 
 // IfUnregistered runs legacy cleanup only while the name has no registration.

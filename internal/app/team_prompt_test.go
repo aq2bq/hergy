@@ -2,7 +2,10 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 	"github.com/aq2bq/hergy/internal/staffing/rexadapter/rexdriver"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"golang.org/x/sys/unix"
 )
 
 func TestRexRepromptShowsCurrentRelationsWithoutChangingReceiptOrDrift(t *testing.T) {
@@ -116,5 +120,78 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 	launch := StartPlan{Resolved: resolved, Workspace: WorkspaceInfo{ID: teststate.SecondLaunchSession}, parent: parent}
 	if err := bootHere(t.Context(), in, &Plan{Resolved: resolved}, launch, start); err != nil || !sent {
 		t.Fatalf("startup tell ran=%t, startup error=%v", sent, err)
+	}
+}
+
+func TestRexUnreadableRelationsKeepSingleTeamCommandsWorking(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	leader, err := unix.Getsid(0)
+	if err != nil || leader <= 0 {
+		t.Fatalf("test session leader = %d, %v", leader, err)
+	}
+	writeFile(t, filepath.Join(root, teststate.LaunchCaller+".process"), fmt.Sprintf(`{"child":{"pid":%d}}`, leader))
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+	rex := filepath.Join(root, "rex")
+	writeFile(t, rex, strings.Replace(readFile(t, rex), "cat > last-prompt.json", `tee last-prompt.json > "$label.prompt.json"`, 1))
+
+	relations := filepath.Join(os.Getenv("XDG_STATE_HOME"), "hergy", "relations.json")
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	roleText := readFile(t, role)
+	const broken = "{"
+	const warning = "Could not read or update team instance relations"
+
+	var baseline []string
+	for _, damaged := range []bool{false, true} {
+		t.Run(fmt.Sprintf("damaged=%t", damaged), func(t *testing.T) {
+			writeFile(t, role, roleText)
+			if damaged {
+				writeFile(t, relations, broken)
+			}
+			command := func(args ...string) string {
+				t.Helper()
+				out, stderr, code := run(args...)
+				wantWarnings := 0
+				if damaged {
+					wantWarnings = 1
+				}
+				if count := strings.Count(stderr, warning); code != 0 || count != wantWarnings {
+					t.Fatalf("%v exit %d, got %d relationship warnings, want %d: %s", args, code, count, wantWarnings, stderr)
+				}
+				return out
+			}
+			prompt := func(member string) string {
+				t.Helper()
+				var sent struct {
+					Text string `json:"Text"`
+				}
+				data := readFile(t, filepath.Join(root, "demo-"+member+".prompt.json"))
+				if err := json.Unmarshal([]byte(data), &sent); err != nil {
+					t.Fatal(err)
+				}
+				return sent.Text
+			}
+			command("up", "demo")
+			got := []string{prompt("lead"), prompt("builder"), command("status", "demo", "--json")}
+			command("refresh", "lead", "--team", "demo")
+			got = append(got, prompt("lead"))
+			command("reprompt", "lead", "--team", "demo")
+			got = append(got, prompt("lead"))
+			writeFile(t, role, roleText+"\nCheck the latest scope.\n")
+			command("apply", "lead", "--team", "demo")
+			got = append(got, prompt("lead"))
+			command("down", "demo")
+			if !damaged {
+				baseline = got
+			} else {
+				if !slices.Equal(got, baseline) {
+					t.Fatal("damaged relations changed status JSON or a submitted prompt")
+				}
+				if raw := readFile(t, relations); raw != broken {
+					t.Fatalf("down rewrote the damaged relations: %q", raw)
+				}
+			}
+		})
 	}
 }

@@ -37,7 +37,7 @@ func launchFacts(env environment.Env, r *Resolved, workspace staffingfile.Worksp
 }
 
 type recordingWarnings struct {
-	state, launch error
+	state, launch, relations error
 }
 
 func (w *recordingWarnings) stateFailed(err error) {
@@ -52,6 +52,12 @@ func (w *recordingWarnings) launchFailed(err error) {
 	}
 }
 
+func (w *recordingWarnings) relationsFailed(err error) {
+	if w.relations == nil {
+		w.relations = err
+	}
+}
+
 func (w *recordingWarnings) emit(observe func(Event)) {
 	if w.state != nil {
 		warning(observe, i18n.Tf("state.not_recorded", w.state))
@@ -59,11 +65,15 @@ func (w *recordingWarnings) emit(observe func(Event)) {
 	if w.launch != nil {
 		warning(observe, i18n.Tf("launch.not_recorded", w.launch))
 	}
+	if w.relations != nil {
+		warning(observe, relationWarning(w.relations))
+	}
 }
 
-func promptRecording(command string, now func() time.Time, warnings *recordingWarnings) launcher.PromptRecording {
+func promptRecording(r *Resolved, command string, now func() time.Time, warnings *recordingWarnings) launcher.PromptRecording {
 	return launcher.PromptRecording{
-		Command: command, Executable: executable(), Lang: i18n.HandedLanguage(),
+		Preamble: teamPromptPreamble(r, warnings),
+		Command:  command, Executable: executable(), Lang: i18n.HandedLanguage(),
 		Now: func() time.Time { return operationTime(now) }, SaveFailed: warnings.stateFailed,
 	}
 }

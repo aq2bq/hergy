@@ -43,7 +43,7 @@ type PromptRecording struct {
 	Command, Executable, Lang string
 	Now                       func() time.Time
 	SaveFailed                func(error)
-	Preamble                  func(*staffing.MemberStart) (i18n.AgentText, error)
+	Preamble                  func(*staffing.MemberStart) i18n.AgentText
 }
 
 func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffing.PromptOperation) staffing.PromptInput {

@@ -55,6 +55,7 @@ type DownInput struct {
 type DownEvent struct {
 	Plan    *DownPlan
 	Text    string
+	Warning string
 	Failure error
 }
 
@@ -168,11 +169,18 @@ func completeInstanceDown(ctx context.Context, in DownInput, out DownResult, out
 	}
 	out.Leftovers = worktree.GitLeftovers(plan.Project, plan.Owner.Since, dirs)
 	out.HasLeftovers = true
-	children, err := finishDownRun(in.Target.team.State.Staffing(), plan.Instance.Instance.String(), outcome)
+	finished, err := finishDownRun(in.Target.team.State.Staffing(), plan.Instance.Instance.String(), outcome)
+	if finished.RelationErr != nil {
+		downEvent(in, DownEvent{Warning: relationWarning(finished.RelationErr)})
+	}
 	if err != nil {
 		return out, err
 	}
-	out.Children = children
+	for _, other := range finished.Counterparts {
+		if other.Kind == "child" {
+			out.Children = append(out.Children, other.Run.Instance)
+		}
+	}
 	in.Locks.CancelInstance(plan.Instance.Instance.String())
 	if in.CancelPendingStart != nil {
 		in.CancelPendingStart(plan.Instance.Instance.String(), in.Now)
@@ -355,29 +363,20 @@ func (w *downText) report(e launcher.Event) {
 	}
 }
 
-func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.LaunchDown) ([]string, error) {
+func finishDownRun(launch *staffing.Launch, teamName string, outcome staffing.LaunchDown) (staffingfile.FinishResult, error) {
 	store, err := staffingfile.Open()
 	if err != nil {
-		return nil, err
+		return staffingfile.FinishResult{}, err
 	}
 	scope, teamInstance := launch.DownRecords(teamName)
 	switch scope {
 	case staffing.RegisteredDownRecords:
-		var children []string
-		err := store.Finish(teamInstance, launch.Ref(), outcome, func() error {
-			relations, err := store.Relations()
-			run := staffing.Run{Instance: teamInstance.String(), Launch: launch.Ref()}
-			for _, other := range relations.Of(run) {
-				if other.Kind == "child" {
-					children = append(children, other.Run.Instance)
-				}
-			}
-			return errors.Join(err, clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
+		return store.Finish(teamInstance, launch.Ref(), outcome, func() error {
+			return errors.Join(clearTurn(teamName), staffingrex.ForgetDown(launch, ""))
 		})
-		return children, err
 	case staffing.UnregisteredDownRecords:
-		return nil, store.IfUnregistered(teamInstance, func() error { return clearTurn(teamName) })
+		return staffingfile.FinishResult{}, store.IfUnregistered(teamInstance, func() error { return clearTurn(teamName) })
 	default:
-		return nil, clearTurn(teamName)
+		return staffingfile.FinishResult{}, clearTurn(teamName)
 	}
 }

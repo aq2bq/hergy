@@ -12,21 +12,23 @@ import (
 	"github.com/aq2bq/hergy/internal/words"
 )
 
-func teamPromptPreamble(r *Resolved) func(*staffing.MemberStart) (i18n.AgentText, error) {
-	return func(member *staffing.MemberStart) (i18n.AgentText, error) {
+func teamPromptPreamble(r *Resolved, warnings *recordingWarnings) func(*staffing.MemberStart) i18n.AgentText {
+	return func(member *staffing.MemberStart) i18n.AgentText {
 		if !slices.Contains(member.Turns, (settings.Human{}).ID().String()) {
-			return "", nil
+			return ""
 		}
 		store, err := staffingfile.Open()
 		if err != nil {
-			return "", err
+			warnings.relationsFailed(err)
+			return ""
 		}
 		relations, err := store.Relations()
 		if err != nil {
-			return "", err
+			warnings.relationsFailed(err)
+			return ""
 		}
 		run := staffing.Run{Instance: r.Instance.Name.String(), Launch: r.generation}
-		return relationPrompt(relations.Of(run)), nil
+		return relationPrompt(relations.Of(run))
 	}
 }
 

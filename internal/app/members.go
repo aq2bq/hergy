@@ -140,7 +140,7 @@ func Refresh(ctx context.Context, in MemberInput) (MemberResult, error) {
 	}
 	emit(in.Observe, Event{Plan: plan})
 	var warnings recordingWarnings
-	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(launchlog.CommandRefresh, in.Now, &warnings), in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(r, launchlog.CommandRefresh, in.Now, &warnings), in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -174,7 +174,7 @@ func Reprompt(ctx context.Context, in MemberInput) (MemberResult, error) {
 	}
 	emit(in.Observe, Event{Plan: plan})
 	var warnings recordingWarnings
-	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(launchlog.CommandReprompt, in.Now, &warnings), in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(r, launchlog.CommandReprompt, in.Now, &warnings), in.Observe)
 	if err != nil {
 		return out, err
 	}
@@ -219,7 +219,7 @@ func Hire(ctx context.Context, in HireInput) (MemberResult, error) {
 	}
 	emit(in.Observe, Event{Plan: out.Plan})
 	var warnings recordingWarnings
-	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording("hire", in.Now, &warnings), in.Observe)
+	l, err := operationLauncher(ctx, r, in.Timeout, promptRecording(r, "hire", in.Now, &warnings), in.Observe)
 	if err != nil {
 		return out, err
 	}
