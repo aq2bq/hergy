@@ -9,7 +9,7 @@
 
 ### Changed
 
-- Use `@<parent>` as the default outside handoff for a child with an active parent. Startup, reprompt, and refresh show the parent, and the watcher routes “human” answers to the parent when it offers that destination. In a child with a parent, `hergy tell human` is accepted only during a conversation started by direct input in a member's pane (PR #172).
+- In a child with an active parent, startup, reprompt, and refresh prompts name `@<parent>` as the default outside destination for members with an edge to `human` in `turns:`. The watcher offers those members the parent as a linked-team choice and routes their “human” answers there during normal operation. For members without that edge, contact instructions and normal watcher questions omit the local human as a destination. A conversation started by direct input in a member's pane is required to choose the local human in a watcher question or use `hergy tell human` (PR #172).
 - Explain in `hergy cheat`, `hergy cheat --help`, `hergy --help`, and both READMEs that CLI output is always English. `--lang` and `lang` in `config.yaml` set the language for agent text and `hergy new` starter files (PR #169).
 - Bring the Japanese README up to date on team instance relations and the `profiles.yaml` keys `model`, `effort`, and `fast`. Remove legacy keys from both guides' `team.yaml` examples (PR #169).
 
