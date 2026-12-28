@@ -17,6 +17,12 @@ Needs, questions, requirements, acceptance criteria, decisions and the like that
 
 For now, hergy aims to make putting a team together easy, by managing and running the roles and rules you set for your team as files.
 
+## Specification
+
+The [generated specification](docs/specification.md) lists every command, the
+English and Japanese vocabulary, the four bounded contexts, and the main states
+and constraints.
+
 ## Install
 
 ```sh
