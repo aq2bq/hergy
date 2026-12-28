@@ -166,6 +166,9 @@ func rexlabPath(p string) bool {
 // wordsPath covers the catalog, its renderers and generated outputs. Changes to
 // screen text also check the vocabulary artifact before a future TermID migration.
 func wordsPath(p string) bool {
+	if p == specificationPath || specificationSourcePath(p) {
+		return true
+	}
 	for _, prefix := range []string{"internal/words/", "internal/options/", "internal/cheat/", "internal/i18n/", "internal/app/", "internal/web/src/", "tools/check/"} {
 		if strings.HasPrefix(p, prefix) {
 			return true
@@ -255,7 +258,7 @@ func testPackagesFor(paths []string) []string {
 		}
 	}
 	for _, p := range paths {
-		if pkg := additionalTestReader(p); pkg != "" {
+		for _, pkg := range additionalTestReaders(p) {
 			add(pkg)
 		}
 		switch {
@@ -290,30 +293,35 @@ func testPackagesFor(paths []string) []string {
 	return pkgs
 }
 
-// additionalTestReader covers files read by the surface and glossary tests
-// beyond the package containing each file.
-func additionalTestReader(path string) string {
+// additionalTestReaders covers package tests that read files outside their
+// package, including the surface checks and the specification projection.
+func additionalTestReaders(path string) []string {
 	switch path {
 	case "README.md", "README.ja.md":
-		return "./." // readme_test.go reads both files
+		return []string{"./."}
 	case "internal/cheat/cheat.go":
-		return "./internal/options"
+		return []string{"./internal/options"}
 	case "internal/apicontract/openapi.yaml":
-		return "./internal/words"
+		return []string{"./internal/words"}
 	}
-	switch filepath.Ext(path) {
-	case ".html", ".css":
-		if strings.HasPrefix(path, "internal/web/templates/") || strings.HasPrefix(path, "internal/web/static/") {
-			return "./internal/words"
+	switch {
+	case strings.HasPrefix(path, "internal/archspec/"):
+		return []string{"./.", "./tools/check"}
+	case path == specificationPath || specificationSourcePath(path):
+		return []string{"./tools/check"}
+	case strings.HasPrefix(path, "internal/web/templates/") || strings.HasPrefix(path, "internal/web/static/"):
+		ext := filepath.Ext(path)
+		if ext == ".html" || ext == ".css" {
+			return []string{"./internal/words"}
 		}
 	}
-	return ""
+	return nil
 }
 
 // Only these CLI presentation files are known not to run in the browser
 // fixtures (which also invoke hergy new). Unknown Go files keep all walks.
 func cliOnly(path string) bool {
-	return strings.HasPrefix(path, "internal/cheat/") || path == "internal/options/help.go" || path == "internal/cli/apply_cli.go"
+	return strings.HasPrefix(path, "internal/archspec/") || strings.HasPrefix(path, "internal/cheat/") || path == "internal/options/help.go" || path == "internal/cli/apply_cli.go"
 }
 
 // specsFor narrows only screen-owned changes. A nil selection means all specs,

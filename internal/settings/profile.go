@@ -34,7 +34,8 @@ func (g *Graph) MemberProfile(index int, profiles map[string]Profile) (Profile, 
 	}
 }
 
-// ProfileProblems reports all unresolved profile references in template order.
+// ProfileProblems checks that every member and worker names a profile that
+// exists in the effective settings.
 func (g *Graph) ProfileProblems(profiles map[string]Profile) []Problem {
 	var out []Problem
 	for i := range g.Members {

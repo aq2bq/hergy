@@ -2,6 +2,8 @@
 // select records; they never restate an operation's facts.
 package words
 
+import "slices"
+
 // TermID identifies a canonical concept in both languages.
 type TermID string
 
@@ -124,3 +126,6 @@ func (id TermID) Text(lang string) string {
 	}
 	panic("unknown term: " + string(id))
 }
+
+// Terms returns a copy of the canonical glossary in declaration order.
+func Terms() []Term { return slices.Clone(terms) }

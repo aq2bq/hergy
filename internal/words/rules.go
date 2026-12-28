@@ -60,6 +60,15 @@ func Label(id string) Text {
 	return english(text.In("en"))
 }
 
+// RuleIDs returns the catalog's rule identifiers in declaration order.
+func RuleIDs() []RuleID {
+	ids := make([]RuleID, 0, len(rules))
+	for _, rule := range rules {
+		ids = append(ids, rule.ID)
+	}
+	return ids
+}
+
 // Find returns the canonical record, failing on an unknown programmer-supplied ID.
 func Find(id RuleID) Rule {
 	for _, rule := range rules {

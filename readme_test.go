@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,7 @@ const (
 )
 
 var readmeHeadings = map[string]string{
+	"仕様リファレンス":             "Specification",
 	"hergy は何をして、何をしないのか":  "What hergy does, and what it doesn't",
 	"インストール":               "Install",
 	"はじめかた":                "Getting started",
@@ -48,16 +50,24 @@ type readmeSection struct {
 	commands map[string]bool
 }
 
+type readmeLink struct {
+	line   int
+	target string
+}
+
 type readme struct {
+	links    []readmeLink
 	sections []readmeSection
 	examples []readmeExample
 }
 
 var (
-	readmeFence       = regexp.MustCompile(`^ {0,3}(\x60{3,}|~{3,})[ \t]*(.*)$`)
-	readmeInlineCode  = regexp.MustCompile(`\x60+([^\x60]+)\x60+`)
-	readmeCommand     = regexp.MustCompile(`\bhergy[ \t]+([a-z][a-z0-9-]*)\b`)
-	readmeMainHeading = regexp.MustCompile(`^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$`)
+	readmeInlineLink    = regexp.MustCompile(`\[[^\]]*\]\(\s*(<[^>]+>|[^\s()]+)`)
+	readmeReferenceLink = regexp.MustCompile(`^ {0,3}\[[^\]]+\]:\s*(<[^>]+>|\S+)`)
+	readmeFence         = regexp.MustCompile(`^ {0,3}(\x60{3,}|~{3,})[ \t]*(.*)$`)
+	readmeInlineCode    = regexp.MustCompile(`\x60+([^\x60]+)\x60+`)
+	readmeCommand       = regexp.MustCompile(`\bhergy[ \t]+([a-z][a-z0-9-]*)\b`)
+	readmeMainHeading   = regexp.MustCompile(`^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$`)
 )
 
 func readREADME(t *testing.T, path string) readme {
@@ -109,6 +119,13 @@ func readREADME(t *testing.T, path string) readme {
 				language = strings.ToLower(info[0])
 			}
 		default:
+			linkText := readmeInlineCode.ReplaceAllString(line, "")
+			for _, match := range readmeInlineLink.FindAllStringSubmatch(linkText, -1) {
+				doc.links = append(doc.links, readmeLink{i + 1, strings.Trim(match[1], "<>")})
+			}
+			if match := readmeReferenceLink.FindStringSubmatch(linkText); match != nil {
+				doc.links = append(doc.links, readmeLink{i + 1, strings.Trim(match[1], "<>")})
+			}
 			if title := readmeMainHeading.FindStringSubmatch(line); title != nil {
 				heading := title[1]
 				if translated, ok := readmeHeadings[heading]; ok {
@@ -172,6 +189,24 @@ func TestREADMEHeadingsAndCommandsStayInSync(t *testing.T) {
 		onlyJa := commandsOnlyIn(ja.sections[i], section)
 		if len(onlyEn) > 0 || len(onlyJa) > 0 {
 			t.Errorf("hergy commands out of sync in %q\nOnly in README.md:    %v\nOnly in README.ja.md: %v", section.heading, onlyEn, onlyJa)
+		}
+	}
+}
+
+func TestREADMERelativeLinksExist(t *testing.T) {
+	for _, path := range []string{"README.md", "README.ja.md"} {
+		for _, link := range readREADME(t, path).links {
+			target, err := url.Parse(link.target)
+			if err != nil {
+				t.Errorf("%s:%d: invalid link %q: %v", path, link.line, link.target, err)
+				continue
+			}
+			if target.IsAbs() || target.Host != "" || target.Path == "" || strings.HasPrefix(target.Path, "/") {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(filepath.Dir(path), filepath.FromSlash(target.Path))); err != nil {
+				t.Errorf("%s:%d: relative link %q: %v", path, link.line, link.target, err)
+			}
 		}
 	}
 }

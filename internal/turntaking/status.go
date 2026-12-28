@@ -67,10 +67,10 @@ type StatusMark uint8
 
 // Status marks distinguish literal reports, absence, and annotated activity.
 const (
-	StatusReported StatusMark = iota
-	StatusAbsent
-	StatusUnchanged
-	StatusPermission
+	StatusReported   StatusMark = iota // Show the reported status as it is.
+	StatusAbsent                       // There is no live member or worker to report.
+	StatusUnchanged                    // The working status has an elapsed time without a change.
+	StatusPermission                   // The member or worker is waiting for permission.
 )
 
 // StatusLine is one member or worker's status and its annotations.

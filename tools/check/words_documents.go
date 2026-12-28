@@ -36,6 +36,11 @@ func projectedDocuments(root string) (map[string][]byte, error) {
 		return nil, err
 	}
 	outputs["internal/i18n/locales/ja.json"] = []byte(japanese.String())
+	spec, err := projectSpecification(root)
+	if err != nil {
+		return nil, err
+	}
+	outputs[specificationPath] = spec
 	return outputs, nil
 }
 

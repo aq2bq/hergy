@@ -11,11 +11,12 @@ import (
 )
 
 var openCodeProfile = profileSettings{
-	catalog: modelCatalog{command: []string{"opencode", "models", "--standalone"}, parse: openCodeModelChoices},
-	fields:  ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
-	read:    readOpenCodeProfile,
-	expand:  expandOpenCodeProfile,
-	check:   checkOpenCodeProfile,
+	constraints: "Use `provider/model` for `model`. Using `effort` rules out a `#variant` suffix. Any `OPENCODE_CONFIG_CONTENT` must be JSON that can merge with these keys.",
+	catalog:     modelCatalog{command: []string{"opencode", "models", "--standalone"}, parse: openCodeModelChoices},
+	fields:      ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
+	read:        readOpenCodeProfile,
+	expand:      expandOpenCodeProfile,
+	check:       checkOpenCodeProfile,
 }
 
 type modelObject map[string]json.RawMessage

@@ -118,10 +118,16 @@ func (g *Graph) ReachesHuman() bool {
 	return false
 }
 
-// Check is what the graph itself cannot hold: an edge whose end is not a node,
-// an edge to itself, one edge written twice, a worker whose hiring member is not
-// one, and the turn invariants I12a (every node hands the turn on) and I12b (at
-// least one turn reaches the human).
+// Check validates the turn graph.
+//
+// Each member and the human must have an outgoing turn edge. The human must
+// be able to reach each member, and each member must have a path back to the
+// human. At least one edge must enter the human node.
+//
+// A worker slot must name a member. The graph derives both the edge from
+// that member to the worker and the edge back to the member.
+//
+// An edge must connect existing nodes. Self-loops and duplicate edges are invalid.
 func (g *Graph) Check() []Problem {
 	var problems []Problem
 	seen := map[Edge]bool{}

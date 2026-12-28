@@ -10,9 +10,10 @@ import (
 var agyEfforts = []string{"none", "low", "medium", "high", "xhigh", "max"}
 
 var agyProfile = profileSettings{
-	choices: ProfileChoices{Efforts: agyEfforts},
-	catalog: modelCatalog{command: []string{"agy", "models"}, parse: agyModelChoices},
-	fields:  ProfileFields{Model: true, Effort: true},
+	constraints: "The `effort` value must match any recognized effort suffix in the model name.",
+	choices:     ProfileChoices{Efforts: agyEfforts},
+	catalog:     modelCatalog{command: []string{"agy", "models"}, parse: agyModelChoices},
+	fields:      ProfileFields{Model: true, Effort: true},
 	read: func(_ agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {
 		return readModelArgs(args, env, agyModelFlags)
 	},

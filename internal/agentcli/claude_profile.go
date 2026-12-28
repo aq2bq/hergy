@@ -12,6 +12,7 @@ import (
 const claudeSettingsOption = "--settings"
 
 var claudeProfile = profileSettings{
+	constraints: "When using `fast`, pass at most one `--settings` value as an inline JSON object with valid hooks. Leave `fastMode` out of that object.",
 	choices: ProfileChoices{
 		Models:  []ProfileModelChoice{{Name: "opus"}, {Name: "sonnet"}, {Name: "haiku"}, {Name: "fable"}},
 		Efforts: []string{"low", "medium", "high", "xhigh", "max"},

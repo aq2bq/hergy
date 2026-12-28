@@ -11,10 +11,10 @@ type Action uint8
 
 // Actions are the available outcomes of preflight for one member.
 const (
-	Cannot Action = iota
-	Start
-	Refresh
-	Reprompt
+	Cannot   Action = iota // No applicable action can be executed.
+	Start                  // Start the member because it has no live placement.
+	Refresh                // Replace the existing agent to apply startup changes.
+	Reprompt               // Send the bootstrap prompt again while keeping the conversation.
 )
 
 // CanApply reports whether the action can be executed.
@@ -25,10 +25,10 @@ type ApplyBlock uint8
 
 // Apply can be blocked by environment drift, live readiness, or a removed member.
 const (
-	ApplyUnblocked ApplyBlock = iota
-	ApplyEnvironmentChanged
-	ApplyMemberNotReady
-	ApplyMemberRemoved
+	ApplyUnblocked          ApplyBlock = iota // No condition prevents applying the plan.
+	ApplyEnvironmentChanged                   // Stop and start the team instance to change a live member’s environment.
+	ApplyMemberNotReady                       // Wait until the live member can accept the planned delivery.
+	ApplyMemberRemoved                        // Stop and start the team instance to remove this member.
 )
 
 // Plan chooses how to act on a member after observation. Environment drift
@@ -77,10 +77,10 @@ type MemberReadiness uint8
 
 // Only a member observed stopped can take a planned prompt.
 const (
-	MemberUnobserved MemberReadiness = iota
-	MemberStopped
-	MemberWorking
-	MemberWaitingForPermission
+	MemberUnobserved           MemberReadiness = iota // No live readiness observation is available.
+	MemberStopped                                     // The member has stopped and can accept a planned delivery.
+	MemberWorking                                     // The member is working.
+	MemberWaitingForPermission                        // The member needs permission before it can proceed.
 )
 
 // AllowsApply reports whether an observed live member can accept an Apply action.

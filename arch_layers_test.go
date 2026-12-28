@@ -9,115 +9,35 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/aq2bq/hergy/internal/archspec"
 )
 
-type packageLayer string
-
-const (
-	sharedLayer      packageLayer = "shared domain"
-	boundaryLayer    packageLayer = "external boundary"
-	settingsLayer    packageLayer = "Settings"
-	staffingLayer    packageLayer = "Staffing"
-	recoveryLayer    packageLayer = "Recovery"
-	turntakingLayer  packageLayer = "Turn-taking"
-	displayLayer     packageLayer = "display"
-	applicationLayer packageLayer = "app"
-	cliLayer         packageLayer = "CLI"
-	webLayer         packageLayer = "Web"
-	toolLayer        packageLayer = "tool"
-)
-
-// Each internal root has an owner. In a context, each immediate child also
-// needs an entry: nested packages inherit the adapter's owner.
-var packageLayers = map[string]packageLayer{
-	"activity":     displayLayer,
-	"agentcli":     boundaryLayer,
-	"apicontract":  toolLayer,
-	"app":          applicationLayer,
-	"browser":      boundaryLayer,
-	"cheat":        cliLayer,
-	"cli":          cliLayer,
-	"display":      displayLayer,
-	"domain":       sharedLayer,
-	"gycli":        boundaryLayer,
-	"i18n":         toolLayer,
-	"layout":       toolLayer,
-	"options":      cliLayer,
-	"projectinput": boundaryLayer,
-	"prose":        toolLayer,
-	"recovery":     recoveryLayer,
-	"rexclient":    boundaryLayer,
-	"scaffold":     toolLayer,
-	"selection":    boundaryLayer,
-	"settings":     settingsLayer,
-	"source":       boundaryLayer,
-	"staffing":     staffingLayer,
-	"statefile":    boundaryLayer,
-	"turntaking":   turntakingLayer,
-	"version":      toolLayer,
-	"web":          webLayer,
-	"words":        toolLayer,
-	"yamledit":     toolLayer,
-
-	"recovery/rexadapter": recoveryLayer,
-	"recovery/statefile":  recoveryLayer,
-
-	"settings/catalog":       settingsLayer,
-	"settings/check":         settingsLayer,
-	"settings/config":        settingsLayer,
-	"settings/templatediff":  settingsLayer,
-	"settings/templatefile":  settingsLayer,
-	"settings/templateyaml":  settingsLayer,
-	"settings/environment":   settingsLayer,
-	"settings/migrate":       settingsLayer,
-	"settings/newtemplate":   settingsLayer,
-	"settings/profilecheck":  settingsLayer,
-	"settings/profileyaml":   settingsLayer,
-	"settings/prompt":        settingsLayer,
-	"settings/prompttext":    settingsLayer,
-	"settings/resource":      settingsLayer,
-	"settings/resourcewrite": settingsLayer,
-	"settings/ruleyaml":      settingsLayer,
-
-	"staffing/progress":     staffingLayer,
-	"staffing/rexadapter":   staffingLayer,
-	"staffing/startrequest": staffingLayer,
-	"staffing/statefile":    staffingLayer,
-	"staffing/worktree":     staffingLayer,
-
-	"turntaking/rexadapter": turntakingLayer,
-	"turntaking/statefile":  turntakingLayer,
-}
-
-// Every layer can use shared values, tools, and packages in its own layer.
-// The display layer also reads diagnoses and data from external adapters.
-// App and entry points can compose all layers. The file-level checks and
-// depguard still enforce the narrower domain and adapter entry points.
-var allowedLayerImports = map[packageLayer][]packageLayer{
-	sharedLayer:     nil,
-	toolLayer:       nil,
-	boundaryLayer:   nil,
-	settingsLayer:   {boundaryLayer},
-	staffingLayer:   {settingsLayer, boundaryLayer},
-	recoveryLayer:   {staffingLayer, boundaryLayer},
-	turntakingLayer: {recoveryLayer, staffingLayer, settingsLayer, boundaryLayer},
-	displayLayer:    {settingsLayer, staffingLayer, recoveryLayer, turntakingLayer, boundaryLayer},
-}
+var packageLayers = func() map[string]archspec.Layer {
+	owners := map[string]archspec.Layer{}
+	for _, layer := range archspec.Layers() {
+		for _, pkg := range layer.Packages {
+			if _, exists := owners[pkg]; exists {
+				panic("multiple layer owners for internal/" + pkg)
+			}
+			owners[pkg] = layer
+		}
+	}
+	return owners
+}()
 
 const internalImportPrefix = modulePath + "/internal/"
 
-func layerOf(pkg string) packageLayer {
+func layerOf(pkg string) archspec.Layer {
 	parts := strings.SplitN(pkg, "/", 3)
 	layer := packageLayers[parts[0]]
 	if len(parts) == 1 {
 		return layer
 	}
-	switch layer {
-	case settingsLayer, staffingLayer, recoveryLayer, turntakingLayer:
+	if layer.BoundedContext {
 		return packageLayers[parts[0]+"/"+parts[1]]
-	default:
-		return layer
 	}
+	return layer
 }
 
 type listedPackage struct {
@@ -157,7 +77,7 @@ func checkLayerImports(t *testing.T) {
 	for _, pkg := range goListInternalPackages(t) {
 		from := strings.TrimPrefix(pkg.ImportPath, internalImportPrefix)
 		layer := layerOf(from)
-		if layer == "" {
+		if layer.Name == "" {
 			t.Errorf("internal/%s has no layer in packageLayers", from)
 			continue
 		}
@@ -167,26 +87,25 @@ func checkLayerImports(t *testing.T) {
 	}
 }
 
-func checkPackageLayerImports(t *testing.T, from string, layer packageLayer, imports []string, test bool) {
+func checkPackageLayerImports(t *testing.T, from string, layer archspec.Layer, imports []string, test bool) {
 	t.Helper()
-	allowed, restricted := allowedLayerImports[layer]
 	for _, imp := range imports {
 		to, internal := strings.CutPrefix(imp, internalImportPrefix)
 		if !internal {
 			continue
 		}
 		target := layerOf(to)
-		if target == "" {
+		if target.Name == "" {
 			t.Errorf("internal/%s imports internal/%s, which has no layer in packageLayers", from, to)
 			continue
 		}
-		if !restricted || layer == target || target == sharedLayer || target == toolLayer || slices.Contains(allowed, target) {
+		if layer.Unrestricted || slices.Contains(layer.Imports, target.Name) {
 			continue
 		}
 		where := "production"
 		if test {
 			where = "tests"
 		}
-		t.Errorf("internal/%s (%s) imports internal/%s (%s) in %s", from, layer, to, target, where)
+		t.Errorf("internal/%s (%s) imports internal/%s (%s) in %s", from, layer.Name, to, target.Name, where)
 	}
 }
