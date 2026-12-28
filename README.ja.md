@@ -59,16 +59,41 @@ hergy up myteam
 いなければ、チームインスタンスは閉じたままです。
 
 迷ったら `hergy cheat` か `hergy <コマンド> --help` を読んでください。
+チートシートやヘルプを含め、CLI の出力は常に英語です。`--lang` または `config.yaml` の `lang` で、エージェントに
+渡す文と `hergy new` が作るひな形の言語を指定できます。
+
+## チームインスタンス間の連携
+
+`studio` のメンバーのペインから、別のプロジェクトにある `review` テンプレートを、
+同じ Rex サーバー上で子チームインスタンスとして起動します。
+
+```sh
+hergy up review -C ../other --as audit --parent studio
+hergy status audit
+hergy transcript audit
+hergy down audit
+```
+
+子は別の Rex セッションで動きます。`--session` でセッション名を指定できます。
+最初のプロンプトが届く時点で、親子関係はすでに設定されています。子のメンバーは
+`hergy tell @studio "<メッセージ>"` で親にターンを渡せます。
+
+起動済みのチームインスタンスは `hergy link audit --parent studio` で親子につなげます。
+対等につなぐには `hergy link audit --pair design` を使います。`hergy tell @audit` は
+`audit` の `turns:` で最初の `human -> member` に書かれたメンバーに届きます。
+宛先のメンバーを指定するには `hergy tell @audit/writer "<メッセージ>"` を使います。
+親子関係を解除するには `hergy unlink audit studio` を使います。
+
+送信元のエージェントが全員待機中なら、`hergy status` とアクティビティに、
+ターンを持つ相手チームと返事を待っている時間が表示されます。
+相手チームが終了するか、連携を解除すると、ターンは人間に戻ります。
+親が終了しても子は動き続けます。`hergy down` は動き続ける子を一覧表示します。
 
 ## チームテンプレート（team.yaml）
 
 ```yaml
 version: 1
 description: "このチームテンプレートが想定するケース"
-team: myteam
-cwd: .
-
-prompt: "…"
 members:
   - name: lead
     role: lead
@@ -84,17 +109,32 @@ turns:
 
 ## profiles.yaml
 
+`hergy serve` のプロファイル画面では、対応するエージェントのモデル、推論の強度、
+高速モードを選べます。モデルと推論の強度には候補にない値も入力できます。
+キーを省略すると、各 CLI 自体の設定が使われます。
+
 ```yaml
 version: 1
 profiles:
   opus:
     kind: claude
-    args: ["--model", "claude-opus-5-5"]
+    model: claude-opus-5-5
+    effort: high
+    fast: false
   dev:
     kind: opencode
-    env:
-      OPENCODE_CONFIG_CONTENT: '{"model":"…"}'
+    model: provider/model
+    effort: medium
+    args: ["--standalone"]
 ```
+
+OpenCode で `effort` を指定するには `model` が必要です。高速モードは対応する Claude と
+Codex のモデルで使えます。追加の CLI オプションは `args` と `env` に書きます。
+同じ設定を専用キーと CLI オプションの両方に書くと検証エラーになります。
+Claude で `--settings` と `fast` キーを併用する場合は、`--settings` に JSON を直接渡します。
+
+既存のプロファイルは、書かれているオプションで起動できます。エディターから保存すると、
+移行できるオプションが専用キーに移ります。hergy 0.17.1 以前では旧形式の YAML が必要です。
 
 ## これから
 

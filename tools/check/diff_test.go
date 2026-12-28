@@ -113,7 +113,9 @@ func TestTestPackagesForTestsWhatChanged(t *testing.T) {
 		want  []string
 	}{
 		{[]string{"internal/catalog/rows.go", "internal/catalog/rows_test.go", "internal/web/api.go"}, []string{"./internal/catalog", "./internal/web"}},
-		{[]string{"internal/catalog/rows.go", "README.md"}, []string{"./internal/catalog", "./internal/options", "./internal/words"}},
+		{[]string{"internal/catalog/rows.go", "README.md"}, []string{"./.", "./internal/catalog", "./internal/options", "./internal/words"}},
+		{[]string{"README.md"}, []string{"./.", "./internal/options", "./internal/words"}},
+		{[]string{"README.ja.md"}, []string{"./.", "./internal/options", "./internal/words"}},
 		{[]string{"internal/i18n/locales/ja.json"}, []string{"./.", "./internal/i18n", "./internal/options", "./internal/words"}},
 		{[]string{"internal/web/src/profiles/state.ts", "internal/web/static/profiles/main.js"}, []string{"./.", "./internal/web", "./internal/words"}},
 		{[]string{"skills/hergy/SKILL.md"}, []string{"./internal/options", "./internal/words"}},
