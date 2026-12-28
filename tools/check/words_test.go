@@ -34,6 +34,7 @@ func TestWordsGateRejectsStaleOutput(t *testing.T) {
 		"internal/i18n/locales/en.json": string(raw), "internal/i18n/locales/ja.json": string(raw),
 		"internal/words/terms_generated.go": "stale", "internal/web/src/lib/terms.generated.ts": "stale",
 	})
+	copySpecificationSources(t, r.root)
 	if err := r.wordsGate(); err == nil {
 		t.Fatal("stale output passed comparison")
 	}
@@ -44,5 +45,9 @@ func TestWordsGateRejectsStaleOutput(t *testing.T) {
 	r.write = false
 	if err := r.wordsGate(); err != nil {
 		t.Fatal(err)
+	}
+	writeTree(t, r.root, specificationPath, "manually edited")
+	if err := r.wordsGate(); err == nil || !strings.Contains(err.Error(), specificationPath) {
+		t.Fatalf("hand-edited specification passed: %v", err)
 	}
 }

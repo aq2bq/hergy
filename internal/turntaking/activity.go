@@ -11,11 +11,11 @@ type InstanceActivity uint8
 
 // Activity states distinguish work, rest, and who the team instance is waiting for.
 const (
-	Stalled InstanceActivity = iota
-	TeamWorking
-	WaitingTurn
-	WaitingAnswer
-	WaitingForTeam
+	Stalled        InstanceActivity = iota // A member or worker has stopped without a higher-priority activity. Also the default when no activity is observed.
+	TeamWorking                            // A member or worker is working.
+	WaitingTurn                            // The watched turn is held outside the launch and awaits a handoff.
+	WaitingAnswer                          // A member is waiting for permission.
+	WaitingForTeam                         // The watched turn is with a related team instance.
 )
 
 // ActivityObservation is one row from the observed roster in its original order.

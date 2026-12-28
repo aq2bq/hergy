@@ -38,6 +38,9 @@ func (r *runner) wordsGate() error {
 func (r *runner) wordsOutput(path string, made []byte) error {
 	target := filepath.Join(r.root, path)
 	if r.write {
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			return err
+		}
 		return os.WriteFile(target, made, 0644)
 	}
 	have, err := os.ReadFile(target)
@@ -45,7 +48,7 @@ func (r *runner) wordsOutput(path string, made []byte) error {
 		return err
 	}
 	if !bytes.Equal(have, made) {
-		return fmt.Errorf("%s differs from internal/words (go run ./tools/check words -write)", path)
+		return fmt.Errorf("%s differs from its generated output (go run ./tools/check words -write)", path)
 	}
 	return nil
 }

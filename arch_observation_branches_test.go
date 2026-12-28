@@ -189,7 +189,7 @@ func observationProjection(path string) bool {
 	root, child, _ := strings.Cut(short, "/")
 	adapter, _, _ := strings.Cut(child, "/")
 	return root == "display" || root == "statefile" ||
-		(adapter == "statefile" && layerOf(short) != "")
+		(adapter == "statefile" && layerOf(short).Name != "")
 }
 
 func observationDomain(path string) bool {
@@ -197,12 +197,7 @@ func observationDomain(path string) bool {
 	if !ok || strings.Contains(short, "/") {
 		return false
 	}
-	switch layerOf(short) {
-	case settingsLayer, recoveryLayer, staffingLayer, turntakingLayer:
-		return true
-	default:
-		return false
-	}
+	return layerOf(short).BoundedContext
 }
 
 // A directive on a named type gives the decision functions and the purpose of

@@ -94,6 +94,9 @@ func openCodeHasEffortOption(config modelObject, model string) (present bool, er
 	return present, err
 }
 
+// For OpenCode, model uses provider/model form. Effort requires a model
+// without a variant suffix. Inline configuration must be mergeable with the
+// dedicated settings.
 func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
 	model := string(values.Model)
 	provider, name, found := strings.Cut(model, "/")

@@ -42,8 +42,9 @@ type profileResult struct {
 	err      error
 }
 
-// ParseProfiles reads one profiles.yaml, checking its version before anything
-// else and then rejecting unknown keys.
+// ParseProfiles reads profiles.yaml. The file requires version 1 and rejects
+// unknown keys. Each profile names an agent kind. Arguments and environment
+// values must be strings, and environment keys must be variable names.
 func ParseProfiles(text, path string) (map[string]settings.Profile, error) {
 	key := sha256.Sum256([]byte(path + "\x00" + text))
 	profileMu.Lock()

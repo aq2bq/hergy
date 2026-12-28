@@ -60,6 +60,8 @@ func readClaudeProfile(_ agentmodel.Settings, args []string, env map[string]stri
 	return result
 }
 
+// For Claude, fast can be combined with a single --settings argument
+// containing inline JSON.
 func checkClaudeProfile(values agentmodel.Settings, args []string, _ map[string]string) []agentmodel.Problem {
 	if values.Fast == agentmodel.FastUnset {
 		return nil
