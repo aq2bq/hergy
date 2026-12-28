@@ -173,3 +173,27 @@ func TestABrokenConfigStopsTheCommandsThatUseIt(t *testing.T) {
 		}
 	}
 }
+
+func TestCheatAndHelpExplainLanguage(t *testing.T) {
+	newFixture(t)
+	cheat := mustRun(t, "cheat")
+	help := mustRun(t, "cheat", "--help")
+	for _, args := range [][]string{{"cheat"}, {"cheat", "--help"}} {
+		want := cheat
+		if len(args) == 2 {
+			want = help
+		}
+		stdout, stderr, code := run(append(args, "--lang", "ja")...)
+		if code != 0 || stderr != "" || stdout != want {
+			t.Errorf("hergy %v --lang ja: exit %d, stderr %q, identical output = %t", args, code, stderr, stdout == want)
+		}
+	}
+
+	wantCLIContains(t, strings.Join(strings.Fields(cheat), " "),
+		"is always in English", "--lang and lang in config.yaml",
+		"text sent to agents", "starter files from hergy new")
+	wantCLIContains(t, strings.Join(strings.Fields(help), " "),
+		"Show the cheatsheet in English", "CLI output is always in English",
+		"--ai Show the command reference for an agent",
+		"--lang en|ja Set the language for text sent to agents and starter files from hergy new")
+}

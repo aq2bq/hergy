@@ -44,14 +44,19 @@ func (o modelObject) text(key string) string {
 
 func (o modelObject) child(key string) (modelObject, error) { return readModelObject(string(o[key])) }
 
-func readOpenCodeProfile(args []string, env map[string]string) LegacyProfileSettings {
+func readOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {
 	result := LegacyProfileSettings{Args: args, Env: env}
-	if readModelArgs(args, env, opencodeModelFlags).modelOption {
+	if openCodeHasModelOption(args, nil) {
+		result.HasOptions = true
 		return result
 	}
 	config, err := readModelObject(env[EnvConfigContent])
 	if err != nil {
 		return result
+	}
+	result.HasOptions = openCodeHasModelOption(nil, config)
+	if !result.HasOptions {
+		result.HasOptions, _ = openCodeHasEffortOption(config, string(values.Model))
 	}
 	model := config.text("model")
 	if model == "" || strings.Contains(model, "#") {
@@ -77,6 +82,18 @@ func readOpenCodeProfile(args []string, env map[string]string) LegacyProfileSett
 	return result
 }
 
+func openCodeHasModelOption(args []string, config modelObject) bool {
+	return len(config["model"]) > 0 || readModelArgs(args, nil, opencodeModelFlags).modelOption
+}
+
+func openCodeHasEffortOption(config modelObject, model string) (present bool, err error) {
+	err = editOpenCodeModel(config, model, func(options modelObject) bool {
+		_, present = options["reasoningEffort"]
+		return false
+	})
+	return present, err
+}
+
 func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
 	model := string(values.Model)
 	provider, name, found := strings.Cut(model, "/")
@@ -87,15 +104,12 @@ func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[str
 		return []agentmodel.Problem{modelProblem("effort", "profile.effort-no-variant")}
 	}
 	config, err := readModelObject(env[EnvConfigContent])
-	if values.Model != "" && (len(config["model"]) > 0 || readModelArgs(args, env, opencodeModelFlags).modelOption) {
+	if values.Model != "" && openCodeHasModelOption(args, config) {
 		return []agentmodel.Problem{duplicateModelProblem("model")}
 	}
 	if err == nil && values.Effort != "" {
-		duplicate := false
-		err = editOpenCodeModel(config, model, func(options modelObject) bool {
-			_, duplicate = options["reasoningEffort"]
-			return false
-		})
+		var duplicate bool
+		duplicate, err = openCodeHasEffortOption(config, model)
 		if duplicate {
 			return []agentmodel.Problem{duplicateModelProblem("effort")}
 		}

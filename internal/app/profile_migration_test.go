@@ -29,7 +29,7 @@ func TestModelSettingsPreserveLegacyInvocations(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			before := profiles[name]
 			driver := agentcli.Lookup(agentkind.FromProfile(before.Kind))
-			legacy := driver.ReadProfileSettings(before.Args, before.Env)
+			legacy := driver.ReadProfileSettings(before.ModelSettings, before.Args, before.Env)
 			if name != "fixture-l" && legacy.Settings.Model == "" {
 				t.Fatal("the model was not moved into settings")
 			}

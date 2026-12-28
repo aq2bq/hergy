@@ -294,6 +294,8 @@ func testPackagesFor(paths []string) []string {
 // beyond the package containing each file.
 func additionalTestReader(path string) string {
 	switch path {
+	case "README.md", "README.ja.md":
+		return "./." // readme_test.go reads both files
 	case "internal/cheat/cheat.go":
 		return "./internal/options"
 	case "internal/apicontract/openapi.yaml":

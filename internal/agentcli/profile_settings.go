@@ -22,7 +22,7 @@ type profileSettings struct {
 	choices ProfileChoices
 	catalog modelCatalog
 	fields  ProfileFields
-	read    func([]string, map[string]string) LegacyProfileSettings
+	read    func(agentmodel.Settings, []string, map[string]string) LegacyProfileSettings
 	expand  func(agentmodel.Settings, []string, map[string]string) ([]string, map[string]string, error)
 	check   func(agentmodel.Settings, []string, map[string]string) []agentmodel.Problem
 }
@@ -36,15 +36,20 @@ type LegacyProfileSettings struct {
 	Args     []string
 	Env      map[string]string
 
+	// HasOptions includes settings a driver recognizes but leaves in place.
+	HasOptions bool
+
 	modelOption, effortOption bool
 }
 
 // ReadProfileSettings extracts recognized settings from hand-written CLI options.
-func (d Driver) ReadProfileSettings(args []string, env map[string]string) LegacyProfileSettings {
+func (d Driver) ReadProfileSettings(values agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {
 	if d.profile.read == nil {
 		return LegacyProfileSettings{Args: args, Env: env}
 	}
-	return d.profile.read(args, env)
+	legacy := d.profile.read(values, args, env)
+	legacy.HasOptions = legacy.HasOptions || legacy.Settings != (agentmodel.Settings{}) || legacy.modelOption || legacy.effortOption
+	return legacy
 }
 
 func modelProblem(field, key string, args ...any) agentmodel.Problem {
@@ -60,7 +65,7 @@ func (d Driver) ProfileSettingsProblems(settings agentmodel.Settings, args []str
 	if settings == (agentmodel.Settings{}) {
 		return nil
 	}
-	legacy := d.ReadProfileSettings(args, env)
+	legacy := d.ReadProfileSettings(settings, args, env)
 	fields := d.ProfileFields()
 	var problems []agentmodel.Problem
 	for _, item := range []struct {

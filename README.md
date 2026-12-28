@@ -57,7 +57,10 @@ this project. For an instance started with `--as <team>`, use the same name agai
 Workers stay closed. Add `--dry` to see which members can resume and why the
 others would start fresh. If no member can resume, the instance stays closed.
 
-When unsure, read `hergy cheat` or `hergy <command> --help`.
+When unsure, read `hergy cheat` or `hergy <command> --help`. CLI output,
+including the cheatsheet and help, is always in English. Use `--lang` or
+`lang` in `config.yaml` to set the language for text sent to agents and
+starter files from `hergy new`.
 
 ## Working across team instances
 
@@ -78,6 +81,7 @@ Use `hergy link audit --parent studio` to link running instances, or
 `hergy link audit --pair design` to connect peers. `hergy tell @audit` reaches
 the first member named by a `human -> member` edge in `audit`'s `turns:`.
 Use `hergy tell @audit/writer "<message>"` to address a specific member.
+Use `hergy unlink audit studio` to remove the link.
 `hergy status` and Activity show the linked team holding the turn and how
 long the sender has been waiting when its agents are idle. The turn returns
 to the human if the recipient team stops or the two teams are unlinked.
@@ -88,10 +92,6 @@ Stopping a parent leaves its children running. `hergy down` lists those children
 ```yaml
 version: 1
 description: "which case this team template is meant for"
-team: myteam
-cwd: .
-
-prompt: "…"
 members:
   - name: lead
     role: lead

@@ -76,8 +76,8 @@ var labels = map[string]Text{
 	"serve.summary":               english("Open the web UI in a browser"),
 	"projects.summary":            english("List a {{project}} in config.yaml, so hergy serve shows it"),
 	"version.summary":             english("Show the version"),
-	"cheat.summary":               english("Show the {{cheatsheet}}"),
-	"people.steps":                english("hergy cheat\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy up myteam\n\n"),
+	"cheat.summary":               english("Show the {{cheatsheet}} in English"),
+	"people.steps":                english("hergy cheat\n\nCLI output, including this {{cheatsheet}} and --help, is always in English.\n--lang and lang in config.yaml set the language for text sent to agents\nand starter files from hergy new.\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy up myteam\n\n"),
 	"usage.intro":                 english("hergy - run a {{team-instance}} of {{agent}}s on Rex\n\nUsage: hergy <command> [options]\n\n"),
 	// The two sections under the command list. A row is "label<TAB>text"; the
 	// help lines its second column up with the command list's.
@@ -133,8 +133,8 @@ var rules = []Rule{
 	{ID: "flag.global.migrate", Statement: english("Convert {{global}} settings instead of the {{project}}")},
 	{ID: "flag.port.serve", Statement: english("The port to listen on (default 8787; 0 lets the operating system pick a free one)")},
 	{ID: "flag.no-open.serve", Statement: english("Print the URL and open no browser")},
-	{ID: "flag.ai.cheat", Statement: english("Print it for an {{agent}} (always English)")},
-	{ID: "flag.lang", Statement: english("Language of the text handed to agents and of the starter files (default en)")},
+	{ID: "flag.ai.cheat", Statement: english("Show the command reference for an {{agent}}")},
+	{ID: "flag.lang", Statement: english("Set the language for text sent to agents and starter files from hergy new (default en). CLI output is always in English.")},
 	{ID: "flag.help", Statement: english("Show this text")},
 	{ID: "flag.dir", Statement: english("The {{project}} root to resolve against")},
 	{ID: "flag.json", Statement: english("With --dry, print the plan as JSON (--dry is required)")},
