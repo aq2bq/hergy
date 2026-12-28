@@ -126,6 +126,7 @@ func TestTestPackagesForTestsWhatChanged(t *testing.T) {
 		{[]string{"internal/i18n/locales/ja.json"}, []string{"./.", "./internal/i18n", "./internal/options", "./internal/words"}},
 		{[]string{"internal/web/src/profiles/state.ts", "internal/web/static/profiles/main.js"}, []string{"./.", "./internal/web", "./internal/words"}},
 		{[]string{"skills/hergy/SKILL.md"}, []string{"./internal/options", "./internal/words"}},
+		{[]string{"playbooks/maintain-spec-clarity/SKILL.md"}, []string{"./."}},
 		{[]string{"internal/cheat/cheat.go"}, []string{"./internal/cheat", "./internal/options"}},
 		{[]string{"internal/apicontract/openapi.yaml"}, []string{"./internal/apicontract", "./internal/words"}},
 		{[]string{"internal/web/templates/layout.html", "internal/web/static/app.css"}, []string{"./internal/web", "./internal/words"}},
