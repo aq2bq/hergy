@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -155,5 +156,118 @@ func TestWatcherReturnsTeamHeldTurnWhenItsRelationEnds(t *testing.T) {
 				t.Fatalf("watcher log = %q, want one team handoff return", w.out)
 			}
 		})
+	}
+}
+
+func TestWatcherOffersParentAndDeliversHumanAnswer(t *testing.T) {
+	for _, lang := range []string{"en", "ja"} {
+		t.Run(lang, func(t *testing.T) {
+			checkParentQuestion(t, lang, "lead", false)
+		})
+	}
+}
+
+func TestWatcherChildQuestionWithoutHumanEdge(t *testing.T) {
+	for _, lang := range []string{"en", "ja"} {
+		t.Run(lang+"/normal", func(t *testing.T) {
+			checkParentQuestion(t, lang, "builder", false)
+		})
+		t.Run(lang+"/direct", func(t *testing.T) {
+			checkParentQuestion(t, lang, "builder", true)
+		})
+	}
+}
+
+func checkParentQuestion(t *testing.T, lang, member string, direct bool) {
+	t.Helper()
+	relay, child, _, parent := teamRelayFixture(t)
+	if lang == "ja" {
+		inJapanese(t)
+	}
+	if err := relay.store.Link(staffing.Relation{Kind: staffing.ParentChild, A: parent.Run(), B: child.Run()}); err != nil {
+		t.Fatal(err)
+	}
+	var recipient, sender staffing.Participation
+	for _, part := range child.Staffing().Participations() {
+		if part.Label == member {
+			recipient = part
+		} else {
+			sender = part
+		}
+	}
+	invocation, ok := child.Staffing().Agent(recipient.Member.Name)
+	if !ok || sender.Label == "" {
+		t.Fatal("missing child participation")
+	}
+	prompt, log := &watcherPrompt{}, &bytes.Buffer{}
+	w := newTurnWatcher(child.Name(), starterGraph(), prompt, turnfile.Path(relay.dir, child.Name().String()), log)
+	w.relay, w.generation = &relay, child.Generation()
+	w.tells, w.signals = turnfile.TellDir(relay.dir, child.Name().String()), turnfile.SignalDir(relay.dir, child.Name().String())
+	now := time.Unix(100, 0).UTC()
+	w.clock = func() time.Time { return now }
+	agent := staffingrex.Agent{Name: name.Observe(recipient.Member.Name), PaneID: name.PaneID(recipient.Agent.Pane), Kind: invocation.Kind}
+	w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
+		return nil, []staffingrex.Agent{agent}, true, nil
+	}
+	tick := func(status, reply string) {
+		t.Helper()
+		now = now.Add(time.Second)
+		agent.Seq++
+		agent.Status, agent.StatusAt = status, now
+		if reply != "" {
+			if err := turnfile.WriteSignal(w.signals, turnfile.Signal{Member: recipient.Label, At: now, Text: reply,
+				Source: invocation.Kind.String(), Generation: child.Generation().String(),
+				Attempt: string(recipient.Agent.ID), Block: string(recipient.Agent.Pane)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		w.tick()
+	}
+	tick("idle", "")
+	instance := w.watch.Instance()
+	if direct {
+		instance.ReadPanes(turntaking.PaneReadings{At: now,
+			Before: []turntaking.PaneReading{{Agent: sender.Agent, Readiness: turntaking.Idle}},
+			Now:    []turntaking.PaneReading{{Agent: sender.Agent, Readiness: turntaking.Working}},
+		})
+		if !instance.DirectHumanActive() {
+			t.Fatal("direct input did not start a dialogue")
+		}
+	}
+	if err := turnfile.WriteTell(w.tells, turnfile.Tell{From: sender.Label, To: recipient.Label, At: now}); err != nil {
+		t.Fatal(err)
+	}
+	tick("working", "")
+	tick("idle", "work result")
+	if len(prompt.questions) != 1 {
+		t.Fatalf("questions = %v, log = %s", prompt.questions, log)
+	}
+	question := string(prompt.questions[0])
+	choices := instance.NamedMember(member).Question().Input().Choices
+	human := slices.Contains(choices, turntaking.FromOutside(turntaking.Human))
+	parentChoice := slices.ContainsFunc(choices, func(choice turntaking.Party) bool { return choice.Label() == "@design" })
+	if humanText := strings.Contains(question, "human") || strings.Contains(question, "人間"); human != direct || humanText != direct {
+		t.Errorf("direct=%t, choices=%v, question=%q", direct, choices, question)
+	}
+	hasEdge := member == "lead"
+	if parentChoice != hasEdge || strings.Contains(question, "@design") != hasEdge || strings.Contains(question, "@audit") != hasEdge {
+		t.Errorf("human edge=%t, choices=%v, question=%q", hasEdge, choices, question)
+	}
+	nobody := "nobody"
+	if lang == "ja" {
+		nobody = "誰にも"
+	}
+	if !slices.Contains(choices, turntaking.NoOne()) || !strings.Contains(question, nobody) || !strings.Contains(question, sender.Label) {
+		t.Errorf("missing sender or nobody: choices=%v, question=%q", choices, question)
+	}
+	if !hasEdge {
+		return
+	}
+	tick("working", "")
+	tick("idle", "人間")
+	items, err := turnfile.ReadInbox(turnfile.InboxDir(relay.dir, parent.Name().String()))
+	if err != nil || len(items) != 1 || !strings.Contains(items[0].Message.Text, "work result") ||
+		!strings.Contains(log.String(), "@design") || w.display().Holder != "@design" {
+		t.Fatalf("turn = %+v, parent inbox = %v, err = %v, log = %s", w.display(), items, err, log)
 	}
 }

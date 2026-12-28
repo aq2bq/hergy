@@ -124,6 +124,7 @@ var rules = []Rule{
 	{ID: "flag.dry.stop", Statement: english("Print what would {{stop}} and change nothing")},
 	{ID: "flag.from.tell", Statement: english("The {{member}} or {{worker}} the message is from (short name or {{agent-name}})")},
 	{ID: "flag.dry.tell", Statement: english("Print what would be sent and send nothing")},
+	{ID: "tell.human-with-parent", Statement: english("This {{team-instance}} has a {{parent}}. Use hergy tell human only to reply to a person who spoke directly in this pane."), Recovery: english(`Hand off to the {{parent}} with hergy tell @%s "<text>".`), ErrorKey: "error.tell_human_with_parent", Slots: []TermID{"parent"}},
 	{ID: "flag.purpose.hire", Statement: english("What the {{worker}} is for (required)")},
 	{ID: "flag.task.hire", Statement: english("The task text handed to the {{worker}} (required)")},
 	{ID: "flag.from.hire", Statement: english("The {{member}} that hires the {{worker}} (short {{member-name}} or {{agent-name}})")},

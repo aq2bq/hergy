@@ -81,9 +81,9 @@ func TestTellOriginOnlyUsesAnEligibleParty(t *testing.T) {
 }
 
 func TestQuestionInputIncludesOutsideAndNobodyAndWaitsFiveSeconds(t *testing.T) {
-	a, b := &Member{Name: "a"}, &Member{Name: "b"}
-	input := (questionReader{&question{candidates: []Party{a.Party(), b.Party()}}}).Input()
-	if want := []Party{a.Party(), b.Party(), FromOutside(Human), NoOne()}; !slices.Equal(input.Choices, want) || input.Wait != 5*time.Second {
+	r := newRing()
+	input := r.askDev().Input()
+	if want := []Party{r.lead.Party(), r.spec.Party(), FromOutside(Human), NoOne()}; !slices.Equal(input.Choices, want) || input.Wait != 5*time.Second {
 		t.Fatalf("question input = %+v", input)
 	}
 }

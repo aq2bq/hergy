@@ -63,13 +63,20 @@ func TestRexRepromptShowsCurrentRelationsWithoutChangingReceiptOrDrift(t *testin
 		}
 	}
 	sent := reprompt("lead")
-	if !strings.HasSuffix(sent, baseline) || !strings.Contains(sent, "hergy tell @studio") ||
+	if !strings.Contains(sent, "hergy tell @studio") ||
 		!strings.Contains(sent, "hergy tell @design") || strings.Contains(sent, "hergy tell @audit") {
 		t.Fatalf("reprompt did not preserve the original body and add the parent and pair: %s", sent)
 	}
-	if got := reprompt("builder"); got != child.ReceiptsByName()["demo-builder"].Prompt {
-		t.Fatal("relation preamble changed a member without an edge to the human")
+	assertParentContact(t, sent, true)
+	assertParentContact(t, reprompt("builder"), false)
+	mustRun(t, "refresh", "lead", "--team", "demo")
+	var refreshed struct {
+		Text string `json:"Text"`
 	}
+	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &refreshed); err != nil {
+		t.Fatal(err)
+	}
+	assertParentContact(t, refreshed.Text, true)
 	if got := teamState(t, "demo").ReceiptsByName()[member.Name].Prompt; got != member.Prompt {
 		t.Fatal("relation preamble changed the prompt receipt")
 	}
@@ -110,6 +117,13 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 			t.Fatal("child lead was not placed in a reserved launch")
 		}
 		assertRexIdentityPrompt(t, root, attempt.BlockID, "hergy tell @studio")
+		var prompt struct {
+			Text string `json:"Text"`
+		}
+		if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &prompt); err != nil {
+			t.Fatal(err)
+		}
+		assertParentContact(t, prompt.Text, true)
 		t.Setenv("REX_BLOCK", attempt.BlockID)
 		out := mustRun(t, "tell", "@studio", "Startup result")
 		if !strings.Contains(out, "Queued for @studio") {
@@ -120,6 +134,9 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 	launch := StartPlan{Resolved: resolved, Workspace: WorkspaceInfo{ID: teststate.SecondLaunchSession}, parent: parent}
 	if err := bootHere(t.Context(), in, &Plan{Resolved: resolved}, launch, start); err != nil || !sent {
 		t.Fatalf("startup tell ran=%t, startup error=%v", sent, err)
+	}
+	if out := mustRun(t, "apply", "--team", "demo", "--dry"); !strings.Contains(out, "no change to apply") {
+		t.Fatalf("apply immediately after boot with a parent = %q", out)
 	}
 }
 
@@ -193,5 +210,45 @@ func TestRexUnreadableRelationsKeepSingleTeamCommandsWorking(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestUpDryShowsParentContact(t *testing.T) {
+	newFixture(t)
+	mustRun(t, "new", "demo")
+	out := mustRun(t, "up", "demo", "--parent", "studio", "--dry", "--json")
+	var plan struct {
+		Members []struct {
+			Name   string `json:"name"`
+			Prompt string `json:"prompt"`
+		} `json:"members"`
+	}
+	if err := json.Unmarshal([]byte(out), &plan); err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Members) != 2 {
+		t.Fatalf("dry plan members: %v", plan.Members)
+	}
+	for _, member := range plan.Members {
+		assertParentContact(t, member.Prompt, member.Name == "demo-lead")
+	}
+}
+
+func assertParentContact(t *testing.T, prompt string, hasHumanEdge bool) {
+	t.Helper()
+	_, contact, ok := strings.Cut(prompt, "## Contact\n")
+	if !ok {
+		t.Fatalf("missing contact section: %s", prompt)
+	}
+	contact, turns, _ := strings.Cut(contact, "## Who you hand the turn to\n")
+	if strings.Contains(contact, "Text for the person:") || strings.Contains(contact, `"human" or "nobody"`) {
+		t.Errorf("contact offered the local human: %s", contact)
+	}
+	if hasHumanEdge {
+		if !strings.Contains(contact, `hergy tell @studio "<text>"`) || !strings.Contains(turns, "- @studio") {
+			t.Errorf("missing parent in contact or turns: %s", prompt)
+		}
+	} else if strings.Contains(contact, "hergy tell @studio") {
+		t.Errorf("contact offered the parent without the template edge: %s", contact)
 	}
 }

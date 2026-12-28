@@ -31,7 +31,10 @@ hergy transcript audit
 hergy down audit
 ```
 
-Use `hergy tell @studio "<message>"` to hand work back to the parent.
+Use `hergy tell @studio "<message>"` to hand work back to the parent, the
+child’s default outside destination. Use `hergy tell human` in a child with a
+parent only to reply to a person who started the conversation directly in a
+member’s pane.
 A linked team address goes to its entry member. Add a member name, as in
 `@studio/writer`, to send to that member. Run `hergy tell` from your own pane
 so hergy can identify the sender.

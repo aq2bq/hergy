@@ -200,7 +200,8 @@ type Instance struct {
 	handoffs       []*handoff
 	turnsLog       []turnLogEntry
 	hookReplies    map[hookKey]HookReplyDestination
-	teamCandidates map[staffing.MemberRef][]Party
+	teamCandidates map[staffing.MemberRef]TeamCandidates
+	hasParent      bool
 }
 
 // NewInstance creates an empty turn-taking model for a launch.
@@ -427,9 +428,14 @@ func (m *Member) forgetDepartedParties(keep func(Party) bool) {
 	}
 }
 
-// SetTeamCandidates supplies the permitted parent and pair choices for this reading.
-func (t *Instance) SetTeamCandidates(choices map[staffing.MemberRef][]Party) {
-	t.teamCandidates = choices
+// TeamCandidates are the cross-team exits of a member with a human edge.
+type TeamCandidates struct {
+	Parent, Pair Party
+}
+
+// SetTeamCandidates supplies the allowed team choices and whether the launch has a parent.
+func (t *Instance) SetTeamCandidates(choices map[staffing.MemberRef]TeamCandidates, hasParent bool) {
+	t.teamCandidates, t.hasParent = choices, hasParent
 }
 
 // Candidates lists eligible destinations for a handoff question.
@@ -449,8 +455,9 @@ func (t *Instance) Candidates(member *Member, waiting []Party) []Party {
 	if member.hire != nil {
 		add(member.hire.From)
 	}
-	for _, party := range t.teamCandidates[member.ref] {
-		if !slices.ContainsFunc(out, func(current Party) bool { return current.address == party.address }) {
+	teams := t.teamCandidates[member.ref]
+	for _, party := range [...]Party{teams.Parent, teams.Pair} {
+		if party.teamParty() && !slices.ContainsFunc(out, func(current Party) bool { return current.address == party.address }) {
 			out = append(out, party)
 		}
 	}

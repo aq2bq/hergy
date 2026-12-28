@@ -81,7 +81,10 @@ hergy down audit
 
 The child gets a separate Rex session. Use `--session` to choose its label. The
 parent-child relation is set up before the first member prompt, so a child member
-can send work back with `hergy tell @studio "<message>"`.
+can hand work back with `hergy tell @studio "<message>"`. The parent is the
+child's default outside destination. `hergy tell human` is accepted in a child
+with a parent only while replying to a conversation started by direct input
+in a member's pane.
 
 Use `hergy link audit --parent studio` to link running instances, or
 `hergy link audit --pair design` to connect peers. `hergy tell @audit` reaches

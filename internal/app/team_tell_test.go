@@ -174,7 +174,7 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 	if _, err := w.watch.Prepare(studio.Generation(), studio.Name().String(), studio.Staffing().Participations(), time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	candidates := func() ([]turntaking.Party, map[staffing.Run]error) {
+	candidates := func() (turntaking.TeamCandidates, map[staffing.Run]error) {
 		t.Helper()
 		relations, err := relay.store.Relations()
 		if err != nil {
@@ -199,7 +199,7 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 
 	writeFile(t, templatePath, "broken: [")
 	choices, failures := candidates()
-	if len(failures) != 1 || len(choices) != 1 || choices[0].Label() != "@audit" {
+	if len(failures) != 1 || choices.Parent != (turntaking.Party{}) || choices.Pair.Label() != "@audit" {
 		t.Fatalf("partial choices = %v, failures = %v", choices, failures)
 	}
 	apply(false)
@@ -226,7 +226,7 @@ func TestTeamCandidatesKeepReadableCounterpartsAndReportFailuresOnce(t *testing.
 
 	writeFile(t, templatePath, template)
 	choices, failures = candidates()
-	if len(failures) != 0 || len(choices) != 2 || choices[0].Label() != "@design" || choices[1].Label() != "@audit" {
+	if len(failures) != 0 || choices.Parent.Label() != "@design" || choices.Pair.Label() != "@audit" {
 		t.Fatalf("recovered choices = %v, failures = %v", choices, failures)
 	}
 	apply(false)

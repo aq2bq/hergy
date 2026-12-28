@@ -1253,13 +1253,14 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 	if l.prompt.Command == "" {
 		return errors.New("launcher: prompt submission requires a recording command")
 	}
-	if l.prompt.Preamble != nil {
-		preamble += l.prompt.Preamble(member)
+	body := i18n.AgentText(member.Prompt)
+	if l.prompt.Render != nil {
+		body = l.prompt.Render(member)
 	}
 	label := member.Name.String()
 	l.stage(progress.Step{Stage: progress.SubmittingPrompt, Member: label})
 	l.promptProgress(label, operation, staffing.ReceiptPending)
-	submission, err := l.terminal.SubmitMemberPrompt(target, l.prompt.inputOf(member, operation), preamble, l.prompt.Now)
+	submission, err := l.terminal.SubmitMemberPrompt(target, l.prompt.inputOf(member, operation), preamble+body, l.prompt.Now)
 	if submission.SaveErr != nil {
 		l.prompt.SaveFailed(submission.SaveErr)
 	}

@@ -32,7 +32,7 @@ func (r *Rex) ConfirmPrompt(target name.Target, text i18n.AgentText) error {
 }
 
 // SubmitMemberPrompt sends a startup or resend prompt and reports its result to Staffing.
-func (r *Rex) SubmitMemberPrompt(target name.Target, input staffing.PromptInput, preamble i18n.AgentText, now func() time.Time) (staffingrex.PromptSubmission, error) {
+func (r *Rex) SubmitMemberPrompt(target name.Target, input staffing.PromptInput, text i18n.AgentText, now func() time.Time) (staffingrex.PromptSubmission, error) {
 	view, run, err := r.observation()
 	if err != nil {
 		return staffingrex.PromptSubmission{Result: receiptResult(err)}, err
@@ -47,7 +47,7 @@ func (r *Rex) SubmitMemberPrompt(target name.Target, input staffing.PromptInput,
 	}
 	input.Agent = agent.Ref
 	err = r.submitPrompt(a, rexclient.PromptInput{
-		Text: string(preamble) + input.Body, TimeoutMS: staffing.PromptConfirmationMS, Wait: true,
+		Text: string(text), TimeoutMS: staffing.PromptConfirmationMS, Wait: true,
 	})
 	submission := staffingrex.PromptSubmission{Result: receiptResult(err)}
 	if submission.Result != "" {

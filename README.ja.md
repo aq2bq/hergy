@@ -81,7 +81,9 @@ hergy down audit
 
 子は別の Rex セッションで動きます。`--session` でセッション名を指定できます。
 最初のプロンプトが届く時点で、親子関係はすでに設定されています。子のメンバーは
-`hergy tell @studio "<メッセージ>"` で親にターンを渡せます。
+`hergy tell @studio "<メッセージ>"` で親にターンを渡します。子がチーム外へ
+ターンを渡すときの既定の宛先は親です。親がいる子で `hergy tell human` を
+使えるのは、人間がメンバーのペインで直接始めた対話に返事をするときだけです。
 
 起動済みのチームインスタンスは `hergy link audit --parent studio` で親子につなげます。
 対等につなぐには `hergy link audit --pair design` を使います。`hergy tell @audit` は
