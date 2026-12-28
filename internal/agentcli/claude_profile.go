@@ -34,7 +34,7 @@ func claudeSettingsArg(args []string) (index, size int, value string) {
 	return 0, 0, ""
 }
 
-func readClaudeProfile(args []string, env map[string]string) LegacyProfileSettings {
+func readClaudeProfile(_ agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {
 	result := readModelArgs(args, env, claudeModelFlags)
 	index, size, value := claudeSettingsArg(result.Args)
 	if size == 0 {

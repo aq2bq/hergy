@@ -59,7 +59,7 @@ func p2DocOf(entry profilecheck.Entry) p2Draft {
 	for _, pair := range entry.Env {
 		env[pair.Key] = pair.Value
 	}
-	legacy := driver.ReadProfileSettings(entry.Args, env)
+	legacy := driver.ReadProfileSettings(entry.ModelSettings, entry.Args, env)
 	if slices.Equal(entry.Args, legacy.Args) && maps.Equal(env, legacy.Env) {
 		return doc
 	}

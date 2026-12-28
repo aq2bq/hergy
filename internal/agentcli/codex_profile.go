@@ -22,7 +22,7 @@ var codexProfile = profileSettings{
 	check:   checkCodexProfile,
 }
 
-func readCodexProfile(args []string, env map[string]string) LegacyProfileSettings {
+func readCodexProfile(_ agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {
 	result := LegacyProfileSettings{Env: env}
 	var tier, feature agentmodel.Fast
 	var tierArgs, featureArgs [][2]int

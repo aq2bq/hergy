@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/profileyaml"
@@ -43,9 +43,13 @@ type readmeExample struct {
 	text string
 }
 
+type readmeSection struct {
+	heading  string
+	commands map[string]bool
+}
+
 type readme struct {
-	headings []string
-	commands map[string]struct{}
+	sections []readmeSection
 	examples []readmeExample
 }
 
@@ -63,25 +67,26 @@ func readREADME(t *testing.T, path string) readme {
 		t.Fatal(err)
 	}
 
-	doc := readme{commands: map[string]struct{}{}}
-	var heading, fence, language string
+	doc := readme{sections: []readmeSection{{heading: "Before the first ## heading"}}}
+	var fence, language string
 	var firstLine int
 	var body strings.Builder
 	for i, line := range strings.Split(string(raw), "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		marker := readmeFence.FindStringSubmatch(line)
+		section := &doc.sections[len(doc.sections)-1]
 		switch {
 		case fence != "":
 			if len(marker) == 0 || !strings.HasPrefix(marker[1], fence) || strings.TrimSpace(marker[2]) != "" {
 				body.WriteString(line + "\n")
 				continue
 			}
-			if heading != readmeRoadmap {
+			if section.heading != readmeRoadmap {
 				switch language {
 				case "yaml", "yml":
-					if heading == readmeTeam || heading == readmeProfiles {
+					if section.heading == readmeTeam || section.heading == readmeProfiles {
 						file := "team.yaml"
-						if heading == readmeProfiles {
+						if section.heading == readmeProfiles {
 							file = "profiles.yaml"
 						}
 						doc.examples = append(doc.examples, readmeExample{file, firstLine, body.String()})
@@ -89,7 +94,7 @@ func readREADME(t *testing.T, path string) readme {
 				case "sh", "bash", "zsh", "shell", "console":
 					for line := range strings.SplitSeq(body.String(), "\n") {
 						if !strings.HasPrefix(strings.TrimSpace(line), "#") {
-							doc.addCommands(line)
+							section.addCommands(line)
 						}
 					}
 				}
@@ -105,17 +110,16 @@ func readREADME(t *testing.T, path string) readme {
 			}
 		default:
 			if title := readmeMainHeading.FindStringSubmatch(line); title != nil {
-				heading = title[1]
+				heading := title[1]
 				if translated, ok := readmeHeadings[heading]; ok {
 					heading = translated
 				}
-				if heading != readmeRoadmap {
-					doc.headings = append(doc.headings, heading)
-				}
+				doc.sections = append(doc.sections, readmeSection{heading: heading})
+				section = &doc.sections[len(doc.sections)-1]
 			}
-			if heading != readmeRoadmap {
+			if section.heading != readmeRoadmap {
 				for _, span := range readmeInlineCode.FindAllStringSubmatch(line, -1) {
-					doc.addCommands(span[1])
+					section.addCommands(span[1])
 				}
 			}
 		}
@@ -123,23 +127,52 @@ func readREADME(t *testing.T, path string) readme {
 	if fence != "" {
 		t.Fatalf("%s:%d: unclosed code fence", path, firstLine-1)
 	}
+	doc.sections = slices.DeleteFunc(doc.sections, func(section readmeSection) bool {
+		return section.heading == readmeRoadmap
+	})
 	return doc
 }
 
-func (doc readme) addCommands(text string) {
+func (section *readmeSection) addCommands(text string) {
 	for _, match := range readmeCommand.FindAllStringSubmatch(text, -1) {
-		doc.commands[match[1]] = struct{}{}
+		if section.commands == nil {
+			section.commands = map[string]bool{}
+		}
+		section.commands[match[1]] = true
 	}
+}
+
+func commandsOnlyIn(section, other readmeSection) []string {
+	var commands []string
+	for command := range section.commands {
+		if !other.commands[command] {
+			commands = append(commands, command)
+		}
+	}
+	slices.Sort(commands)
+	return commands
+}
+
+func (doc readme) headings() []string {
+	headings := make([]string, 0, len(doc.sections))
+	for _, section := range doc.sections {
+		headings = append(headings, section.heading)
+	}
+	return headings
 }
 
 func TestREADMEHeadingsAndCommandsStayInSync(t *testing.T) {
 	en, ja := readREADME(t, "README.md"), readREADME(t, "README.ja.md")
-	if !slices.Equal(en.headings, ja.headings) {
-		t.Errorf("## headings out of sync\nREADME.md:    %q\nREADME.ja.md: %q", en.headings, ja.headings)
+	enHeadings, jaHeadings := en.headings(), ja.headings()
+	if !slices.Equal(enHeadings, jaHeadings) {
+		t.Fatalf("## headings out of sync\nREADME.md:    %q\nREADME.ja.md: %q", enHeadings, jaHeadings)
 	}
-	enCommands, jaCommands := slices.Sorted(maps.Keys(en.commands)), slices.Sorted(maps.Keys(ja.commands))
-	if !slices.Equal(enCommands, jaCommands) {
-		t.Errorf("hergy commands out of sync\nREADME.md:    %v\nREADME.ja.md: %v", enCommands, jaCommands)
+	for i, section := range en.sections {
+		onlyEn := commandsOnlyIn(section, ja.sections[i])
+		onlyJa := commandsOnlyIn(ja.sections[i], section)
+		if len(onlyEn) > 0 || len(onlyJa) > 0 {
+			t.Errorf("hergy commands out of sync in %q\nOnly in README.md:    %v\nOnly in README.ja.md: %v", section.heading, onlyEn, onlyJa)
+		}
 	}
 }
 
@@ -218,26 +251,18 @@ func checkREADMEProfiles(t *testing.T, label, text string) {
 	if len(profiles) == 0 {
 		t.Errorf("%s: missing profile entries", label)
 	}
-	rules := agentcli.ProfileRules{}
 	for _, name := range slices.Sorted(maps.Keys(profiles)) {
 		profile := profiles[name]
-		for _, problem := range rules.Problems(profile.Kind, profile.ModelSettings, profile.Args, profile.Env) {
+		driver := agentcli.Lookup(agentkind.FromProfile(profile.Kind))
+		for _, problem := range driver.ProfileSettingsProblems(profile.ModelSettings, profile.Args, profile.Env) {
 			t.Errorf("%s: profiles.%s.%s: %s", label, name, problem.Field, i18n.Tf(problem.Key, problem.Args...))
 		}
-		for _, arg := range profile.Args {
-			flag, _, _ := strings.Cut(arg, "=")
-			switch flag {
-			case "--model", "--effort", "--fast":
-				t.Errorf("%s: profiles.%s: use a dedicated key instead of %s", label, name, flag)
-			}
+		if driver.ReadProfileSettings(profile.ModelSettings, profile.Args, profile.Env).HasOptions {
+			t.Errorf("%s: profiles.%s: use the dedicated model, effort or fast key for settings in args or env", label, name)
 		}
-		if raw := profile.Env[agentcli.EnvConfigContent]; strings.TrimSpace(raw) != "" {
-			var config map[string]json.RawMessage
-			if err := json.Unmarshal([]byte(raw), &config); err != nil {
-				t.Errorf("%s: profiles.%s.%s: %v", label, name, agentcli.EnvConfigContent, err)
-			}
-			if _, ok := config["model"]; ok {
-				t.Errorf("%s: profiles.%s: use the model key instead of %s", label, name, agentcli.EnvConfigContent)
+		for _, arg := range profile.Args {
+			if flag, _, _ := strings.Cut(arg, "="); flag == "--fast" {
+				t.Errorf("%s: profiles.%s: use the fast key instead of --fast", label, name)
 			}
 		}
 	}

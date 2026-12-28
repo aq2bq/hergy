@@ -13,7 +13,7 @@ var agyProfile = profileSettings{
 	choices: ProfileChoices{Efforts: agyEfforts},
 	catalog: modelCatalog{command: []string{"agy", "models"}, parse: agyModelChoices},
 	fields:  ProfileFields{Model: true, Effort: true},
-	read: func(args []string, env map[string]string) LegacyProfileSettings {
+	read: func(_ agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {
 		return readModelArgs(args, env, agyModelFlags)
 	},
 	expand: func(settings agentmodel.Settings, args []string, env map[string]string) ([]string, map[string]string, error) {

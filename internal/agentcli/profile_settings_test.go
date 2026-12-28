@@ -40,7 +40,7 @@ func TestProfileSettingsRoundTrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			legacy := driver.ReadProfileSettings(args, env)
+			legacy := driver.ReadProfileSettings(tt.settings, args, env)
 			if legacy.Settings != tt.settings || !slices.Equal(legacy.Args, tt.args) || !maps.Equal(legacy.Env, tt.env) {
 				t.Errorf("read %+v, want settings %+v, args %q, env %q", legacy, tt.settings, tt.args, tt.env)
 			}
@@ -127,7 +127,7 @@ func TestLegacySettingsThatWouldChangeTheRequestStayInCLIOptions(t *testing.T) {
 	for _, tt := range cases {
 		t.Run(tt.kind+"/"+strings.Join(tt.args, " "), func(t *testing.T) {
 			driver := Lookup(agentkind.FromProfile(tt.kind))
-			read := driver.ReadProfileSettings(tt.args, tt.env)
+			read := driver.ReadProfileSettings(agentmodel.Settings{}, tt.args, tt.env)
 			if read.Settings != (agentmodel.Settings{}) || !slices.Equal(read.Args, tt.args) || !maps.Equal(read.Env, tt.env) {
 				t.Fatalf("unexpected migration: %+v", read)
 			}
@@ -191,9 +191,53 @@ func TestEmptyLegacyOptionsStillConflictWithDedicatedSettings(t *testing.T) {
 			if _, _, err := driver.ExpandProfileSettings(tt.settings, tt.args, tt.env); err == nil {
 				t.Error("expansion accepted a conflicting option")
 			}
-			read := driver.ReadProfileSettings(tt.args, tt.env)
+			read := driver.ReadProfileSettings(tt.settings, tt.args, tt.env)
 			if !slices.Equal(read.Args, tt.args) || !maps.Equal(read.Env, tt.env) {
 				t.Errorf("legacy inputs = %q %v, want %q %v", read.Args, read.Env, tt.args, tt.env)
+			}
+		})
+	}
+}
+
+func TestReadProfileSettingsFindsLegacyOptions(t *testing.T) {
+	tests := []struct {
+		name   string
+		kind   string
+		values agentmodel.Settings
+		args   []string
+		env    map[string]string
+		want   bool
+	}{
+		{name: "Codex short model", kind: "codex", args: []string{"-m", "example"}, want: true},
+		{name: "Codex effort override", kind: "codex", args: []string{"-c", "model_reasoning_effort=high"}, want: true},
+		{name: "Codex fast override", kind: "codex", args: []string{"-c", "service_tier=fast", "--enable", "fast_mode"}, want: true},
+		{name: "Codex tier without feature", kind: "codex", args: []string{"-c", "service_tier=fast"}},
+		{name: "Claude effort flag", kind: "claude", args: []string{"--effort=high"}, want: true},
+		{name: "Claude inline fast off", kind: "claude", args: []string{"--settings", `{"fastMode":false}`}, want: true},
+		{name: "Claude positional text", kind: "claude", args: []string{"--", "--model"}},
+		{name: "OpenCode model flag", kind: "opencode", args: []string{"--model=example/model"}, want: true},
+		{
+			name: "OpenCode inline model", kind: "opencode",
+			env: map[string]string{EnvConfigContent: `{"model":"example/model"}`}, want: true,
+		},
+		{
+			name: "OpenCode inline effort for dedicated model", kind: "opencode",
+			values: agentmodel.Settings{Model: "example/model"},
+			env:    map[string]string{EnvConfigContent: `{"providers":{"example":{"models":{"model":{"settings":{"reasoningEffort":"high"}}}}}}`},
+			want:   true,
+		},
+		{
+			name: "OpenCode unrelated extras", kind: "opencode",
+			values: agentmodel.Settings{Model: "example/model", Effort: "high"},
+			args:   []string{"--standalone"},
+			env:    map[string]string{EnvConfigContent: `{"theme":"dark"}`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			driver := Lookup(agentkind.FromProfile(tt.kind))
+			if got := driver.ReadProfileSettings(tt.values, tt.args, tt.env).HasOptions; got != tt.want {
+				t.Errorf("ReadProfileSettings().HasOptions = %t, want %t", got, tt.want)
 			}
 		})
 	}

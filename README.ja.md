@@ -82,7 +82,7 @@ hergy down audit
 対等につなぐには `hergy link audit --pair design` を使います。`hergy tell @audit` は
 `audit` の `turns:` で最初の `human -> member` に書かれたメンバーに届きます。
 宛先のメンバーを指定するには `hergy tell @audit/writer "<メッセージ>"` を使います。
-親子関係を解除するには `hergy unlink audit studio` を使います。
+関係を解除するには `hergy unlink audit studio` を使います。
 
 送信元のエージェントが全員待機中なら、`hergy status` とアクティビティに、
 ターンを持つ相手チームと返事を待っている時間が表示されます。
