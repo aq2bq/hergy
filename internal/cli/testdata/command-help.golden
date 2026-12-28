@@ -28,14 +28,14 @@ Usage: hergy <command> [options]
   serve                                Open the web UI in a browser
   projects add <directory>             List a project in config.yaml, so hergy serve shows it
   version                              Show the version
-  cheat                                Show the cheatsheet
+  cheat                                Show the cheatsheet in English
 
 Common options
   --dry                                Show what would happen, and do nothing
   --as <team>                          Run the same team template under another team instance name (up only)
   --team <team>                        The team instance for apply, refresh, reprompt, hire, focus, nudge, stop and tell
   -C <dir>                             Use this directory as the project
-  --lang en|ja                         Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja                         Set the language for text sent to agents and starter files from hergy new (default en). CLI output is always in English.
   --port <port>                        The port hergy serve listens on (default 8787)
 
 Where team templates live
@@ -68,8 +68,8 @@ Options
   --json                       With --dry, print the plan as JSON (--dry is required)
   --timeout <ms>               Startup timeout in milliseconds, 3001..300000 (default 30000)
   -C, --dir <dir>              The project root to resolve against
-  --lang en|ja                 Language of the text handed to agents and of the starter files
-                               (default en)
+  --lang en|ja                 Set the language for text sent to agents and starter files from
+                               hergy new (default en). CLI output is always in English.
   -h, --help                   Show this text
 
 == hergy down --help ==
@@ -84,7 +84,8 @@ Options
   --dry            Print what would close and close nothing
   --json           With --dry, print the plan as JSON (--dry is required)
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy status --help ==
@@ -98,7 +99,8 @@ Arguments
 Options
   --json           Print the rows as JSON (state and unchanged_minutes) instead of text
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy link --help ==
@@ -112,7 +114,8 @@ Arguments
 Options
   --parent <team>  Make this team instance the parent of <team>
   --pair <team>    Make this team instance the pair of <team>
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy unlink --help ==
@@ -125,7 +128,8 @@ Arguments
   <other-team>  The other team instance name
 
 Options
-  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja  Set the language for text sent to agents and starter files from hergy new (default
+                en). CLI output is always in English.
   -h, --help    Show this text
 
 == hergy transcript --help ==
@@ -139,7 +143,8 @@ Arguments
 Options
   --run <number>  The team instance's run number (default: the latest run)
   --json          Print the records and unreadable sessions as JSON
-  --lang en|ja    Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja    Set the language for text sent to agents and starter files from hergy new
+                  (default en). CLI output is always in English.
   -h, --help      Show this text
 
 == hergy refresh --help ==
@@ -157,7 +162,8 @@ Options
   --json           With --dry, print the plan as JSON (--dry is required)
   --timeout <ms>   Startup timeout in milliseconds, 3001..300000 (default 30000)
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy reprompt --help ==
@@ -174,7 +180,8 @@ Options
   --dry            Print what would be sent and send nothing
   --json           With --dry, print the plan as JSON (--dry is required)
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy apply --help ==
@@ -192,7 +199,8 @@ Options
   --json           With --dry, print the plan as JSON (--dry is required)
   --timeout <ms>   Startup timeout in milliseconds, 3001..300000 (default 30000)
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy focus --help ==
@@ -206,7 +214,8 @@ Arguments
 Options
   --team <team>    The team instance to act on, by team instance name.
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy nudge --help ==
@@ -222,7 +231,8 @@ Options
   --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would be sent and send nothing
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy stop --help ==
@@ -237,7 +247,8 @@ Options
   --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would stop and change nothing
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy tell --help ==
@@ -255,7 +266,8 @@ Options
   --team <team>    The team instance to act on, by team instance name.
   --dry            Print what would be sent and send nothing
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy hire --help ==
@@ -275,7 +287,8 @@ Options
   --dry                Print the plan and start nothing
   --json               With --dry, print the plan as JSON (--dry is required)
   -C, --dir <dir>      The project root to resolve against
-  --lang en|ja         Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja         Set the language for text sent to agents and starter files from hergy new
+                       (default en). CLI output is always in English.
   -h, --help           Show this text
 
 == hergy turns --help ==
@@ -289,7 +302,8 @@ Arguments
 Options
   --log            Print the watcher's log (each line with its time) and stop
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy turn-done --help ==
@@ -303,7 +317,8 @@ Arguments
   [payload]     Codex's JSON (left out: read from stdin)
 
 Options
-  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja  Set the language for text sent to agents and starter files from hergy new (default
+                en). CLI output is always in English.
   -h, --help    Show this text
 
 == hergy install --help ==
@@ -316,7 +331,8 @@ Arguments
 
 Options
   --dry         Show which files would be written
-  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja  Set the language for text sent to agents and starter files from hergy new (default
+                en). CLI output is always in English.
   -h, --help    Show this text
 
 == hergy ls --help ==
@@ -326,7 +342,8 @@ Usage: hergy ls [options]
 
 Options
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy show --help ==
@@ -339,7 +356,8 @@ Arguments
 
 Options
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy new --help ==
@@ -352,7 +370,8 @@ Arguments
 
 Options
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy migrate --help ==
@@ -364,7 +383,8 @@ Options
   --dry            Inspect every conversion without writing
   --global         Convert global settings instead of the project
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy validate --help ==
@@ -374,7 +394,8 @@ Usage: hergy validate [options]
 
 Options
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy serve --help ==
@@ -386,7 +407,8 @@ Options
   --port <port>    The port to listen on (default 8787; 0 lets the operating system pick a free one)
   --no-open        Print the URL and open no browser
   -C, --dir <dir>  The project root to resolve against
-  --lang en|ja     Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja     Set the language for text sent to agents and starter files from hergy new
+                   (default en). CLI output is always in English.
   -h, --help       Show this text
 
 == hergy projects --help ==
@@ -398,21 +420,27 @@ Arguments
   <directory>   A directory of the project (. is where you are)
 
 Options
-  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  --lang en|ja  Set the language for text sent to agents and starter files from hergy new (default
+                en). CLI output is always in English.
   -h, --help    Show this text
 
 == hergy cheat --help ==
-hergy cheat - Show the cheatsheet
+hergy cheat - Show the cheatsheet in English
 
 Usage: hergy cheat [options]
 
 Options
-  --ai          Print it for an agent (always English)
-  --lang en|ja  Language of the text handed to agents and of the starter files (default en)
+  --ai          Show the command reference for an agent
+  --lang en|ja  Set the language for text sent to agents and starter files from hergy new (default
+                en). CLI output is always in English.
   -h, --help    Show this text
 
 == hergy cheat ==
 hergy cheat
+
+CLI output, including this cheatsheet and --help, is always in English.
+--lang and lang in config.yaml set the language for text sent to agents
+and starter files from hergy new.
 
 First steps
   hergy new myteam
@@ -470,7 +498,7 @@ hergy projects add <directory>
 hergy version
     Show the version
 hergy cheat [--ai]
-    Show the cheatsheet
+    Show the cheatsheet in English
 
 == hergy cheat --ai ==
 hergy cheat --ai
@@ -526,4 +554,4 @@ hergy cheat --ai
   hergy version
       Show the version
   hergy cheat [--ai]
-      Show the cheatsheet
+      Show the cheatsheet in English
