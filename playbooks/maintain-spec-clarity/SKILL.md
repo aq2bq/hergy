@@ -24,9 +24,9 @@ description: >-
 
 ## 手順
 
-1. **用語と概念を決める。** 新しい概念、状態、操作を既存の用語で表せるかを [terms.go](../../internal/words/terms.go) と [catalog.go](../../internal/words/catalog.go) で確かめる。新語が要るなら英語名、日本語名、Meaning を登録し、誤解を招く言い換えがあれば禁止語に加える。表示名を変えても wire 名を維持する（`d-ab45`）。人が読む CLI 文言は英語で書き、言語設定の対象はエージェントに渡す文と `hergy new` のひな形に限る（`d-8e53`）。
+1. **用語と概念を決める。** 新しい概念、状態、操作を既存の用語で表せるかを [terms.go](../../internal/words/terms.go) と [catalog.go](../../internal/words/catalog.go) で確かめる。新語が要るなら英語名、日本語名、Meaning を登録し、誤解を招く言い換えがあれば禁止語に加える。表示名を変えても wire 名を維持する（`d-ab45`）。CLI の出力と `hergy serve` API の人向け文言は英語で書き、言語設定の対象はエージェントに渡す文と `hergy new` のひな形に限る（`d-8e53`）。
    失敗例は、`cheat --ai` の説明だけに「常に英語」と書き、通常の `cheat` が多言語に対応しているように見せること。
 2. **責務の帰属と投影元を決める。** 新しいパッケージや責務を、ドメインモデルが何を所有するかで Settings、Staffing、Recovery、Turn-taking、または補助レイヤーに割り当てる。判断を [layers.go](../../internal/archspec/layers.go) に反映する。状態型、不変条件、ドライバー制約を追加したら、[仕様の生成処理](../../tools/check/specification.go)が正本を読むようにする。状態表の対象が増える場合は [AST の読み取り](../../tools/check/specification_source.go)と[状態の網羅検査](../../tools/check/specification_test.go)にも組み込む。
 3. **入口の説明を実装と照らす。** [README.md](../../README.md)、[README.ja.md](../../README.ja.md)、[cheat の文言](../../internal/words/catalog.go)を読み、日英で操作の対象や条件が同じかを確かめる。たとえば、親子とペアの両方を解除できる操作を片方に限って説明していないかを見る。初めて使う人の作業の流れが変わるなら README を直し、一覧や制約は[生成仕様書](../../docs/specification.md)に反映する。[hergy スキル](../../skills/hergy/SKILL.md)は、エージェントの判断指針が変わるときに更新する。
-4. **gy 台帳を整える。** 読み書きの対象は `product` スコープに限る。`common` は凍結済み（`d-fbc8`）。作業前後に `gy handover --scope product` を読み、未接続の決定、本文のない受け入れ基準、孤立した質問を増やしていないかを確かめる。新しい仕様判断は `gy decide --scope product` で記録し、`--scope-note` に適用範囲、`--serves` に対象の要求や受け入れ基準を指定する。既存決定の一部を変える場合は `--relate narrows <決定ID>`、全体を置き換える場合は `--relate supersedes <決定ID>` で結び、`--mark` に旧決定の該当箇所を指定する。受け入れ基準を新設するときは、観測できる合格条件を本文に書く。
+4. **gy 台帳を整える。** 読み書きの対象は `product` スコープに限る。`common` は凍結済み（`d-fbc8`）。作業前後に `gy handover --scope product` を読み、未接続の決定、本文のない受け入れ基準、孤立した質問を増やしていないかを確かめる。新しい仕様判断は `gy decide --scope product "<タイトル>" --scope-note "<適用範囲>" --serves "<対象ID>"` で記録する。`--serves` にはニーズ、要求、受け入れ基準のいずれかの ID を指定する。既存決定の一部を変える場合は `--relate narrows <決定ID>`、全体を置き換える場合は `--relate supersedes <決定ID>` で結び、`--mark` に旧決定の該当箇所を指定する。受け入れ基準を新設するときは、観測できる合格条件を本文に書く。
 5. **同期して検証へ渡す。** 正本を変えたら `go run ./tools/check words -write` で生成物を同期する。用語、責務、入口、台帳で行った判断と未解決点を添え、[変更の検証](../verify-a-change/SKILL.md)へ引き渡す。

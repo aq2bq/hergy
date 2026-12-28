@@ -88,6 +88,8 @@ func checkPlaybook(root, path string) error {
 			raw = node.Destination
 		case *ast.Image:
 			raw = node.Destination
+		case *ast.RawHTML, *ast.HTMLBlock:
+			return ast.WalkStop, fmt.Errorf("raw HTML in playbook body. Use Markdown links and images or show examples as code")
 		default:
 			return ast.WalkContinue, nil
 		}
@@ -151,10 +153,14 @@ func TestPlaybookStructureRejectsBrokenMetadataAndLinks(t *testing.T) {
 		name, text, want string
 	}{
 		{"valid links", front + "[Document](../../docs/inside-link.md#inside)\n\n[Notes](../../docs/notes(v1).md)\n\n[ref]: ../../docs/target.md\n\nSee [ref].\n\n```md\n[Example](missing.md)\n```", ""},
+		{"HTML example in code", front + "```html\n<img src=\"missing.md\">\n```", ""},
 		{"missing frontmatter", "# Example", "missing YAML frontmatter"},
 		{"mismatched name", strings.Replace(front, "name: example", "name: other", 1), `name "other" does not match directory "example"`},
 		{"empty description", strings.Replace(front, "An example.", `"  "`, 1), "description is empty"},
 		{"missing relative file", front + "[Missing](../../docs/missing.md)", `relative link "../../docs/missing.md"`},
+		{"inline HTML link", front + `See <a href="../../../outside/target.md">Outside</a>.`, "raw HTML"},
+		{"inline HTML image", front + `See <img src="../../docs/missing.md">.`, "raw HTML"},
+		{"HTML block", front + "<div>\n<a href=\"../../../outside/target.md\">Outside</a>\n</div>\n", "raw HTML"},
 		{"missing multiline link", front + "[Missing](\n../../docs/missing.md\n)", `relative link "../../docs/missing.md"`},
 		{"missing reference link", front + "[Missing][guide]\n\n[guide]: ../../docs/missing.md", `relative link "../../docs/missing.md"`},
 		{"outside relative file", front + "[Outside](../../../outside/target.md)", "path leaves the repository"},

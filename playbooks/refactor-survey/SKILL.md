@@ -40,7 +40,7 @@ description: >
 
 ## nightly の比較
 
-10. nightly は実行しない。指定された成功 run と失敗 run を gh run view <run-id> で読む。
+10. nightly は実行しない。指定された成功 run と失敗 run を `gh run view <run-id>` で読む。
 11. head SHA、結論、killed、lived、not-covered、efficacy を比べて差分を書く。repository の efficacy 計算式を読み、not-covered が分母に入るかも書く。
 12. run の根拠が無い限り、regression を特定 commit のせいと断定しない。原因は未確認とする。
 
