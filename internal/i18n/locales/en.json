@@ -751,6 +751,7 @@
   "turns.asked": "%s stopped without handing on. %sAsking who it is for%s\n",
   "turns.waiting_for": "%s waits for the answer. ",
   "turns.question": "From hergy: you wrote and stopped without handing on with `hergy tell`. %sWho is what you wrote for? Text for the person is \"human\"; nothing to hand on is \"nobody\". Answer with one word only: %s",
+  "turns.question_member": "From hergy: you wrote and stopped without handing on with `hergy tell`. %sWho is what you wrote for? If you have nothing to hand on, answer \"nobody\". Give one answer: %s",
   "turns.question_parent": "From hergy: you wrote and stopped without handing on with `hergy tell`. %sWho is what you wrote for? To hand on to your parent, answer %s. If you have nothing to hand on, answer \"nobody\". Give one answer: %s",
   "turns.nobody": "nobody",
   "turns.log_missing": "team instance %s has no watcher log yet (%s)\n",

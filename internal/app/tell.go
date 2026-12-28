@@ -132,8 +132,7 @@ func checkHumanHandoff(run staffing.Run) error {
 	}
 	relations, err := store.Relations()
 	if err != nil {
-		// An unavailable relation snapshot cannot identify a parent.
-		return nil
+		return err
 	}
 	parent, ok := relations.ParentOf(run)
 	if !ok {

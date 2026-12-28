@@ -362,6 +362,7 @@ var localeMessages = map[string]Text{
 	"turns.waiting_for":          bilingual("%s waits for the answer. ", "%s が答えを待っています。"),
 	"turns.question":             bilingual("From hergy: you wrote and stopped without handing on with `hergy tell`. %sWho is what you wrote for? Text for the person is \"{{human}}\"; nothing to hand on is \"nobody\". Answer with one word only: %s", "hergy より: あなたは書いて止まりましたが、`hergy tell` で誰にも渡していません。%sいま書いた結果は誰に渡しますか。{{human}}に読んでほしい文なら「{{human}}」、渡すものが無ければ「誰にも」です。次の 1 語だけで答えてください: %s"),
 	"turns.question_parent":      bilingual("From hergy: you wrote and stopped without handing on with `hergy tell`. %sWho is what you wrote for? To hand on to your {{parent}}, answer %s. If you have nothing to hand on, answer \"nobody\". Give one answer: %s", "hergy より: あなたは書いて止まりましたが、`hergy tell` で誰にも渡していません。%sいま書いた結果を{{parent}}へ渡すなら「%s」、渡すものが無ければ「誰にも」です。次の候補から1つだけ答えてください: %s"),
+	"turns.question_member":      bilingual("From hergy: you wrote and stopped without handing on with `hergy tell`. %sWho is what you wrote for? If you have nothing to hand on, answer \"nobody\". Give one answer: %s", "hergy より: あなたは書いて止まりましたが、`hergy tell` で誰にも渡していません。%sいま書いた結果は誰に渡しますか。渡すものが無ければ「誰にも」です。次の候補から1つだけ答えてください: %s"),
 	"turns.nobody":               bilingual("nobody", "誰にも"),
 	"turns.log_missing":          english("{{team-instance}} %s has no watcher log yet (%s)\n"),
 	"turns.or":                   bilingual(" / ", "／"),

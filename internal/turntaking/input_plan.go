@@ -17,9 +17,10 @@ func (q *question) Input() QuestionInput {
 	member := q.turn.agent.member
 	parent := member.team.teamCandidates[member.ref].Parent
 	input := QuestionInput{Choices: q.Candidates(), Wait: 5 * time.Second}
-	if !parent.teamParty() || member.team.DirectHumanActive() {
+	switch {
+	case !member.team.hasParent || member.team.DirectHumanActive():
 		input.Choices = append(input.Choices, FromOutside(Human))
-	} else {
+	case parent.teamParty():
 		input.Parent = parent
 		if !slices.Contains(input.Choices, parent) {
 			input.Choices = append(input.Choices, parent)

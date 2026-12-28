@@ -95,6 +95,16 @@ func TestRexTellHumanRequiresDirectInputOnlyWithParent(t *testing.T) {
 			t.Errorf("tell after direct input dry=%t: exit %d, stderr %q", dry, code, stderr)
 		}
 	}
+	relationsPath := store.RelationsPath()
+	relations := readFile(t, relationsPath)
+	writeFile(t, relationsPath, "{")
+	for _, dry := range []bool{false, true} {
+		if _, stderr, code := tell("human", dry); code == 0 || !strings.Contains(stderr, "relations.json") {
+			t.Errorf("tell with corrupt relations dry=%t: exit %d, stderr %q", dry, code, stderr)
+		}
+	}
+	writeFile(t, relationsPath, relations)
+
 	notes, err := turnfile.TakeTells(turnfile.TellDir(dir, "demo"))
 	if err != nil || len(notes) != 1 || notes[0].To != "human" {
 		t.Fatalf("accepted human tell notes = %v, %v", notes, err)

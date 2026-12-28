@@ -201,6 +201,7 @@ type Instance struct {
 	turnsLog       []turnLogEntry
 	hookReplies    map[hookKey]HookReplyDestination
 	teamCandidates map[staffing.MemberRef]TeamCandidates
+	hasParent      bool
 }
 
 // NewInstance creates an empty turn-taking model for a launch.
@@ -432,9 +433,9 @@ type TeamCandidates struct {
 	Parent, Pair Party
 }
 
-// SetTeamCandidates supplies the permitted parent and pair choices for this reading.
-func (t *Instance) SetTeamCandidates(choices map[staffing.MemberRef]TeamCandidates) {
-	t.teamCandidates = choices
+// SetTeamCandidates supplies the allowed team choices and whether the launch has a parent.
+func (t *Instance) SetTeamCandidates(choices map[staffing.MemberRef]TeamCandidates, hasParent bool) {
+	t.teamCandidates, t.hasParent = choices, hasParent
 }
 
 // Candidates lists eligible destinations for a handoff question.

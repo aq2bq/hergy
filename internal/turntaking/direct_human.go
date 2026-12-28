@@ -6,7 +6,7 @@ import (
 )
 
 // DirectHumanActive reports whether direct input into a member's pane still
-// has the turn. A tell from an unregistered pane does not start that dialogue.
+// has the turn. A tell from outside the team instance ends that dialogue.
 func (t *Instance) DirectHumanActive() bool {
 	var lastOutsideTell time.Time
 	for _, entry := range slices.Backward(t.turnsLog) {
@@ -17,7 +17,8 @@ func (t *Instance) DirectHumanActive() bool {
 			if _, returned := fact.Resolution.(returnedToOutsideResolution); returned {
 				return false
 			}
-			// A late completion can describe a tell preceding the direct input.
+			// A confirmed team answer records a tell too. A late completion can
+			// describe a tell preceding the direct input.
 			if tell := fact.Turn.tell; tell.handsOutside() && tell.at.After(lastOutsideTell) {
 				lastOutsideTell = tell.at
 			}
@@ -32,7 +33,7 @@ func (t *Instance) DirectHumanActive() bool {
 // before delivery or before the sender's turn finishes.
 func (t *Instance) outsideHandoffSince(start time.Time) bool {
 	for _, h := range t.handoffs {
-		if h.from.outside == OutsideAgent && h.message != nil && !h.message.at.Before(start) {
+		if received, ok := h.legacyMessageTime(); h.from.member == nil && ok && !received.Before(start) {
 			return true
 		}
 	}

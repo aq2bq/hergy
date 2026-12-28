@@ -69,3 +69,41 @@ func TestEarlierTeamTellDoesNotEndLaterDirectInput(t *testing.T) {
 		t.Fatal("late completion ended direct input that started after the team tell")
 	}
 }
+
+func TestOutsideTellEndsEarlierDirectHumanDialogue(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		sender Outside
+		legacy bool
+	}{
+		{name: "unregistered pane", sender: OutsideUnidentified},
+		{name: "human tell", sender: Human},
+		{name: "legacy opening", sender: OutsideUnidentified, legacy: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRing()
+			r.start(r.lead, at)
+			requireResult[restedOutcome](t, r.stop(r.lead, 1, at.Add(time.Second), "direct reply"))
+			if !r.DirectHumanActive() {
+				t.Fatal("rested turn did not retain direct dialogue")
+			}
+			arrival := at.Add(2 * time.Second)
+			if tc.legacy {
+				h := r.newHandoff(FromOutside(tc.sender), r.lead.Party())
+				h.legacyOpenedAt = &arrival
+			} else {
+				r.recordTell(FromOutside(tc.sender), r.lead.Party(), "external tell", arrival, false)
+			}
+			if r.DirectHumanActive() {
+				t.Error("outside tell retained a stale direct dialogue")
+			}
+			restored, err := Restore(r.Record())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if restored.DirectHumanActive() {
+				t.Error("restored outside tell retained a stale direct dialogue")
+			}
+		})
+	}
+}

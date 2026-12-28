@@ -157,9 +157,14 @@ func (w Effects) Ask(member string, question turntaking.Question, route string) 
 		waiting = i18n.Handedf("turns.waiting_for", strings.Join(labels, ", "))
 	}
 	choices := strings.Join(candidates, string(i18n.Handed("turns.or")))
-	text := i18n.Handedf("turns.question", waiting, choices)
-	if input.Parent != (turntaking.Party{}) {
+	var text i18n.AgentText
+	switch {
+	case input.Parent != (turntaking.Party{}):
 		text = i18n.Handedf("turns.question_parent", waiting, input.Parent.Label(), choices)
+	case slices.Contains(input.Choices, turntaking.FromOutside(turntaking.Human)):
+		text = i18n.Handedf("turns.question", waiting, choices)
+	default:
+		text = i18n.Handedf("turns.question_member", waiting, choices)
 	}
 	if err == nil {
 		err = w.Prompt.PromptWait(target, text, int(input.Wait.Milliseconds()))

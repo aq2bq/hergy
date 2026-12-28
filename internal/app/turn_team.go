@@ -31,7 +31,8 @@ func (w *turnWatcher) applyTeamCandidates(run staffing.Run) (staffing.Relations,
 			byMember[member.Ref()] = choices
 		}
 	}
-	instance.SetTeamCandidates(byMember)
+	_, hasParent := relations.ParentOf(run)
+	instance.SetTeamCandidates(byMember, hasParent)
 	return relations, err
 }
 

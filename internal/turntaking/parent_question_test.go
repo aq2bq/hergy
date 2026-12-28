@@ -34,7 +34,7 @@ func TestParentQuestionRoutesHumanAnswersExceptDuringDirectDialogue(t *testing.T
 			if tc.parent {
 				teams.Parent = parent
 			}
-			r.SetTeamCandidates(map[staffing.MemberRef]TeamCandidates{r.lead.Ref(): teams})
+			r.SetTeamCandidates(map[staffing.MemberRef]TeamCandidates{r.lead.Ref(): teams}, tc.parent)
 			if tc.direct {
 				r.start(r.dev, at.Add(-time.Second))
 			}
@@ -70,5 +70,36 @@ func TestParentQuestionRoutesHumanAnswersExceptDuringDirectDialogue(t *testing.T
 			r.FinishTeamAnswer(result.view(), true)
 			requireDisplay(t, r.Instance, "@studio", "lead", "")
 		})
+	}
+}
+
+func TestQuestionAnswerToParentEndsDirectHumanDialogue(t *testing.T) {
+	r := newRing()
+	remote := sampleTeamMessage(t, r.lead)
+	address := staffing.TeamAddress{Instance: remote.Address.Instance}
+	parent := OutsideMember(address, remote.Sender)
+	r.SetTeamCandidates(map[staffing.MemberRef]TeamCandidates{r.lead.Ref(): {Parent: parent}}, true)
+
+	r.start(r.dev, at)
+	r.tell(r.dev, r.lead, at.Add(time.Second))
+	r.start(r.lead, at.Add(2*time.Second))
+	requireResult[askedOutcome](t, r.stop(r.lead, 1, at.Add(3*time.Second), "result"))
+	r.start(r.lead, at.Add(4*time.Second))
+	result, _ := requireResult[teamAnswerOutcome](t, r.stop(r.lead, 2, at.Add(5*time.Second), address.String()))
+	if !r.DirectHumanActive() {
+		t.Fatal("a pending answer ended the dialogue before the parent accepted it")
+	}
+
+	r.FinishTeamAnswer(result.view(), true)
+	requireDisplay(t, r.Instance, address.String(), "lead", "")
+	if r.DirectHumanActive() {
+		t.Fatal("the team answer left the direct dialogue active")
+	}
+	restored, err := Restore(r.Record())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.DirectHumanActive() {
+		t.Fatal("the saved team answer left the direct dialogue active")
 	}
 }
