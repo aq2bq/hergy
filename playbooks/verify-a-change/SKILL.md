@@ -1,9 +1,11 @@
 ---
 name: verify-a-change
-description: hergy のコードやテストを変えて main に入れるまでの検証に使う。作業中、push の前、push のあとに何を実行して何で終わりとするか、テストを置く層、テストを消す・弱めるときの確認、失敗したテストと nightly の扱いを決める。公開、動いているチームへの適用、実物の Rex Server の操作方法は扱わない。
+description: hergy のコードやテストを変えて main に入れるまでの検証に使う。作業中、push の前、push のあとに何を実行して何で終わりとするか、テストを置く層、テストを消す・弱めるときの確認、失敗したテストと nightly の扱いを決める。公開、動いているチームへの適用、実物の Rex Server の操作方法は扱わない。 機能追加・仕様変更時の用語、ドメインの帰属、人間向けの入口、台帳の判断は maintain-spec-clarity で扱う。
 ---
 
 # 変更を検証して main に入れる
+
+機能追加・仕様変更時の用語、ドメインの帰属、人間向けの入口、台帳の判断は[仕様と入口をそろえる手順](../maintain-spec-clarity/SKILL.md)で扱う。
 
 gate の一覧は `go run ./tools/check -h`、`diff` が gate を選ぶ規則は `tools/check/diff.go` の冒頭を読む。
 
