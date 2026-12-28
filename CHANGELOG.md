@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.20.0 - 2026-12-28
+
+### Added
+
+- Generate `docs/specification.md` from the CLI command table, vocabulary, shared layer registry, and Go state and driver declarations. Both READMEs link to it (PR #170).
+- Add a specification maintenance playbook and automated checks for playbook structure and links, README configuration examples, and parity between the two guides (PR #169, PR #171).
+
+### Changed
+
+- In a child with an active parent, startup, reprompt, and refresh prompts name `@<parent>` as the default outside destination for members with an edge to `human` in `turns:`. The watcher offers those members the parent as a linked-team choice and routes their “human” answers there during normal operation. For members without that edge, contact instructions and normal watcher questions omit the local human as a destination. A conversation started by direct input in a member's pane is required to choose the local human in a watcher question or use `hergy tell human` (PR #172).
+- Explain in `hergy cheat`, `hergy cheat --help`, `hergy --help`, and both READMEs that CLI output is always English. `--lang` and `lang` in `config.yaml` set the language for agent text and `hergy new` starter files (PR #169).
+- Bring the Japanese README up to date on team instance relations and the `profiles.yaml` keys `model`, `effort`, and `fast`. Remove legacy keys from both guides' `team.yaml` examples (PR #169).
+
+### Fixed
+
+- On a live Rex server, verified parent handoff prompts, zero `apply` drift, rejection of `hergy tell human` in normal child operation, acceptance during direct pane input, and parent-directed watcher questions and delivery (PR #172).
+- Switching the watcher from 0.19.0 to 0.20.0 and back preserved conversation memory and identical JSON from `hergy status`, `hergy up --resume --dry`, and `hergy transcript`. State file formats are unchanged, and 0.19.0 could read the files after rollback. Live verification was limited to the CLI and watcher on a dedicated Rex server.
+
 ## 0.19.0 - 2026-12-27
 
 ### Added
