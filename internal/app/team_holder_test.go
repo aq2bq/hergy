@@ -157,3 +157,74 @@ func TestWatcherReturnsTeamHeldTurnWhenItsRelationEnds(t *testing.T) {
 		})
 	}
 }
+
+func TestWatcherOffersParentAndDeliversHumanAnswer(t *testing.T) {
+	for _, lang := range []string{"en", "ja"} {
+		t.Run(lang, func(t *testing.T) {
+			relay, child, _, parent := teamRelayFixture(t)
+			if lang == "ja" {
+				inJapanese(t)
+			}
+			if err := relay.store.Link(staffing.Relation{Kind: staffing.ParentChild, A: parent.Run(), B: child.Run()}); err != nil {
+				t.Fatal(err)
+			}
+			engine, err := relay.recipient(child, staffing.TeamAddress{Instance: child.Name()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			lead, ok := participation(child, engine.member)
+			if !ok {
+				t.Fatal("no lead in child")
+			}
+			invocation, ok := child.Staffing().Agent(lead.Member.Name)
+			if !ok {
+				t.Fatal("no child lead invocation")
+			}
+			prompt, log := &watcherPrompt{}, &bytes.Buffer{}
+			w := newTurnWatcher(child.Name(), starterGraph(), prompt, turnfile.Path(relay.dir, child.Name().String()), log)
+			w.relay, w.generation = &relay, child.Generation()
+			w.tells, w.signals = turnfile.TellDir(relay.dir, child.Name().String()), turnfile.SignalDir(relay.dir, child.Name().String())
+			now := time.Unix(100, 0).UTC()
+			w.clock = func() time.Time { return now }
+			agent := staffingrex.Agent{Name: name.Observe(lead.Member.Name), PaneID: name.PaneID(lead.Agent.Pane), Kind: invocation.Kind}
+			w.read = func() ([]staffingrex.InstanceTab, []staffingrex.Agent, bool, error) {
+				return nil, []staffingrex.Agent{agent}, true, nil
+			}
+			tick := func(status, reply string) {
+				t.Helper()
+				now = now.Add(time.Second)
+				agent.Seq++
+				agent.Status, agent.StatusAt = status, now
+				if reply != "" {
+					if err := turnfile.WriteSignal(w.signals, turnfile.Signal{Member: lead.Label, At: now, Text: reply,
+						Source: invocation.Kind.String(), Generation: child.Generation().String(),
+						Attempt: string(lead.Agent.ID), Block: string(lead.Agent.Pane)}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				w.tick()
+			}
+			tick("idle", "")
+			if err := turnfile.WriteTell(w.tells, turnfile.Tell{From: "builder", To: lead.Label, At: now}); err != nil {
+				t.Fatal(err)
+			}
+			tick("working", "")
+			tick("idle", "work result")
+			if len(prompt.questions) != 1 {
+				t.Fatalf("questions = %v, log = %s", prompt.questions, log)
+			}
+			question := string(prompt.questions[0])
+			if !strings.Contains(question, "@design") || !strings.Contains(question, "@audit") ||
+				strings.Contains(question, "human") || strings.Contains(question, "人間") {
+				t.Fatalf("question = %q", question)
+			}
+			tick("working", "")
+			tick("idle", "人間")
+			items, err := turnfile.ReadInbox(turnfile.InboxDir(relay.dir, parent.Name().String()))
+			if err != nil || len(items) != 1 || !strings.Contains(items[0].Message.Text, "work result") ||
+				!strings.Contains(log.String(), "@design") || w.display().Holder != "@design" {
+				t.Fatalf("turn = %+v, parent inbox = %v, err = %v, log = %s", w.display(), items, err, log)
+			}
+		})
+	}
+}

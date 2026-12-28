@@ -18,14 +18,14 @@ func (w *turnWatcher) applyTeamCandidates(run staffing.Run) (staffing.Relations,
 		return staffing.Relations{}, nil
 	}
 	relations, err := w.relay.store.Relations()
-	var choices []turntaking.Party
+	var choices turntaking.TeamCandidates
 	var failures map[staffing.Run]error
 	if err == nil {
 		choices, failures = w.relay.teamCandidates(run, relations)
 	}
 	w.reportTeamCandidateErrors(failures, err)
 	instance := w.watch.Instance()
-	byMember := make(map[staffing.MemberRef][]turntaking.Party)
+	byMember := make(map[staffing.MemberRef]turntaking.TeamCandidates)
 	for _, member := range instance.Members() {
 		if slices.Contains(w.graph.DefinedDestinations(member.Name), w.graph.Human.ID()) {
 			byMember[member.Ref()] = choices
@@ -90,24 +90,24 @@ func (w *turnWatcher) reportTeamReadError(run staffing.Run, err error) {
 	fmt.Fprint(w.out, line)
 }
 
-func (r teamRelay) teamCandidates(run staffing.Run, relations staffing.Relations) ([]turntaking.Party, map[staffing.Run]error) {
-	var choices []turntaking.Party
-	var failures map[staffing.Run]error
-	others := relations.Of(run)
-	for _, role := range []string{"parent", "pair"} {
-		for _, other := range others {
-			if other.Kind != role {
-				continue
-			}
-			party, err := r.teamCandidate(other.Run)
-			if err != nil {
-				if failures == nil {
-					failures = make(map[staffing.Run]error)
-				}
-				failures[other.Run] = fmt.Errorf("%s: %w", other.Run.Instance, err)
-			} else if party != (turntaking.Party{}) {
-				choices = append(choices, party)
-			}
+func (r teamRelay) teamCandidates(run staffing.Run, relations staffing.Relations) (turntaking.TeamCandidates, map[staffing.Run]error) {
+	var choices turntaking.TeamCandidates
+	failures := make(map[staffing.Run]error)
+	for _, other := range relations.Of(run) {
+		var destination *turntaking.Party
+		switch other.Kind {
+		case "parent":
+			destination = &choices.Parent
+		case "pair":
+			destination = &choices.Pair
+		default:
+			continue
+		}
+		party, err := r.teamCandidate(other.Run)
+		if err != nil {
+			failures[other.Run] = fmt.Errorf("%s: %w", other.Run.Instance, err)
+		} else {
+			*destination = party
 		}
 	}
 	return choices, failures

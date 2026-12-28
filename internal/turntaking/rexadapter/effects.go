@@ -156,7 +156,11 @@ func (w Effects) Ask(member string, question turntaking.Question, route string) 
 	if len(labels) > 0 {
 		waiting = i18n.Handedf("turns.waiting_for", strings.Join(labels, ", "))
 	}
-	text := i18n.Handedf("turns.question", waiting, strings.Join(candidates, string(i18n.Handed("turns.or"))))
+	choices := strings.Join(candidates, string(i18n.Handed("turns.or")))
+	text := i18n.Handedf("turns.question", waiting, choices)
+	if input.Parent != (turntaking.Party{}) {
+		text = i18n.Handedf("turns.question_parent", waiting, input.Parent.Label(), choices)
+	}
 	if err == nil {
 		err = w.Prompt.PromptWait(target, text, int(input.Wait.Milliseconds()))
 	}

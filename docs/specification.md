@@ -92,7 +92,7 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `team-template` | team template | チームテンプレート | how one team instance is built: the folder under teams/ that holds team.yaml; of two templates with the same name, the project's own is the one used |
 | `team-instance` | team instance | チームインスタンス | one group started from a team template; it goes by the team instance name, and it is what runs on Rex |
 | `team-instance-relation` | team instance relation | チームインスタンスの関係 | A parent-child or pair connection between two launches that ends when either launch ends. It provides the basis for tells between the launches. |
-| `parent` | parent | 親 | The end of a parent-child relation that can have any number of children. |
+| `parent` | parent | 親 | The end of a parent-child relation that can have any number of children. It is the default outside destination for a member of the child with an edge to the human. |
 | `child` | child | 子 | The end of a parent-child relation that can have at most one parent. |
 | `pair` | pair | ペア | A connection between two equal launches. Each launch can have at most one pair. |
 | `entry-member` | entry member | 窓口のメンバー | The recipient of a tell addressed to the team instance without a member name. The first human-to-member edge under turns selects this member. |
@@ -115,7 +115,7 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `role-name` | role name | ロール名 | the file name under roles/ without .md; what team.yaml's role: names |
 | `team-template-agreement` | team template agreement | チームテンプレートの規則 | the rules a team template gives every member of a team instance, written in the template's own folder |
 | `shared-agreement` | shared agreement | 全チームの規則 | the rules hergy used to read for every team of one place, kept in agreement.yaml beside the teams; it is not read any more (d-31ad), and what is left stops the commands that build a prompt |
-| `human` | human | 人間 | The person at a team instance's boundary. The human node in a template also identifies the entry member and the members that can offer a handoff to a parent or pair. |
+| `human` | human | 人間 | The person at a team instance's boundary. A child with a parent can hand off to its local human during a dialogue started by direct input in a member pane. The human node in a template also identifies the entry member and the members that can offer a handoff to a parent or pair. |
 | `turn` | turn | ターン | One period of work by one agent. |
 | `holder` | holder | holder | The party that DisplayTurn shows as having the turn. The holder can be the human, a member, a worker, or a related team instance named by an @ address. |
 | `hands-the-turn-to` | hands the turn to | ターンを渡す | The directed routing relation written as &lt;a&gt; -&gt; &lt;b&gt; under team.yaml's turns and as &lt;a&gt; → &lt;b&gt; in a rule text. Turn-taking uses defined edges and the hire edges of actual workers when deciding handoffs. |
@@ -171,7 +171,7 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `replacement` | replacement | replacement | The exchange of a member’s current agent for a new one. Refresh, the refresh action in apply, and recovery share this concept. |
 | `recovery` | recovery | recovery | Tracking whether one member of a launch can work again after a Rex server restart. |
 | `handoff` | handoff | handoff | One transfer of work to a member. It begins with a tell or a hire, belongs to the recipient’s participation, and always reaches an outcome. |
-| `question` | question | 質問 | A request from hergy to a member that has finished a turn, asking who should receive the text. Hergy offers waiting senders first, then template destinations and the hirer. A member with an edge to the human can also choose its parent or pair. |
+| `question` | question | 質問 | A request from hergy to a member that has finished a turn, asking who should receive the text. Hergy offers waiting senders first, then template destinations and the hirer. A member with an edge to the human can also choose its parent or pair. When a parent is available and no direct human dialogue is active, the question offers the parent in place of the local human. |
 | `message` | message | メッセージ | One body of text for a member, submitted by a member or an outside party through hergy tell or routed through a question. It can be boxed, delivered, or left undelivered. |
 | `plan` | plan | plan | A proposed action for each member. The existing apply plan records Start, Refresh, Reprompt, or Cannot together with whether there is a change. |
 | `outside` | outside | outside | A party involved in turn-taking that is outside the launch. It can be the human, a member of another team instance, or an unregistered pane. A member of another team instance can hold the turn or wait for a reply. The display uses the team address when available. |
@@ -330,6 +330,7 @@ The first matching state takes priority.
 | `hire.purpose-outside` | Refusal: &lt;member&gt; cannot hire for "&lt;purpose&gt;"; it may hire for: &lt;purpose&gt; (team.yaml workers:). Pass one of those purposes |
 | `hire.purpose-nobody` | Refusal: no member may hire a worker for "&lt;purpose&gt;"; who may hire for what: &lt;member&gt;. Pass one of those purposes |
 | `hire.from-many` | Refusal: --from is required (members hiring for this purpose: &lt;member&gt;) |
+| `tell.human-with-parent` | Refusal: This team instance has a parent. Use hergy tell human only to reply to a person who spoke directly in this pane. Hand off to the parent with hergy tell @&lt;parent&gt; "&lt;text&gt;". |
 | `startup.timeout` | Startup timeout in milliseconds, 3001..300000 (default 30000) |
 | `team.selection` | The team instance to act on, by team instance name. |
 | `hire.team-selection` | The team instance, by team instance name or team template name. |

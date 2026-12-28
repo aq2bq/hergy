@@ -141,8 +141,8 @@ func (r *questionTerminal) Tabs() ([]rexadapter.Tab, error) {
 	return r.tabs, nil
 }
 
-func (r *questionTerminal) SubmitMemberPrompt(_ name.Target, input staffing.PromptInput, preamble i18n.AgentText, _ func() time.Time) (rexadapter.PromptSubmission, error) {
-	r.prompt = preamble + i18n.AgentText(input.Body)
+func (r *questionTerminal) SubmitMemberPrompt(_ name.Target, _ staffing.PromptInput, text i18n.AgentText, _ func() time.Time) (rexadapter.PromptSubmission, error) {
+	r.prompt = text
 	return rexadapter.PromptSubmission{Result: staffing.ReceiptConfirmed}, nil
 }
 

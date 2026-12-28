@@ -33,10 +33,6 @@ func (q *question) Candidates() []Party { return slices.Clone(q.candidates) }
 
 func (q *question) Waiting() []Party { return waitingParties(q.handoffs) }
 
-func (q *question) choices() []Party {
-	return append(q.Candidates(), FromOutside(Human), NoOne())
-}
-
 var outsideWords = []string{"人間", "human", "外側", "outside"}
 var nobodyWords = []string{"誰にも", "nobody", "no one", "none"}
 
@@ -120,6 +116,19 @@ func namesWord(text, word string) bool {
 	return word != "" && regexp.MustCompile(`(^|[^A-Za-z0-9_-])`+regexp.QuoteMeta(strings.ToLower(word))+`([^A-Za-z0-9_-]|$)`).MatchString(text)
 }
 
+func (q *question) readAnswer(reply string) Party {
+	input := q.Input()
+	if !input.Parent.teamParty() {
+		return readAnswer(reply, input.Choices)
+	}
+	// Accept the old human spellings in replies and route them to the parent.
+	answer := readAnswer(reply, append(input.Choices, FromOutside(Human)))
+	if NamesOutside(reply) || answer == FromOutside(Human) {
+		return input.Parent
+	}
+	return answer
+}
+
 func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 	turn.agent.member.question = nil
 	q.state = QuestionAnswered
@@ -131,7 +140,7 @@ func (t *Instance) answer(turn *turn, q *question, at time.Time) turnResult {
 		setHandoffs(q.handoffs, Passed)
 		return turnResult{Turn: turn, Outcome: passedOutcome{Waiting: waiting}}
 	}
-	answer := readAnswer(turn.reply, q.choices())
+	answer := q.readAnswer(turn.reply)
 	switch {
 	case answer.teamParty():
 		return turnResult{Turn: turn, Outcome: teamAnswerOutcome{Question: q, Recipient: answer, At: at}}

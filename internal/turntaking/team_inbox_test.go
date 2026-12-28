@@ -73,7 +73,7 @@ func TestTeamQuestionOffersOutsideRepliesAndRestoresOrderedCandidates(t *testing
 			}
 			waiter := OutsideMember(input.Address, input.Sender)
 			paired := OutsideMember(pair, staffing.MemberRef{Launch: "design-run", Name: "design-lead"})
-			r.SetTeamCandidates(map[staffing.MemberRef][]Party{r.dev.Ref(): {paired}})
+			r.SetTeamCandidates(map[staffing.MemberRef]TeamCandidates{r.dev.Ref(): {Pair: paired}})
 			r.ReceiveTeamMessage(input)
 			r.dev.agent.ReadStatus(Idle, at)
 			r.DeliveryReceived(r.drainBox(r.dev, at).view())

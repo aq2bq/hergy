@@ -9,11 +9,24 @@ import (
 // QuestionInput specifies the choices to present and how long to wait for input.
 type QuestionInput struct {
 	Choices []Party
+	Parent  Party // The default outside destination when the local human is unavailable.
 	Wait    time.Duration
 }
 
-func (q questionReader) Input() QuestionInput {
-	return QuestionInput{Choices: q.choices(), Wait: 5 * time.Second}
+func (q *question) Input() QuestionInput {
+	member := q.turn.agent.member
+	parent := member.team.teamCandidates[member.ref].Parent
+	input := QuestionInput{Choices: q.Candidates(), Wait: 5 * time.Second}
+	if !parent.teamParty() || member.team.DirectHumanActive() {
+		input.Choices = append(input.Choices, FromOutside(Human))
+	} else {
+		input.Parent = parent
+		if !slices.Contains(input.Choices, parent) {
+			input.Choices = append(input.Choices, parent)
+		}
+	}
+	input.Choices = append(input.Choices, NoOne())
+	return input
 }
 
 // BoxInput identifies the parties and messages for one input to the recipient.

@@ -71,9 +71,10 @@ func (w *recordingWarnings) emit(observe func(Event)) {
 }
 
 func promptRecording(r *Resolved, command string, now func() time.Time, warnings *recordingWarnings) launcher.PromptRecording {
+	lang := i18n.HandedLanguage()
 	return launcher.PromptRecording{
-		Preamble: teamPromptPreamble(r, warnings),
-		Command:  command, Executable: executable(), Lang: i18n.HandedLanguage(),
+		Render:  teamPrompt(r, lang, warnings),
+		Command: command, Executable: executable(), Lang: lang,
 		Now: func() time.Time { return operationTime(now) }, SaveFailed: warnings.stateFailed,
 	}
 }

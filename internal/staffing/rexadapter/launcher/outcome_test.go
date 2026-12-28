@@ -63,9 +63,9 @@ func TestSubmitRecordsResentPromptAndProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := driver.input
-	if driver.target != pane || driver.preamble != preamble || input.Operation != staffing.PromptResend ||
+	if driver.target != pane || driver.text != preamble+i18n.AgentText(member.Prompt) || input.Operation != staffing.PromptResend ||
 		input.Command != "reprompt" || input.Start != "" || input.Env != "" {
-		t.Fatalf("resent prompt to %v with %q = %+v", driver.target, driver.preamble, input)
+		t.Fatalf("resent prompt to %v with %q = %+v", driver.target, driver.text, input)
 	}
 	if driver.clock == nil || !driver.clock().Equal(now) {
 		t.Fatal("resent prompt did not use the recording clock")
@@ -170,17 +170,17 @@ func requireConfirmedPrompt(t *testing.T, l *Launcher, member staffing.MemberSta
 
 type promptTerminal struct {
 	Terminal
-	target   name.Target
-	input    staffing.PromptInput
-	preamble i18n.AgentText
-	clock    func() time.Time
-	saveErr  error
+	target  name.Target
+	input   staffing.PromptInput
+	text    i18n.AgentText
+	clock   func() time.Time
+	saveErr error
 }
 
 func (*promptTerminal) Begin(name.PaneID, int) error { return nil }
 
-func (d *promptTerminal) SubmitMemberPrompt(target name.Target, input staffing.PromptInput, preamble i18n.AgentText, clock func() time.Time) (rexadapter.PromptSubmission, error) {
-	d.target, d.input, d.preamble, d.clock = target, input, preamble, clock
+func (d *promptTerminal) SubmitMemberPrompt(target name.Target, input staffing.PromptInput, text i18n.AgentText, clock func() time.Time) (rexadapter.PromptSubmission, error) {
+	d.target, d.input, d.text, d.clock = target, input, text, clock
 	return rexadapter.PromptSubmission{Result: staffing.ReceiptConfirmed, SaveErr: d.saveErr}, nil
 }
 

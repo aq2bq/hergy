@@ -179,7 +179,7 @@ func TestCandidatesFollowWaitingThenEdgesThenHire(t *testing.T) {
 func TestQuestionReadsOneCandidateOutsideOrNobody(t *testing.T) {
 	r := newRing()
 	r.spec.SetAnswerName("t-spec")
-	q := question{candidates: []Party{r.lead.Party(), r.spec.Party()}}
+	q := r.askDev()
 	cases := map[string]Party{
 		"lead": r.lead.Party(), "lead に渡します。": r.lead.Party(), "t-spec": r.spec.Party(),
 		"人間": FromOutside(Human), "human": FromOutside(Human), "外側へ。": FromOutside(Human),
@@ -189,7 +189,7 @@ func TestQuestionReadsOneCandidateOutsideOrNobody(t *testing.T) {
 		"hergy より: 次の 1 語だけで答えてください: lead／spec／人間／誰にも\n\nlead": r.lead.Party(),
 	}
 	for text, want := range cases {
-		if got := readAnswer(text, q.choices()); got != want {
+		if got := readAnswer(text, q.Input().Choices); got != want {
 			t.Errorf("%q: got %+v, want %+v", text, got, want)
 		}
 	}

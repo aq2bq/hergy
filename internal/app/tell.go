@@ -78,20 +78,7 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	}
 
 	if out.Human {
-		if in.Dry {
-			emit(in.Observe, Event{Text: i18n.T("send.dry_human")})
-			return out, nil
-		}
-		if plan.NeedsSender(out.From.String()) {
-			return out, i18n.Errorf("error.tell_human_from_person")
-		}
-		if err := recordInstanceTell(r, func(staffingfile.Reading) error {
-			return recordTell(r.Instance.Name.Observation(), out, outsideTurnLabel, "", in.Now)
-		}); err != nil {
-			return out, err
-		}
-		emit(in.Observe, Event{Text: i18n.T("send.told_human")})
-		return out, nil
+		return out, tellHuman(r, out, in, plan)
 	}
 	out.To, err = findTellRecipient(r, read, driver, parties, in.Member)
 	if err != nil {
@@ -109,6 +96,58 @@ func Tell(ctx context.Context, in TellInput) (TellResult, error) {
 	err = sendTell(r, driver, &out, in, text)
 
 	return out, err
+}
+
+func tellHuman(r *Resolved, out TellResult, in TellInput, plan turntaking.TellPlan) error {
+	if in.Dry {
+		run := staffing.Run{Instance: r.Instance.Name.String(), Launch: r.generation}
+		if err := checkHumanHandoff(run); err != nil {
+			return err
+		}
+		emit(in.Observe, Event{Text: i18n.T("send.dry_human")})
+		return nil
+	}
+	if plan.NeedsSender(out.From.String()) {
+		return i18n.Errorf("error.tell_human_from_person")
+	}
+	if err := recordInstanceTell(r, func(read staffingfile.Reading) error {
+		if err := checkHumanHandoff(read.Run()); err != nil {
+			return err
+		}
+		return recordTell(r.Instance.Name.Observation(), out, outsideTurnLabel, "", in.Now)
+	}); err != nil {
+		return err
+	}
+	emit(in.Observe, Event{Text: i18n.T("send.told_human")})
+	return nil
+}
+
+func checkHumanHandoff(run staffing.Run) error {
+	if run.Launch == "" {
+		return nil
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		return err
+	}
+	relations, err := store.Relations()
+	if err != nil {
+		// An unavailable relation snapshot cannot identify a parent.
+		return nil
+	}
+	parent, ok := relations.ParentOf(run)
+	if !ok {
+		return nil
+	}
+	dir, err := statefile.DefaultDir()
+	if err != nil {
+		return err
+	}
+	model, _, err := turnfile.ReadInstance(turnfile.Path(dir, run.Instance))
+	if err == nil && model != nil && model.Launch() == run.Launch && model.DirectHumanActive() {
+		return nil
+	}
+	return i18n.Errorf("error.tell_human_with_parent", parent.Instance)
 }
 
 func inferTellOrigin(out *TellResult, read session, parties turntaking.TellParties, pane domainname.PaneID) error {

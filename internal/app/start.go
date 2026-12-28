@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -95,6 +96,12 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 		err := prepareResume(ctx, in, plan)
 		if in.ReportRexResume && err == nil {
 			checkPlannedRexResume(ctx, plan)
+		}
+		if in.Parent.String() != "" {
+			plan.Members = slices.Clone(plan.Members)
+			for i, member := range plan.Members {
+				plan.Members[i] = withParentPrompt(member, in.Parent, i18n.HandedLanguage())
+			}
 		}
 		return plan, err
 	}

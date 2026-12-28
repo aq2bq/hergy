@@ -166,6 +166,16 @@ func (r Relations) Of(run Run) []Counterpart {
 	return out
 }
 
+// ParentOf finds the parent of this launch.
+func (r Relations) ParentOf(run Run) (Run, bool) {
+	for _, row := range r.rows {
+		if row.Kind == ParentChild && row.B == run {
+			return row.A, true
+		}
+	}
+	return Run{}, false
+}
+
 // Between finds a relation between the two launches in either order.
 func (r Relations) Between(a, b Run) (Relation, bool) {
 	for _, row := range r.rows {
