@@ -118,6 +118,7 @@ func TestTestPackagesForTestsWhatChanged(t *testing.T) {
 		{[]string{"README.ja.md"}, []string{"./.", "./internal/options", "./internal/words"}},
 		{[]string{specificationPath}, []string{"./.", "./tools/check"}},
 		{[]string{"internal/archspec/layers.go"}, []string{"./.", "./internal/archspec", "./tools/check"}},
+		{[]string{"internal/agentcli/agy_profile.go"}, []string{"./internal/agentcli", "./tools/check"}},
 		{[]string{"internal/settings/graph.go"}, []string{"./internal/settings", "./tools/check"}},
 		{[]string{"internal/staffing/relations.go"}, []string{"./internal/staffing", "./tools/check"}},
 		{[]string{"internal/recovery/phase.go"}, []string{"./internal/recovery", "./tools/check"}},

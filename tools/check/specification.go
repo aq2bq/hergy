@@ -8,6 +8,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/archspec"
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/options"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -129,7 +130,11 @@ func writeSettingsConstraints(doc *strings.Builder, root string) error {
 		if fields.FastMayBeUnavailable {
 			restrictions = append(restrictions, "Fast may be unavailable.")
 		}
-		fmt.Fprintf(doc, "| %s | %s | %s |\n", tableCode(kind.Name), strings.Join(keys, ", "), strings.Join(restrictions, " "))
+		driver := agentcli.Lookup(agentkind.FromProfile(kind.Name))
+		if note := driver.ProfileConstraintNote(); note != "" {
+			restrictions = append(restrictions, note)
+		}
+		fmt.Fprintf(doc, "| %s | %s | %s |\n", tableCode(kind.Name), strings.Join(keys, ", "), tableText(strings.Join(restrictions, " ")))
 	}
 	return nil
 }

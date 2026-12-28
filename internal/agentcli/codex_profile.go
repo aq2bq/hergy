@@ -15,11 +15,12 @@ const (
 )
 
 var codexProfile = profileSettings{
-	catalog: modelCatalog{command: []string{"codex", "debug", "models"}, parse: codexModelChoices},
-	fields:  ProfileFields{Model: true, Effort: true, Fast: true, FastByModel: true},
-	read:    readCodexProfile,
-	expand:  expandCodexProfile,
-	check:   checkCodexProfile,
+	constraints: "A `fast` key conflicts with `service_tier` in `args`. `fast: true` also conflicts with `features.fast_mode` in `args` or `--disable fast_mode`.",
+	catalog:     modelCatalog{command: []string{"codex", "debug", "models"}, parse: codexModelChoices},
+	fields:      ProfileFields{Model: true, Effort: true, Fast: true, FastByModel: true},
+	read:        readCodexProfile,
+	expand:      expandCodexProfile,
+	check:       checkCodexProfile,
 }
 
 func readCodexProfile(_ agentmodel.Settings, args []string, env map[string]string) LegacyProfileSettings {

@@ -125,6 +125,7 @@ func TestGatesForPicksWhatAChangeCanFail(t *testing.T) {
 		{[]string{specificationPath}, "words test"},
 		{[]string{"docs/other.md"}, "test"},
 		{[]string{"internal/archspec/layers.go"}, "words fmt tidy fix lint arch test coverage deadcode"},
+		{[]string{"internal/agentcli/agy_profile.go"}, "words fmt tidy fix lint arch test e2e coverage deadcode"},
 		{[]string{"internal/staffing/plan.go"}, "words fmt tidy fix lint arch test e2e coverage deadcode"},
 		{[]string{"internal/recovery/phase.go"}, "words fmt tidy fix lint arch rexlab test e2e coverage deadcode"},
 		{[]string{"internal/cli/serve.go"}, "fmt tidy fix lint arch test e2e coverage deadcode"},

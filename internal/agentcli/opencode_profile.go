@@ -11,11 +11,12 @@ import (
 )
 
 var openCodeProfile = profileSettings{
-	catalog: modelCatalog{command: []string{"opencode", "models", "--standalone"}, parse: openCodeModelChoices},
-	fields:  ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
-	read:    readOpenCodeProfile,
-	expand:  expandOpenCodeProfile,
-	check:   checkOpenCodeProfile,
+	constraints: "Use `provider/model` for `model`. Using `effort` rules out a `#variant` suffix. Any `OPENCODE_CONFIG_CONTENT` must be JSON that can merge with these keys.",
+	catalog:     modelCatalog{command: []string{"opencode", "models", "--standalone"}, parse: openCodeModelChoices},
+	fields:      ProfileFields{Model: true, Effort: true, EffortNeedsModel: true},
+	read:        readOpenCodeProfile,
+	expand:      expandOpenCodeProfile,
+	check:       checkOpenCodeProfile,
 }
 
 type modelObject map[string]json.RawMessage
@@ -94,9 +95,6 @@ func openCodeHasEffortOption(config modelObject, model string) (present bool, er
 	return present, err
 }
 
-// For OpenCode, model uses provider/model form. Effort requires a model
-// without a variant suffix. Inline configuration must be mergeable with the
-// dedicated settings.
 func checkOpenCodeProfile(values agentmodel.Settings, args []string, env map[string]string) []agentmodel.Problem {
 	model := string(values.Model)
 	provider, name, found := strings.Cut(model, "/")

@@ -36,8 +36,6 @@ var specificationNotes = []specificationNote{
 	{path: "internal/settings/profile.go", function: "ProfileProblems", heading: "Profiles"},
 	{path: "internal/settings/profileyaml/profile.go", function: "ParseProfiles"},
 	{path: "internal/agentcli/profile_settings.go", function: "ProfileSettingsProblems"},
-	{path: "internal/agentcli/opencode_profile.go", function: "checkOpenCodeProfile"},
-	{path: "internal/agentcli/claude_profile.go", function: "checkClaudeProfile"},
 }
 
 func specificationSourcePath(path string) bool {

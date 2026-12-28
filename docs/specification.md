@@ -216,19 +216,12 @@ or env. Model and effort values must be non-empty strings without NUL
 characters. Fast must be true or false when set. Drivers can impose
 additional constraints.
 
-For OpenCode, model uses provider/model form. Effort requires a model
-without a variant suffix. Inline configuration must be mergeable with the
-dedicated settings.
-
-For Claude, fast can be combined with a single --settings argument
-containing inline JSON.
-
 | Agent kind | Dedicated keys | Driver constraints |
 | --- | --- | --- |
-| `claude` | `model`, `effort`, `fast` | Fast may be unavailable. |
-| `codex` | `model`, `effort`, `fast` | Fast availability depends on the model. |
-| `opencode` | `model`, `effort` | Effort requires a model. |
-| `agy` | `model`, `effort` |  |
+| `claude` | `model`, `effort`, `fast` | Fast may be unavailable. When using `fast`, pass at most one `--settings` value as an inline JSON object with valid hooks. Leave `fastMode` out of that object. |
+| `codex` | `model`, `effort`, `fast` | Fast availability depends on the model. A `fast` key conflicts with `service_tier` in `args`. `fast: true` also conflicts with `features.fast_mode` in `args` or `--disable fast_mode`. |
+| `opencode` | `model`, `effort` | Effort requires a model. Use `provider/model` for `model`. Using `effort` rules out a `#variant` suffix. Any `OPENCODE_CONFIG_CONTENT` must be JSON that can merge with these keys. |
+| `agy` | `model`, `effort` | The `effort` value must match any recognized effort suffix in the model name. |
 
 ### Staffing
 

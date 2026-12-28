@@ -12,6 +12,7 @@ import (
 const claudeSettingsOption = "--settings"
 
 var claudeProfile = profileSettings{
+	constraints: "When using `fast`, pass at most one `--settings` value as an inline JSON object with valid hooks. Leave `fastMode` out of that object.",
 	choices: ProfileChoices{
 		Models:  []ProfileModelChoice{{Name: "opus"}, {Name: "sonnet"}, {Name: "haiku"}, {Name: "fable"}},
 		Efforts: []string{"low", "medium", "high", "xhigh", "max"},
@@ -60,8 +61,6 @@ func readClaudeProfile(_ agentmodel.Settings, args []string, env map[string]stri
 	return result
 }
 
-// For Claude, fast can be combined with a single --settings argument
-// containing inline JSON.
 func checkClaudeProfile(values agentmodel.Settings, args []string, _ map[string]string) []agentmodel.Problem {
 	if values.Fast == agentmodel.FastUnset {
 		return nil

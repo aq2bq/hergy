@@ -9,6 +9,39 @@ import (
 	"testing"
 )
 
+func TestSpecificationListsDriverConstraints(t *testing.T) {
+	doc, err := projectSpecification("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		kind  string
+		terms []string
+	}{
+		{"claude", []string{"--settings", "fastMode"}},
+		{"codex", []string{"service_tier", "features.fast_mode"}},
+		{"opencode", []string{"provider/model", "#variant", "OPENCODE_CONFIG_CONTENT"}},
+		{"agy", []string{"effort", "suffix"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.kind, func(t *testing.T) {
+			prefix := "| " + tableCode(tc.kind) + " |"
+			for line := range strings.SplitSeq(string(doc), "\n") {
+				if !strings.HasPrefix(line, prefix) {
+					continue
+				}
+				for _, term := range tc.terms {
+					if !strings.Contains(line, term) {
+						t.Errorf("driver row has no %q: %s", term, line)
+					}
+				}
+				return
+			}
+			t.Fatalf("no row for %s", tc.kind)
+		})
+	}
+}
+
 func TestSpecificationStatesMatchGoDeclarations(t *testing.T) {
 	const root = "../.."
 	raw, err := os.ReadFile(filepath.Join(root, specificationPath))

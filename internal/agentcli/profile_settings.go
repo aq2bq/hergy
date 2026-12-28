@@ -19,16 +19,20 @@ type ProfileFields struct {
 }
 
 type profileSettings struct {
-	choices ProfileChoices
-	catalog modelCatalog
-	fields  ProfileFields
-	read    func(agentmodel.Settings, []string, map[string]string) LegacyProfileSettings
-	expand  func(agentmodel.Settings, []string, map[string]string) ([]string, map[string]string, error)
-	check   func(agentmodel.Settings, []string, map[string]string) []agentmodel.Problem
+	constraints string
+	choices     ProfileChoices
+	catalog     modelCatalog
+	fields      ProfileFields
+	read        func(agentmodel.Settings, []string, map[string]string) LegacyProfileSettings
+	expand      func(agentmodel.Settings, []string, map[string]string) ([]string, map[string]string, error)
+	check       func(agentmodel.Settings, []string, map[string]string) []agentmodel.Problem
 }
 
 // ProfileFields reports the settings supported by the selected CLI.
 func (d Driver) ProfileFields() ProfileFields { return d.profile.fields }
+
+// ProfileConstraintNote describes the driver's additional profile validation.
+func (d Driver) ProfileConstraintNote() string { return d.profile.constraints }
 
 // LegacyProfileSettings is the recognized settings and the CLI options left over.
 type LegacyProfileSettings struct {
