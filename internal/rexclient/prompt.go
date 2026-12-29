@@ -9,9 +9,9 @@ import (
 
 // PromptInput identifies the target Rex process and the input to paste.
 type PromptInput struct {
-	Session, Block, App, Text string
-	TimeoutMS                 int
-	Wait, RequireIdle         bool
+	Session, Block, App, Program, Text string
+	TimeoutMS                          int
+	Wait, RequireIdle                  bool
 }
 
 // SubmitPrompt rechecks the foreground before pasting text and pressing Enter.
@@ -19,7 +19,8 @@ type PromptInput struct {
 // newer working report from the same process.
 func SubmitPrompt(ctx context.Context, input PromptInput, run func(context.Context, []byte, ...string) ([]byte, error)) ([]byte, error) {
 	args, err := json.Marshal(map[string]any{
-		"block": input.Block, "app": input.App, "text": input.Text, "wait": input.Wait, "require_idle": input.RequireIdle,
+		"block": input.Block, "app": input.App, "program": input.Program,
+		"text": input.Text, "wait": input.Wait, "require_idle": input.RequireIdle,
 	})
 	if err != nil {
 		return nil, err
@@ -40,8 +41,10 @@ local function sameProcess(report)
   if not report or not owner or not owner.pid or owner.pid == 0 or report.pid ~= owner.pid then
     return false
   end
+  local program = rex.args.program ~= "" and rex.args.program or report.name
   local executable = type(owner.argv0) == "string" and owner.argv0:match("([^/]+)/*$")
-  return report.name == owner.name or (executable and report.name == executable)
+  return report.name == owner.name or (program and program ~= "" and
+    (owner.name == program or executable == program))
 end
 rex.on("terminal.program_status_changed", function(ctx, ev)
   if not awaiting or ctx.block_id ~= block or ev.reason ~= "report" then return end

@@ -1,6 +1,9 @@
 package rexclient
 
-import "time"
+import (
+	"path"
+	"time"
+)
 
 // TerminalMethod is the Rex terminal creator's RPC namespace.
 const TerminalMethod = "com.superlogical.terminal."
@@ -17,6 +20,11 @@ type ProcessIdentity struct {
 	Argv0 string `json:"Argv0"`
 	Path  string `json:"Path"`
 	Cwd   string `json:"Cwd"`
+}
+
+// MatchesProgram reports whether Rex observed the named program by name or argv0.
+func (p ProcessIdentity) MatchesProgram(program string) bool {
+	return program != "" && (p.Name == program || (p.Argv0 != "" && path.Base(p.Argv0) == program))
 }
 
 // Process is Rex's process observation for a terminal block.

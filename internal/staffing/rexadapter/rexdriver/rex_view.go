@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"time"
 
@@ -284,11 +283,14 @@ func (r *RexReader) ReadLocatedAgent(ctx context.Context, placement staffing.Inv
 
 type rexProcessIdentity = harness.RexProcessIdentity
 
-// ownsRexProcess identifies the process that filed a status report, even if an update
-// has renamed its executable since it started.
-func ownsRexProcess(foreground, owner rexProcessIdentity) bool {
+// ownsRexProcess ties a status report to the foreground, including after its executable is renamed.
+func ownsRexProcess(foreground, owner rexProcessIdentity, program string) bool {
+	// Wrapped programs rely on the reported owner's name.
+	if program == "" {
+		program = owner.Name
+	}
 	return foreground.PID != 0 && owner.PID == foreground.PID &&
-		(owner.Name == foreground.Name || (foreground.Argv0 != "" && owner.Name == path.Base(foreground.Argv0)))
+		(owner.Name == foreground.Name || foreground.MatchesProgram(program))
 }
 
 type rexProcess rexclient.Process
@@ -335,11 +337,12 @@ func readStatusReports(call func(string, any) error) ([]rexStatus, error) {
 }
 
 func matchRexStatus(proc rexProcess, statuses []rexStatus, kind agentkind.Kind) rexStatus {
-	app := harness.Lookup(kind).App()
+	driver := harness.Lookup(kind)
+	app, program := driver.App(), driver.RexProgram()
 	var reports []staffing.StatusReport
 	var matching []rexStatus
 	for _, status := range statuses {
-		if !ownsRexProcess(proc.Foreground, status.Owner) || status.App != app {
+		if !ownsRexProcess(proc.Foreground, status.Owner, program) || status.App != app {
 			continue
 		}
 		matching = append(matching, status)

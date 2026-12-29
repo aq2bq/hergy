@@ -16,6 +16,7 @@ type RexResume struct {
 	RestoreArgv     func([]string, string) []string
 	ReportedSession func([]string) string
 	SelectProcess   func(string, RexProcesses) RexProcessIdentity
+	nativeProgram   string
 }
 
 // RexResume reports whether this driver defines how Rex restores its process.
@@ -73,8 +74,9 @@ func (d Driver) ReportedSession(command []string) string {
 
 func nativeRexResume(program, option, wrapper string, rule func(Here) rexrules.Rule, launch func(Here, Invocation) []string) RexResume {
 	return RexResume{
-		Rule:       rule,
-		LaunchArgv: launch,
+		Rule:          rule,
+		LaunchArgv:    launch,
+		nativeProgram: program,
 		RestoreArgv: func(argv []string, session string) []string {
 			return restoreNativeArgv(program, option, wrapper, argv, session)
 		},
