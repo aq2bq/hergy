@@ -126,7 +126,7 @@ var localeMessages = map[string]Text{
 	"status.undelivered_many":                english("undelivered to %s: %d {{message}}s, oldest %s ago (%s)"),
 	"status.delivery.working":                english("{{working}}"),
 	"status.delivery.waiting_for_permission": english("{{waiting-for-permission}}"),
-	"status.delivery.status_unknown":         english("{{status}} is unknown"),
+	"status.delivery.status_unknown":         english("the {{watcher}} last recorded its {{status}} as unknown"),
 	"status.delivery.unanswered_question":    english("waiting for an answer to the handoff {{question}}"),
 	"status.delivery.waiting_for_turn_end":   english("waiting for the {{turn}} to end"),
 	"status.delivery.recipient_missing":      english("recipient is missing"),

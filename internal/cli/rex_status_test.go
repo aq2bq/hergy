@@ -264,7 +264,7 @@ func TestRexStatusShowsUndeliveredFromTheWatchersCheckpoint(t *testing.T) {
 	}
 
 	wantCLIContains(t, mustRun(t, "status", "demo", "--lang", "ja"), "demo-lead: done",
-		"undelivered to demo-lead: 2 messages, oldest 2m0s ago (status is unknown)")
+		"undelivered to demo-lead: 2 messages, oldest 2m0s ago (the watcher last recorded its status as unknown)")
 	wantCLIContains(t, mustRun(t, "status"), "  undelivered to demo-lead: 2 messages")
 	check := func(out, reason string) {
 		t.Helper()

@@ -303,7 +303,7 @@
   "status.undelivered_many": "undelivered to %s: %d messages, oldest %s ago (%s)",
   "status.delivery.working": "working",
   "status.delivery.waiting_for_permission": "waiting for permission",
-  "status.delivery.status_unknown": "status is unknown",
+  "status.delivery.status_unknown": "the watcher last recorded its status as unknown",
   "status.delivery.unanswered_question": "waiting for an answer to the handoff question",
   "status.delivery.waiting_for_turn_end": "waiting for the turn to end",
   "status.delivery.recipient_missing": "recipient is missing",
