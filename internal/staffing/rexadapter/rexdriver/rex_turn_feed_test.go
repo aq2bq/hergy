@@ -237,6 +237,38 @@ func TestRexFeedReconnectReadsChangesMissedWhileAway(t *testing.T) {
 	assertFeedSnapshot(t, feed, "renamed", "done")
 }
 
+func TestRexFeedRechecksProcessWhenStatusOwnerNameChanges(t *testing.T) {
+	const renamed = "codex.1.old"
+	for _, tc := range []struct {
+		name, refreshed, want string
+		ownerPID              int
+	}{
+		{name: "renamed", ownerPID: 7, refreshed: renamed, want: "done"},
+		{name: "different PID", ownerPID: 8},
+		{name: "still different", ownerPID: 7, refreshed: "unrelated"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := []feedScript{
+				{"session.attach", []string{feedReply(0, `{"view":`+feedView(1, "demo")+`}`)}},
+				processStep(0), statusStep(0, "working", blockStatusEvent(1)),
+				{terminalMethod + "program_status", []string{feedReply(1, fmt.Sprintf(
+					`{"records":[{"app":"codex","owner":{"pid":%d,"name":%q},"state":"done"}]}`, tc.ownerPID, renamed))}},
+			}
+			if tc.refreshed != "" {
+				steps = append(steps, feedScript{terminalMethod + "process", []string{feedReply(1, fmt.Sprintf(
+					`{"foreground":{"pid":7,"name":%q,"argv0":"/bin/codex"}}`, tc.refreshed))}})
+			}
+			endpoint := feedSocket(t, steps)
+			feed, err := feedTeam(t).TurnFeed(t.Context(), endpoint)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer feed.Close()
+			assertFeedSnapshot(t, feed, "demo", tc.want)
+		})
+	}
+}
+
 func TestRexEndpointParsesEncodedUnixPath(t *testing.T) {
 	endpoint := "unix:///tmp/unknown%20rex%20socket"
 	_, err := rexclient.OpenControl(context.Background(), endpoint)
