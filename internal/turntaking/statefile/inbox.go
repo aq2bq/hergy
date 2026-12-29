@@ -67,6 +67,10 @@ func ReadInbox(dir string) ([]InboxItem, error) {
 		}
 		path := filepath.Join(dir, file)
 		raw, err := os.ReadFile(path)
+		if errors.Is(err, os.ErrNotExist) {
+			// A watcher may acknowledge the file while status reads the inbox.
+			continue
+		}
 		var row savedInboxItem
 		if err == nil {
 			err = json.Unmarshal(raw, &row)

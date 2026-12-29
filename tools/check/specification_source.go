@@ -25,6 +25,7 @@ var stateSources = []stateSource{
 	{path: "internal/recovery/phase.go", group: "PhaseState", marker: "phaseState"},
 	{path: "internal/turntaking/activity.go", group: "InstanceActivity", priority: "JudgeActivity"},
 	{path: "internal/turntaking/status.go", group: "StatusMark"},
+	{path: "internal/turntaking/undelivered.go", group: "DeliveryWait"},
 }
 
 type specificationNote struct {

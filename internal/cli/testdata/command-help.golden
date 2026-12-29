@@ -5,7 +5,7 @@ Usage: hergy <command> [options]
 
   up [template]                        Start a team instance or resume its members
   down [team|worker]                   Stop a team instance, or one of its workers
-  status [team]                        Show team instance relations, member and worker status, and waits for another team
+  status [team]                        Show team relations, member and worker status, turn waits, and undelivered messages
   link <team>                          Link two running team instances
   unlink <team> <other-team>           Remove the relation between two running team instances
   transcript <team>                    Read a team instance's member and worker session records
@@ -89,7 +89,7 @@ Options
   -h, --help       Show this text
 
 == hergy status --help ==
-hergy status - Show team instance relations, member and worker status, and waits for another team
+hergy status - Show team relations, member and worker status, turn waits, and undelivered messages
 
 Usage: hergy status [team] [options]
 
@@ -97,7 +97,7 @@ Arguments
   [team]           The team instance name (left out: every running team instance)
 
 Options
-  --json           Print the rows as JSON (state and unchanged_minutes) instead of text
+  --json           Print the rows as JSON, including undelivered messages when present
   -C, --dir <dir>  The project root to resolve against
   --lang en|ja     Set the language for text sent to agents and starter files from hergy new
                    (default en). CLI output is always in English.
@@ -452,7 +452,7 @@ hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <
 hergy down [team|worker] [--dry] [--json] [-C <dir>]
     Stop a team instance, or one of its workers
 hergy status [team] [--json] [-C <dir>]
-    Show team instance relations, member and worker status, and waits for another team
+    Show team relations, member and worker status, turn waits, and undelivered messages
 hergy link <team> (--parent <team> | --pair <team>)
     Link two running team instances
 hergy unlink <team> <other-team>
@@ -508,7 +508,7 @@ hergy cheat --ai
   hergy down [team|worker] [--dry] [--json] [-C <dir>]
       Stop a team instance, or one of its workers
   hergy status [team] [--json] [-C <dir>]
-      Show team instance relations, member and worker status, and waits for another team
+      Show team relations, member and worker status, turn waits, and undelivered messages
   hergy link <team> (--parent <team> | --pair <team>)
       Link two running team instances
   hergy unlink <team> <other-team>

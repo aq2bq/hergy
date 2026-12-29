@@ -25,6 +25,7 @@ import (
 type InstanceStatus struct {
 	Instance          RunningInstance
 	Rows              []status.Row
+	Undelivered       []status.Undelivered
 	Members, Workers  int
 	Judgement         string
 	Turn              []display.Field
@@ -99,13 +100,18 @@ func Status(ctx context.Context, in StatusInput) ([]InstanceStatus, error) {
 
 func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, read session, reader *rexdriver.RexReader, assessment recoveryrex.ResumeAssessment, relations staffing.Relations) (InstanceStatus, error) {
 	out := InstanceStatus{Instance: one, Watching: read.watching, Relations: relations.Of(one.state.Run())}
+	now := operationTime(in.Now)
+	launch := read.state.Staffing()
+	var turn *turntaking.DisplayReading
+	if launch != nil {
+		turn, out.Undelivered = readStatusTurns(launch, read.watching, now, in.Observe)
+	}
 	if one.Built == nil {
 		return out, nil
 	}
 	if read.Err != nil {
 		return out, read.Err
 	}
-	launch := read.state.Staffing()
 	agents := slices.Clone(read.Agents)
 	moved := make(map[staffing.PaneRef]rexdriver.LocatedAgentReading)
 	for _, invocation := range launch.Invocations() {
@@ -147,14 +153,13 @@ func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, re
 		}
 	}
 	out.RexResumeWarnings = runningRexResume(ctx, assessment, read, reader)
-	turn, watching := readInstanceTurn(one.Name, read.watching)
-	roster.Turn, roster.Watching = turn, watching
-	reading := roster.Read(operationTime(in.Now))
+	roster.Turn, roster.Watching = turn, read.watching
+	reading := roster.Read(now)
 	out.Rows = status.Rows(reading)
 	out.Members, out.Workers, out.MoveHint = reading.Members, reading.Workers, status.MoveHint(reading)
 	out.Judgement = activity.JudgementText(reading.Activity)
 	if in.Instance.String() != "" {
-		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, watching)
+		out.Turn, out.NoWatcher = display.StatusTurn(one.Name, turn, read.watching)
 	}
 	return out, nil
 }
