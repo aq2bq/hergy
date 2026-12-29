@@ -237,28 +237,23 @@ func TestRexFeedReconnectReadsChangesMissedWhileAway(t *testing.T) {
 	assertFeedSnapshot(t, feed, "renamed", "done")
 }
 
-func TestRexFeedRechecksProcessWhenStatusOwnerNameChanges(t *testing.T) {
-	const renamed = "codex.1.old"
+func TestRexFeedUsesCachedProcessWhenStatusOwnerNameChanges(t *testing.T) {
 	for _, tc := range []struct {
-		name, refreshed, want string
-		ownerPID              int
+		name, foreground, want string
+		ownerPID               int
 	}{
-		{name: "renamed", ownerPID: 7, refreshed: renamed, want: "done"},
-		{name: "different PID", ownerPID: 8},
-		{name: "still different", ownerPID: 7, refreshed: "unrelated"},
+		{name: "renamed", foreground: `{"pid":7,"name":"codex","argv0":"/bin/codex"}`, ownerPID: 7, want: "done"},
+		{name: "different PID", foreground: `{"pid":7,"name":"codex","argv0":"/bin/codex"}`, ownerPID: 8},
+		{name: "different program", foreground: `{"pid":7,"name":"zsh","argv0":"-zsh"}`, ownerPID: 7},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			steps := []feedScript{
+			endpoint := feedSocket(t, []feedScript{
 				{"session.attach", []string{feedReply(0, `{"view":`+feedView(1, "demo")+`}`)}},
-				processStep(0), statusStep(0, "working", blockStatusEvent(1)),
+				{terminalMethod + "process", []string{feedReply(0, `{"foreground":`+tc.foreground+`}`)}},
+				statusStep(0, "working", blockStatusEvent(1)),
 				{terminalMethod + "program_status", []string{feedReply(1, fmt.Sprintf(
-					`{"records":[{"app":"codex","owner":{"pid":%d,"name":%q},"state":"done"}]}`, tc.ownerPID, renamed))}},
-			}
-			if tc.refreshed != "" {
-				steps = append(steps, feedScript{terminalMethod + "process", []string{feedReply(1, fmt.Sprintf(
-					`{"foreground":{"pid":7,"name":%q,"argv0":"/bin/codex"}}`, tc.refreshed))}})
-			}
-			endpoint := feedSocket(t, steps)
+					`{"records":[{"app":"codex","owner":{"pid":%d,"name":"codex.1.old"},"state":"done"}]}`, tc.ownerPID))}},
+			})
 			feed, err := feedTeam(t).TurnFeed(t.Context(), endpoint)
 			if err != nil {
 				t.Fatal(err)

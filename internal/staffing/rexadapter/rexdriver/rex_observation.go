@@ -6,8 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	harness "github.com/aq2bq/hergy/internal/agentcli"
-
 	staffing "github.com/aq2bq/hergy/internal/staffing"
 
 	"github.com/aq2bq/hergy/internal/domain/name"
@@ -226,13 +224,10 @@ func (f *rexFeed) updateBlock(ctx context.Context, key rexBlockKey, block *rexBl
 func (block *rexBlock) read(call func(string, any) error) {
 	change := block.dirty
 	block.dirty = 0
-	readProcess := func() {
+	if change&rexclient.ProcessChanged != 0 {
 		process, err := rexclient.ReadProcess(call)
 		block.process, block.err = rexProcess(process), err
 		block.processRead = err == nil
-	}
-	if change&rexclient.ProcessChanged != 0 {
-		readProcess()
 	}
 	if block.err != nil || block.process.LastExit != nil || block.attempt.Watcher {
 		return
@@ -240,16 +235,6 @@ func (block *rexBlock) read(call func(string, any) error) {
 	block.dirty &^= rexclient.StatusChanged
 	reports, err := readStatusReports(call)
 	block.err = err
-	if err == nil {
-		foreground := block.process.Foreground
-		app := harness.Lookup(block.attempt.Kind).App()
-		// An executable rename can change the reported owner without a process event.
-		if foreground.PID != 0 && slices.ContainsFunc(reports, func(report rexStatus) bool {
-			return report.App == app && report.Owner.PID == foreground.PID && !ownsRexProcess(foreground, report.Owner)
-		}) {
-			readProcess()
-		}
-	}
 	block.status = matchRexStatus(block.process, reports, block.attempt.Kind)
 }
 

@@ -82,7 +82,8 @@ func (r *Rex) PromptWait(target name.Target, text i18n.AgentText, timeout int) e
 
 func (r *Rex) submitPrompt(a staffingfile.RexAttempt, input rexclient.PromptInput) error {
 	input.Session, input.Block = r.session.String(), a.BlockID
-	input.App = harness.Lookup(a.Kind).App().String()
+	driver := harness.Lookup(a.Kind)
+	input.App, input.Program = driver.App().String(), driver.RexProgram()
 	out, err := rexclient.SubmitPrompt(r.ctx, input, r.run)
 	return rexReceipt(out, err)
 }

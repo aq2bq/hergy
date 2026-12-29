@@ -106,13 +106,14 @@ func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
 			}
 		case "do":
 			var input struct {
-				App string `json:"App"`
+				App     string `json:"app"`
+				Program string `json:"program"`
 			}
 			if err := json.Unmarshal(in, &input); err != nil {
 				t.Fatal(err)
 			}
-			if input.App != "antigravity" {
-				t.Errorf("prompt app = %q, want antigravity", input.App)
+			if input.App != "antigravity" || input.Program != "agy" {
+				t.Errorf("prompt app/program = %q/%q, want antigravity/agy", input.App, input.Program)
 			}
 			return []byte("hergy:received"), nil
 		}
@@ -133,24 +134,37 @@ func TestAgyStatusAndPromptUseAntigravity(t *testing.T) {
 }
 
 func TestRexStatusMatchesArgv0AfterTheExecutableIsRenamed(t *testing.T) {
-	var proc rexProcess
-	if err := json.Unmarshal([]byte(`{"foreground":{"pid":42,"name":"agy.1797998886847425000.old","argv0":"/fixture/bin/agy"}}`), &proc); err != nil {
-		t.Fatal(err)
-	}
-	at := time.Unix(100, 0)
 	for _, tc := range []struct {
-		name        string
-		pid         int
-		owner, want string
+		name, kind, process, owner string
+		pid                        int
+		want                       string
 	}{
-		{"renamed executable", 42, "agy", "idle"},
-		{"reported process name", 42, "agy.1797998886847425000.old", "idle"},
-		{"different PID", 43, "agy", ""},
-		{"different name", 42, "other", ""},
+		{"renamed agy", "agy", `{"pid":42,"name":"agy.1.old","argv0":"/fixture/bin/agy"}`, "agy", 42, "done"},
+		{"reported process name", "agy", `{"pid":42,"name":"agy.1.old","argv0":"/fixture/bin/agy"}`, "agy.1.old", 42, "done"},
+		{"deleted Codex executable", "codex", `{"pid":42,"name":"codex","path":null,"argv0":"/fixture/bin/codex"}`, "codex.1.old", 42, "done"},
+		{"Codex name without argv0", "codex", `{"pid":42,"name":"codex"}`, "codex.1.old", 42, "done"},
+		{"different PID", "codex", `{"pid":42,"name":"codex","argv0":"/fixture/bin/codex"}`, "codex.1.old", 43, ""},
+		{"different program", "codex", `{"pid":42,"name":"zsh","argv0":"-zsh"}`, "codex.1.old", 42, ""},
+		{"versioned Claude", "claude", `{"pid":42,"name":"2.1.355","argv0":"claude"}`, "2.1.354", 42, "done"},
+		{"OpenCode owner matches argv0", "opencode", `{"pid":42,"name":"opencode-worker","argv0":"/fixture/bin/opencode"}`, "opencode", 42, "done"},
+		{"OpenCode requires the owner's name", "opencode", `{"pid":42,"name":"opencode","argv0":"/fixture/bin/opencode"}`, "other", 42, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			report := rexStatus{status: rexclient.StatusIdle, State: "idle", App: agentkind.ReadRexName("antigravity"), Updated: at, Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
-			if got := matchRexStatus(proc, []rexStatus{report}, agentkind.FromProfile("agy")).State; got != tc.want {
+			var proc rexProcess
+			if err := json.Unmarshal([]byte(`{"foreground":`+tc.process+`}`), &proc); err != nil {
+				t.Fatal(err)
+			}
+			kind := agentkind.FromProfile(tc.kind)
+			app := kind.RexName()
+			switch tc.kind {
+			case "agy":
+				app = agentkind.ReadRexName("antigravity")
+			case "claude":
+				app = agentkind.ReadRexName("claude-code")
+			}
+			report := rexStatus{status: rexclient.StatusDone, State: "done", App: app, Updated: time.Unix(100, 0),
+				Owner: rexProcessIdentity{PID: tc.pid, Name: tc.owner}}
+			if got := matchRexStatus(proc, []rexStatus{report}, kind).State; got != tc.want {
 				t.Fatalf("matched status = %q, want %q", got, tc.want)
 			}
 		})
