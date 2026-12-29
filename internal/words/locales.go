@@ -122,6 +122,18 @@ var localeMessages = map[string]Text{
 	"status.pane_session":                 bilingual(" (Rex session: %s)", "（Rex セッション: %s）"),
 	"status.no_watcher":                   english("no watcher is running; hergy turns %s {{start}}s it\n"),
 
+	"status.undelivered_one":                 english("undelivered to %s: %d {{message}}, oldest %s ago (%s)"),
+	"status.undelivered_many":                english("undelivered to %s: %d {{message}}s, oldest %s ago (%s)"),
+	"status.delivery.working":                english("{{working}}"),
+	"status.delivery.waiting_for_permission": english("{{waiting-for-permission}}"),
+	"status.delivery.status_unknown":         english("{{status}} is unknown"),
+	"status.delivery.unanswered_question":    english("waiting for an answer to the handoff {{question}}"),
+	"status.delivery.waiting_for_turn_end":   english("waiting for the {{turn}} to end"),
+	"status.delivery.recipient_missing":      english("recipient is missing"),
+	"status.delivery.no_watcher":             english("no {{watcher}} is running"),
+	"status.delivery.inbox_unread":           english("{{watcher}} has yet to read the inbox"),
+	"status.delivery.pending_delivery":       english("waiting for delivery"),
+
 	"status.recovery_checking":           english("recovering after the Rex restart"),
 	"status.recovery_restarting":         english("restarting (%d/%d)"),
 	"status.recovery_waiting_draft":      english("waiting to restart: unsent text in the {{prompt}}"),

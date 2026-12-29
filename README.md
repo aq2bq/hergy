@@ -96,6 +96,12 @@ long the sender has been waiting when its agents are idle. The turn returns
 to the human if the recipient team stops or the two teams are unlinked.
 Stopping a parent leaves its children running. `hergy down` lists those children.
 
+When messages are still waiting, `hergy status` shows the count for each
+recipient, how long the oldest message has been waiting, and its reason.
+The reason uses the watcher's saved checkpoint and can differ from the live
+member status. A message in both the box and inbox counts once.
+`hergy status --json` includes these rows under `undelivered`.
+
 ## A team template (team.yaml)
 
 ```yaml

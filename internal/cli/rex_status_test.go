@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +12,13 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/staffing"
+	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
+	"github.com/aq2bq/hergy/internal/statefile"
+	"github.com/aq2bq/hergy/internal/turntaking"
+	turnfile "github.com/aq2bq/hergy/internal/turntaking/statefile"
 )
 
 func TestRexStatusMarksAnUnchangedWorkingScreen(t *testing.T) {
@@ -185,4 +194,107 @@ func TestRexStatusKeepsTemplateAndHireOrderInTextAndJSON(t *testing.T) {
 	if got := list.Instances[0].Members; !slices.Equal(got, want) {
 		t.Fatalf("status JSON rows = %+v, want %+v", got, want)
 	}
+}
+
+func TestRexStatusShowsUndeliveredFromTheWatchersCheckpoint(t *testing.T) {
+	f, root := newCLIRex(t)
+	mustRun(t, "new", "demo")
+	teamPane := cliWindow(1, "demo", cliBlock(1, "demo-lead", "done"))
+	watcherBlock := cliBlock(2, "demo-turns", "")
+	watcherPane := cliWindow(2, "turns:demo", watcherBlock)
+	registerCLIRun(t, f.proj, "demo", "demo", teamPane)
+	placeCLIWindows(t, root, teamPane, watcherPane)
+
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, _ := domainname.ParseInstanceName("demo")
+	run, ok, err := store.Read(instance)
+	if err != nil || !ok {
+		t.Fatalf("read launch: %t, %v", ok, err)
+	}
+	watcher, err := store.StageWatcher(instance, run.Generation(), watcherBlock.Label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	window, _ := rexid.ParseWindow(watcherPane.ID)
+	block, _ := rexid.ParseBlock(watcherBlock.ID)
+	if err := store.PlaceRexAttempt(instance, run.Generation(), watcher, window, block); err != nil {
+		t.Fatal(err)
+	}
+	executable := run.Launch().Executable
+	if executable == "" {
+		executable = "/fixture/hergy"
+	}
+	processFile := filepath.Join(root, watcherBlock.ID+".process")
+	writeFile(t, processFile, fmt.Sprintf(`{"foreground":{"pid":8,"name":"hergy","path":%q}}`, executable))
+
+	dir, err := statefile.DefaultDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := screenClock
+	t.Cleanup(func() { screenClock = previous })
+	now := time.Unix(1000, 0).UTC()
+	screenClock = func() time.Time { return now }
+	launch := run.Staffing()
+	model := turntaking.NewInstance(launch.Ref())
+	model.SetParticipations(launch.Participations(), now)
+
+	out := mustRun(t, "status", "demo", "--json")
+	if strings.Contains(out, `"undelivered"`) {
+		t.Fatalf("status with an empty inbox and box = %s", out)
+	}
+
+	inbox := turnfile.InboxDir(dir, "demo")
+	oldest := now.Add(-2 * time.Minute)
+	queued := turntaking.TeamMessage{Sender: staffing.MemberRef{Launch: "audit", Name: "audit-writer"},
+		Recipient: launch.Member("demo-lead"), At: oldest, Text: "boxed"}
+	model.ReceiveTeamMessage(queued)
+	if err := turnfile.Write(turnfile.Path(dir, "demo"), "demo", model); err != nil {
+		t.Fatal(err)
+	}
+	if err := turnfile.WriteInbox(inbox, queued); err != nil {
+		t.Fatal(err)
+	}
+	queued.At, queued.Text = now.Add(-time.Minute), "unread"
+	if err := turnfile.WriteInbox(inbox, queued); err != nil {
+		t.Fatal(err)
+	}
+
+	wantCLIContains(t, mustRun(t, "status", "demo", "--lang", "ja"), "demo-lead: done",
+		"undelivered to demo-lead: 2 messages, oldest 2m0s ago (status is unknown)")
+	wantCLIContains(t, mustRun(t, "status"), "  undelivered to demo-lead: 2 messages")
+	check := func(out, reason string) {
+		t.Helper()
+		entry := fmt.Sprintf(`{"member":"demo-lead","count":2,"oldest_at":%q,"reason":%q}`, oldest.Format(time.RFC3339), reason)
+		var value struct {
+			Undelivered []map[string]any `json:"undelivered"`
+		}
+		if err := json.Unmarshal([]byte(out), &value); err != nil {
+			t.Fatal(err)
+		}
+		var want map[string]any
+		if err := json.Unmarshal([]byte(entry), &want); err != nil {
+			t.Fatal(err)
+		}
+		if len(value.Undelivered) != 1 || !maps.Equal(value.Undelivered[0], want) {
+			t.Fatalf("undelivered = %s, want %s", out, entry)
+		}
+	}
+	check(mustRun(t, "status", "demo", "--json"), "status_unknown")
+	var all struct {
+		Teams []json.RawMessage `json:"teams"`
+	}
+	if err := json.Unmarshal([]byte(mustRun(t, "status", "--json")), &all); err != nil || len(all.Teams) != 1 {
+		t.Fatalf("status JSON list = %v, %v", all, err)
+	}
+	check(string(all.Teams[0]), "status_unknown")
+	writeFile(t, processFile, `{"last_exit":{"exit_code":0}}`)
+	check(mustRun(t, "status", "demo", "--json"), "no_watcher")
+	if items, err := turnfile.ReadInbox(inbox); err != nil || len(items) != 2 {
+		t.Fatalf("status changed the inbox: %v, %v", items, err)
+	}
+	onlyCLIRexReads(t, root)
 }

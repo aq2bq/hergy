@@ -117,15 +117,31 @@ type boxDelivery struct {
 }
 
 func (t *Instance) drainBox(m *Member, at time.Time) *boxDelivery {
-	if !t.contains(m) {
-		return nil
-	}
-	agent := m.agent
-	if agent == nil || agent.exited || !agent.readiness.acceptsBox() || m.question != nil || len(m.box) == 0 ||
-		(agent.stop != nil && agent.stop.Kind == ReportedDone) {
+	if t.boxWait(m) != boxReady || len(m.box) == 0 {
 		return nil
 	}
 	return t.deliverBox(m, at)
+}
+
+func (t *Instance) boxWait(m *Member) DeliveryWait {
+	if !t.contains(m) || m.agent == nil || m.agent.exited {
+		return DeliveryRecipientMissing
+	}
+	agent := m.agent
+	switch {
+	case agent.readiness == Working:
+		return DeliveryWorking
+	case agent.readiness == WaitingForPermission:
+		return DeliveryPermission
+	case !agent.readiness.acceptsBox():
+		return DeliveryStatusUnknown
+	case m.question != nil:
+		return DeliveryUnansweredQuestion
+	case agent.stop != nil && agent.stop.Kind == ReportedDone:
+		return DeliveryTurnEnd
+	default:
+		return boxReady
+	}
 }
 
 func (t *Instance) deliverBox(m *Member, at time.Time) *boxDelivery {

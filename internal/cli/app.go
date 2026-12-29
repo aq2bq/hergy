@@ -953,7 +953,7 @@ func runStatus(env environment.Env, opts *options.Status, stdout, stderr io.Writ
 		one := rows[0]
 		r := one.Instance.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONInstance{Instance: one.Instance.Name.String(), Template: one.Instance.Template, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings, Relations: statusJSONRelations(one.Relations)})
+			return writeStatusJSON(stdout, statusJSONOf(one))
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
@@ -966,6 +966,7 @@ func runStatus(env environment.Env, opts *options.Status, stdout, stderr io.Writ
 			field(stdout, row.Label, row.Value)
 		}
 		fmt.Fprint(stdout, one.NoWatcher)
+		printUndelivered(stdout, one.Undelivered, "")
 		if one.MoveHint != "" {
 			fmt.Fprintln(stdout, one.MoveHint)
 		}
@@ -989,11 +990,7 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 	for i, one := range rows {
 		entry := one.Instance
 		if asJSON {
-			if entry.Built == nil {
-				teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Relations: statusJSONRelations(one.Relations)})
-				continue
-			}
-			teams = append(teams, statusJSONInstance{Instance: entry.Name.String(), Template: entry.Template, Error: entry.Broken, Watching: one.Watching, Members: statusJSONRows(one.Rows), RexResumeWarnings: one.RexResumeWarnings, Relations: statusJSONRelations(one.Relations)})
+			teams = append(teams, statusJSONOf(one))
 			continue
 		}
 		if i > 0 {
@@ -1003,6 +1000,7 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 		for _, relation := range one.Relations {
 			indentField(stdout, 1, relation.Kind, relation.Run.Instance)
 		}
+		printUndelivered(stdout, one.Undelivered, "  ")
 		if entry.Built == nil {
 			if entry.Elsewhere {
 				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.template_elsewhere"))
@@ -1025,6 +1023,24 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 		return printStatusJSONList(stdout, teams)
 	}
 	return nil
+}
+
+func printUndelivered(stdout io.Writer, rows []status.Undelivered, indent string) {
+	now := screenClock()
+	for _, row := range rows {
+		fmt.Fprintln(stdout, indent+row.Text(now))
+	}
+}
+
+func statusJSONOf(one app.InstanceStatus) statusJSONInstance {
+	entry := statusJSONInstance{Instance: one.Instance.Name.String(), Template: one.Instance.Template,
+		Error: one.Instance.Broken, Watching: one.Watching, Relations: statusJSONRelations(one.Relations),
+		Undelivered: one.Undelivered}
+	if one.Instance.Built != nil {
+		entry.Members = statusJSONRows(one.Rows)
+		entry.RexResumeWarnings = one.RexResumeWarnings
+	}
+	return entry
 }
 
 // statusRowJSON is one status row as JSON: the state hergy status prints, and
@@ -1075,6 +1091,7 @@ type statusJSONInstance struct {
 	Watching          bool                       `json:"watching"`
 	RexResumeWarnings []display.RexResumeWarning `json:"rex_resume_warnings,omitempty"`
 	Relations         []statusRelationJSON       `json:"relations,omitempty"`
+	Undelivered       []status.Undelivered       `json:"undelivered,omitempty"`
 }
 
 // statusJSONList is status --json with no team name: every running team.
