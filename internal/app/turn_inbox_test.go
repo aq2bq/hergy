@@ -2,10 +2,12 @@ package app
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/recovery"
 	recoveryfile "github.com/aq2bq/hergy/internal/recovery/statefile"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -74,6 +76,95 @@ func TestInboxWatcherKeepsMessageUntilSavedDeliveryAndDeduplicatesOnRestart(t *t
 	expect(0, turntaking.InboxFinished)
 	if got := f.w.terminal.(*watcherPrompt).deliveries; len(got) != 1 || got[0] != "report" {
 		t.Fatalf("deliveries = %v", got)
+	}
+}
+
+func TestInboxWatcherDeliversOnceAndKeepsFileUntilReceipt(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind             string
+		nudged, restart, grace bool
+	}{
+		{name: "already done", kind: "codex"},
+		{name: "after a nudge", kind: "codex", nudged: true},
+		{name: "after watcher restart", kind: "codex", restart: true},
+		{name: "after reported done grace", kind: "agy", grace: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newTurnsFixture(t)
+			attempt := f.registerKind(t, tc.kind, true)
+			w := f.w
+			w.inbox = turnfile.InboxDir(filepath.Dir(w.watch.Path), "demo")
+			t.Cleanup(func() { w.closeInbox() })
+			set := func(status string, seq int) {
+				f.now = f.now.Add(time.Second)
+				f.set("demo-lead", status, seq)
+				f.agents[0].Kind, f.agents[0].StatusAt = agentkind.FromRecord(tc.kind), f.now
+			}
+			set("done", 1)
+			w.tick()
+			if tc.nudged || tc.restart || tc.grace {
+				// A nudge has no watcher note. The watcher sees the new working report.
+				set("working", 2)
+				w.tick()
+			}
+			input := turntaking.TeamMessage{
+				Sender:    staffing.MemberRef{Launch: "audit", Name: "audit-writer"},
+				Recipient: w.watch.Instance().NamedMember("lead").Ref(),
+				At:        f.now, Text: "report",
+			}
+			expect := func(state turntaking.InboxState, files int) {
+				t.Helper()
+				saved, _, err := turnfile.ReadInstance(w.watch.Path)
+				if err != nil || saved == nil || saved.TeamMessageState(input) != state {
+					t.Fatalf("checkpoint does not have inbox state %v: %v", state, err)
+				}
+				items, err := turnfile.ReadInbox(w.inbox)
+				if err != nil || len(items) != files {
+					t.Fatalf("inbox = %v, %v; want %d files", items, err, files)
+				}
+			}
+			prompt := &watcherPrompt{beforeDelivery: func() { expect(turntaking.InboxPending, 1) }}
+			w.terminal = prompt
+			if err := turnfile.WriteInbox(w.inbox, input); err != nil {
+				t.Fatal(err)
+			}
+			w.tick()
+			if tc.nudged || tc.restart || tc.grace {
+				expect(turntaking.InboxPending, 1)
+				if len(prompt.deliveries) != 0 {
+					t.Fatalf("delivered while working: %v", prompt.deliveries)
+				}
+			}
+			if tc.restart {
+				w.closeInbox()
+				next := newTurnWatcher(w.team, w.graph, prompt, w.watch.Path, w.out)
+				next.inbox, next.generation, next.read, next.clock = w.inbox, w.generation, w.read, w.clock
+				w = next
+			}
+			if tc.nudged {
+				if err := turnfile.WriteSignal(w.signals, turnfile.Signal{Member: "lead", At: f.now.Add(time.Second),
+					Source: tc.kind, Generation: w.generation.String(), Attempt: attempt.ID, Block: attempt.BlockID}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.nudged || tc.restart || tc.grace {
+				set("done", 3)
+				w.tick()
+			}
+			if tc.grace {
+				expect(turntaking.InboxPending, 1)
+				if len(prompt.deliveries) != 0 {
+					t.Fatalf("delivered during the grace period: %v", prompt.deliveries)
+				}
+				f.now = f.now.Add(turntaking.SignalGrace)
+				w.tick()
+			}
+			expect(turntaking.InboxFinished, 0)
+			w.tick()
+			if !slices.Equal(prompt.deliveries, []i18n.AgentText{"report"}) {
+				t.Fatalf("deliveries = %v, want one report", prompt.deliveries)
+			}
+		})
 	}
 }
 

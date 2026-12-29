@@ -14,9 +14,10 @@ import (
 )
 
 type watcherPrompt struct {
-	working    bool
-	questions  []i18n.AgentText
-	deliveries []i18n.AgentText
+	working        bool
+	questions      []i18n.AgentText
+	deliveries     []i18n.AgentText
+	beforeDelivery func()
 }
 
 func (p *watcherPrompt) PromptWait(_ name.Target, text i18n.AgentText, _ int) error {
@@ -25,6 +26,9 @@ func (p *watcherPrompt) PromptWait(_ name.Target, text i18n.AgentText, _ int) er
 }
 
 func (p *watcherPrompt) ConfirmPrompt(_ name.Target, text i18n.AgentText) error {
+	if p.beforeDelivery != nil {
+		p.beforeDelivery()
+	}
 	p.deliveries = append(p.deliveries, text)
 	return p.recheck()
 }
