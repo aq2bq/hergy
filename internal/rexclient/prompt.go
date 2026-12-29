@@ -37,8 +37,10 @@ local block = rex.args.block
 local awaiting = false
 local owner
 local since
-local function sameProcess(report)
-  if not report or not owner or not owner.pid or owner.pid == 0 or report.pid ~= owner.pid then
+local function matchesReport(record)
+  local report = record and record.owner
+  if not report or not record.effective_app or record.effective_app ~= rex.args.app
+      or not owner or not owner.pid or owner.pid == 0 or report.pid ~= owner.pid then
     return false
   end
   local program = rex.args.program ~= "" and rex.args.program or report.name
@@ -49,8 +51,7 @@ end
 rex.on("terminal.program_status_changed", function(ctx, ev)
   if not awaiting or ctx.block_id ~= block or ev.reason ~= "report" then return end
   local state = ev.record
-  if state and state.state == "working" and sameProcess(state.owner)
-      and state.updated_at > since then
+  if matchesReport(state) and state.state == "working" and state.updated_at > since then
     print("hergy:received")
     rex.stop(0)
   end
@@ -74,8 +75,7 @@ rex.after(0, function()
   local status = read("program_status")
   local working = false
   for _, record in ipairs(status.records) do
-    if sameProcess(record.owner)
-        and record.effective_app == rex.args.app then
+    if matchesReport(record) then
       if record.state == "blocked" then return refuse("hergy:blocked") end
       if record.state == "error" then return refuse("hergy:not-ready") end
       if record.state == "working" then working = true end
