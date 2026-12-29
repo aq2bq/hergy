@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0 - 2026-12-29
+
+### Added
+
+- `hergy status` shows messages that have not been delivered: the recipient, the count, the age of the oldest one, and why it is waiting. `hergy status --json` lists the same under `undelivered` as `member`, `count`, `oldest_at`, and `reason`, and omits the field when nothing is waiting. `status_unknown` means the watcher cannot read the recipient's status. `working` is a normal wait (PR #175).
+- Add `lab.py check prompt-receipt`, which runs the prompt's Rex Lua on a dedicated Rex server. CI does not run it (PR #176).
+
+### Fixed
+
+- Deliver messages to a member whose executable was renamed or deleted while it was running, as an agent's self-update does. The watcher read that member's status as unknown and kept its messages undelivered while `hergy status` showed `done`. A status report now belongs to a member when the PID matches and the foreground is still that member's program (PR #174, PR #176).
+- Confirm that a prompt was received only from a status report of the member's own app. A `working` report from another app with the same PID could confirm it before (PR #176).
+- On a dedicated Rex server with a live Codex, switching the watcher from 0.20.0 to 0.21.0 delivered the messages that 0.20.0 had left waiting, once each. Going back to 0.20.0 kept the conversation memory and identical JSON from `hergy status`, `hergy up --resume --dry`, and `hergy transcript`. State file formats are unchanged. The rename was made by hand. A real agy self-update and a live OpenCode session were not tested.
+- Rex keeps a status report after its program exits. If the same program restarts in the same pane with the same PID, hergy can read the old report until the new process files its own. PID reuse itself was not reproduced.
+
 ## 0.20.0 - 2026-12-28
 
 ### Added
