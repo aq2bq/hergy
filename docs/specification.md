@@ -14,7 +14,7 @@ Use `hergy <command> --help` for arguments and options.
 | --- | --- |
 | `hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]` | Start a team instance or resume its members |
 | `hergy down [team\|worker] [--dry] [--json] [-C <dir>]` | Stop a team instance, or one of its workers |
-| `hergy status [team] [--json] [-C <dir>]` | Show team instance relations, member and worker status, waits for another team, and undelivered messages |
+| `hergy status [team] [--json] [-C <dir>]` | Show team relations, member and worker status, turn waits, and undelivered messages |
 | `hergy link <team> (--parent <team> \| --pair <team>)` | Link two running team instances |
 | `hergy unlink <team> <other-team>` | Remove the relation between two running team instances |
 | `hergy transcript <team> [--run <number>] [--json]` | Read a team instance's member and worker session records |

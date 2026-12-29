@@ -75,9 +75,19 @@ func TestUndeliveredCountsOnlyInboxMessagesWithoutAReceipt(t *testing.T) {
 	if got := r.Undelivered(inbox, roster, true); !slices.Equal(got, want) {
 		t.Fatalf("undelivered = %+v, want %+v", got, want)
 	}
+	r.Roster(at.Add(time.Minute), r.dev, r.spec)
+	saved, err := Restore(r.Record())
+	if err != nil {
+		t.Fatal(err)
+	}
+	roster = roster[1:]
+	want[1] = UndeliveredMessages{Member: "lead", Count: 1, OldestAt: inbox[2].At, Reason: DeliveryRecipientMissing}
+	if got := saved.Undelivered(inbox, roster, true); !slices.Equal(got, want) {
+		t.Fatalf("undelivered after the participation left = %+v, want %+v", got, want)
+	}
 	var missing *Instance
-	got := missing.Undelivered(inbox[2:3], roster, false)
-	want = []UndeliveredMessages{{Member: "lead", Count: 1, OldestAt: inbox[2].At, Reason: DeliveryNoWatcher}}
+	got := missing.Undelivered(inbox[3:4], roster, false)
+	want = []UndeliveredMessages{{Member: "dev", Count: 1, OldestAt: inbox[3].At, Reason: DeliveryNoWatcher}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("undelivered before first checkpoint = %+v, want %+v", got, want)
 	}

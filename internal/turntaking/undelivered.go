@@ -64,12 +64,8 @@ func (t *Instance) Undelivered(inbox []TeamMessage, roster []staffing.Participat
 		}
 	}
 	for _, input := range inbox {
-		if t != nil {
-			switch t.TeamMessageState(input) {
-			case InboxPending, InboxFinished:
-				continue
-			case InboxMissing, InboxStale:
-			}
+		if t != nil && t.inboxHandoff(input) != nil {
+			continue
 		}
 		reason := DeliveryInboxUnread
 		if !slices.ContainsFunc(roster, func(member staffing.Participation) bool {

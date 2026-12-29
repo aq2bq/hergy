@@ -31,11 +31,14 @@ func readStatusTurns(launch *staffing.Launch, watching bool, now time.Time, obse
 	roster := launch.Participations()
 	var turn *turntaking.DisplayReading
 	switch {
-	case model != nil && model.Launch() != launch.Ref():
-		model = nil
-	case model != nil && watching:
-		display := model.DisplayReading()
-		turn = &display
+	case model != nil:
+		if watching {
+			display := model.DisplayReading()
+			turn = &display
+		}
+		if model.Launch() != launch.Ref() {
+			model = nil
+		}
 	case legacy != nil:
 		if watching {
 			display := legacy.DisplayReading()
