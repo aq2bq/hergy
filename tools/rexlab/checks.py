@@ -5,11 +5,12 @@ import posixpath
 import re
 import stat
 import subprocess as sp
+import sys
 import time
 import uuid
 from pathlib import Path
 
-from probe import read, wait
+from probe import HERE, read, wait
 from team import MEMBERS, Team, watcher_events
 
 
@@ -326,6 +327,25 @@ def codex_turn_done(lab):
     lab.evidence("codex-turn-done-missing", {"injected": missing, "unchanged": unchanged})
     if not all(unchanged.values()):
         raise CheckFailed(f"an absent Codex thread changed state: {unchanged}")
+
+
+def prompt_receipt(lab, pane, source):
+    go = (source / "internal/rexclient/prompt.go").read_text(encoding="utf-8")
+    _, found, tail = go.partition("const rexPrompt = `")
+    prompt, closed, _ = tail.partition("`")
+    if not found or not closed or not prompt.strip():
+        raise RuntimeError("could not read the rexPrompt Lua constant")
+    fixture = (HERE / "testdata/prompt-receipt.lua").read_text(encoding="utf-8")
+    script = fixture.replace("-- INSERT_REX_PROMPT", prompt, 1)
+    sid, bid = pane
+    output = lab.rex("do", "-s", sid, "-b", bid, "--fail-fast", "-e", script, save=True)
+    rows = [line for line in output.stdout.splitlines() if line.startswith("prompt-receipt ")]
+    if not rows:
+        raise RuntimeError("the Rex Lua fixture returned no receipt results")
+    print(*rows, sep="\n", file=sys.stderr)
+    failed = [line for line in rows if line.startswith("prompt-receipt fail ")]
+    if failed:
+        raise CheckFailed("\n".join(failed))
 
 
 def check(lab, mode, restart_server):

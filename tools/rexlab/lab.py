@@ -18,7 +18,7 @@ sys.dont_write_bytecode = True
 
 import member_tool
 import no_status
-from checks import check, check_result, recovery_graces, source_records_recovery
+from checks import check, check_result, prompt_receipt, recovery_graces, source_records_recovery
 from probe import HERE, NAME, Probe, same_endpoint, wait, write_json
 from team import MEMBERS, Team, validate_up_extra
 
@@ -32,6 +32,8 @@ no-status        Claude Code is restored without a program status and recovers o
                  Builds its own lab, so the lab name must be unused.
                  no-status-control in events.jsonl is a control whose verdict is fail.
 codex-turn-done  A turn end from an unknown Codex conversation leaves the saved one chosen.
+prompt-receipt   Check the prompt's Rex Lua ownership and receipt rules with fixture
+                 responses. Starts and cleans up a fresh lab without agent teams.
 
 normal and no-status take about 5 minutes. The verdict and exit code are pass 0,
 fail 1, and unverified 2 when the environment kept the check from measuring.
@@ -189,6 +191,15 @@ def doctor(lab, expect_version=None):
     return answers
 
 
+@contextlib.contextmanager
+def lab_capacity(lab):
+    with lock(lab.root.parent / ".capacity.lock"):
+        labs = [path for path in lab.root.parent.iterdir() if (path / "lab.json").is_file()]
+        if len(labs) >= 2:
+            raise RuntimeError("at most two labs can run side by side")
+        yield
+
+
 def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False, project=None, extra=()):
     validate_up_extra(extra)
     if claude_restore_fixture and project is not None:
@@ -206,10 +217,7 @@ def begin(lab, source, team, claude_restore_fixture=False, installed_rules=False
         commit = git(source, "rev-parse", "HEAD")
         if lab.log is None:
             lab.evidence_dir("up", commit)
-        with lock(lab.root.parent / ".capacity.lock"):
-            labs = [path for path in lab.root.parent.iterdir() if (path / "lab.json").is_file()]
-            if len(labs) >= 2:
-                raise RuntimeError("at most two labs can run side by side")
+        with lab_capacity(lab):
             lab.prepare(source, commit, installed_rules)
             lab.meta["source_recovery"] = source_records_recovery(source)
             lab.meta["recovery_graces_seconds"] = recovery_graces(source)
@@ -397,15 +405,15 @@ def parse():
     turns.add_argument("--team", type=name_arg)
     checks = cmds.add_parser("check", help="run one experiment and record its verdict",
                              formatter_class=argparse.RawDescriptionHelpFormatter, epilog=CHECKS)
-    checks.add_argument("mode", choices=("normal", "two-teams", "no-status", "codex-turn-done"),
-                        help="no-status starts a fresh lab. Other checks use an existing lab")
-    checks.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree for no-status")
+    checks.add_argument("mode", choices=("normal", "two-teams", "no-status", "codex-turn-done", "prompt-receipt"),
+                        help="no-status and prompt-receipt start a fresh lab")
+    checks.add_argument("--source", type=lambda s: Path(s).resolve(), help="hergy worktree for a fresh lab check")
     args = parser.parse_args()
     if args.action == "up" and args.extra:
         if args.extra.pop(0) != "--":
             parser.error("extra hergy up arguments must follow --")
-    if args.action == "check" and args.source is not None and args.mode != "no-status":
-        parser.error("check --source is only for no-status; otherwise pass it to up")
+    if args.action == "check" and args.source is not None and args.mode not in ("no-status", "prompt-receipt"):
+        parser.error("check --source is for no-status and prompt-receipt; otherwise pass it to up")
     return args
 
 
@@ -427,6 +435,27 @@ def main():
                     raise RuntimeError("check no-status requires an unused lab")
                 begin(lab, source, "probe", claude_restore_fixture=True)
                 no_status.run(lab, restart_server)
+
+            return check_result(lab, args.mode, exercise)
+        if args.action == "check" and args.mode == "prompt-receipt":
+            source = args.source or HERE.parent.parent
+            commit = git(source, "rev-parse", "HEAD")
+            lab.evidence_dir("check-prompt-receipt", commit)
+
+            def exercise():
+                if lab.root.exists():
+                    raise RuntimeError("check prompt-receipt requires an unused lab")
+                try:
+                    with lab_capacity(lab):
+                        lab.prepare(source, commit)
+                    lab.start()
+                    launch_witness(lab)
+                    doctor(lab)
+                    prompt_receipt(lab, witness_pane(lab), source)
+                finally:
+                    if lab.meta:
+                        lab.cleanup()
+                        print("remaining_processes: 0", file=sys.stderr)
 
             return check_result(lab, args.mode, exercise)
         if lab.meta:
