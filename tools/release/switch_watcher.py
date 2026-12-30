@@ -40,20 +40,44 @@ def wait(condition, failure, seconds=15):
     sys.exit(f"stopped: {failure}")
 
 
+def blocks(session):
+    for window in rex("api", "call", "-s", session, "session.view").get("windows", []):
+        for layer in window.get("layers", []):
+            yield from layer.get("blocks", [])
+
+
 def find(team):
     label, panes = f"{team}-turns", []
     for session in rex("list", "--json")["sessions"]:
         sid = session["session_id"]
-        for window in rex("api", "call", "-s", sid, "session.view").get("windows", []):
-            for layer in window.get("layers", []):
-                panes += [(sid, b["block_id"]) for b in layer.get("blocks", []) if b.get("label") == label]
+        panes.extend((sid, block["block_id"]) for block in blocks(sid) if block.get("label") == label)
     if len(panes) != 1:
         sys.exit(f"stopped: {len(panes)} panes are labelled {label}")
     return panes[0]
 
 
 def running(pane, pid=None):
-    fg = process(pane).get("foreground") or {}
+    try:
+        seen = process(pane)
+    except sp.CalledProcessError as err:
+        try:
+            present = any(block["block_id"] == pane[1] for block in blocks(pane[0]))
+        except (sp.CalledProcessError, ValueError) as lookup:
+            sys.exit(f"stopped: could not read the watcher process ({err}) or locate its pane ({lookup})")
+        if not present:
+            sys.exit("stopped: the watcher exited immediately and Rex closed its pane")
+        sys.exit(f"stopped: could not read the watcher process in pane {pane[1]}: {err}")
+
+    if exited := seen.get("last_exit"):
+        code = exited.get("exit_code")
+        reason = f"exit {code}" if code is not None else json.dumps(exited)
+        try:
+            screen = out("rex", "capture", "-s", pane[0], "-b", pane[1], "--trim")
+            tail = "\n".join(screen.rstrip().splitlines()[-12:]) or "the watcher screen was empty"
+        except (sp.CalledProcessError, OSError, UnicodeError):
+            tail = "could not read the watcher screen"
+        sys.exit(f"stopped: the watcher exited immediately ({reason}) in pane {pane[1]}\n{tail}")
+    fg = seen.get("foreground") or {}
     return fg if fg.get("name") == "hergy" and fg.get("pid") != pid else None
 
 
@@ -85,7 +109,7 @@ def main():
         out("rex", "block", "close", "-s", pane[0], pane[1])
         if rollback:
             show_pending_questions(team)
-        placed = rex("run", "-s", pane[0], "-c", argv[4], "--label", f"{team}-turns", "--keep-open",
+        placed = rex("run", "-s", pane[0], "-c", argv[4], "--label", f"{team}-turns",
                      "--focus=false", "--shell=none", "--json", "--", *command)
         pane = pane[0], placed["block_ids"][0]
     new = wait(lambda: running(pane, old["pid"]), "the watcher did not start")
@@ -96,4 +120,5 @@ def main():
     print(f"{team}: pid {old['pid']} -> {new['pid']}, {gap:.2f}s without a watcher")
 
 
-main()
+if __name__ == "__main__":
+    main()
