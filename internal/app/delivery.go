@@ -87,6 +87,13 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 		return
 	}
 	plans := roster.Members
+	prepared := map[string]staffing.MemberStart{}
+	if prepare != nil {
+		for _, start := range roster.InstructionUpdates(running.Built.Starts) {
+			label := start.Name.String()
+			prepared[label], plans[label] = prepare(start, plans[label])
+		}
+	}
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {
@@ -104,8 +111,8 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 			state = node.State.Slug()
 		}
 		choice := plans[label]
-		if prepare != nil && choice.ConversationPreserved() {
-			start, choice = prepare(start, choice)
+		if checked, ok := prepared[label]; ok {
+			start = checked
 		}
 		changes := display.RenderDeliveryChanges(choice.Changes(), false)
 		planned := plannedMember(running, start, state, start.Short.String(), changes, choice)

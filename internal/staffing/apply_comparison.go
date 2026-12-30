@@ -119,6 +119,18 @@ type ApplyRosterPlan struct {
 	Broken  bool
 }
 
+// InstructionUpdates selects the template members whose planned system
+// instruction updates still need their input or conversation checked.
+func (p ApplyRosterPlan) InstructionUpdates(starts []MemberStart) []MemberStart {
+	var updates []MemberStart
+	for _, start := range starts {
+		if p.Members[start.Name.String()].ConversationPreserved() {
+			updates = append(updates, start)
+		}
+	}
+	return updates
+}
+
 // PlanApplyRoster compares defined members with the observed live roster and
 // includes removed members only when their recorded receipt warrants a row.
 // A live member can have no usable readiness report.
