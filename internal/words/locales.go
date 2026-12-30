@@ -807,6 +807,7 @@ var localeMessages = map[string]Text{
 	"instructions.reason.codex_project_conflict":     english("A Codex project config already sets developer_instructions"),
 	"instructions.reason.codex_config_conflict":      english("Codex config.toml already sets developer_instructions"),
 	"instructions.reason.codex_config_unreadable":    english("hergy could not check Codex config.toml for developer_instructions"),
+	"instructions.reason.codex_size":                 english("The escaped Codex instruction argument exceeds the 65,536-byte limit"),
 	"instructions.reason.agy_size":                   english("The instructions exceed the 24,000-byte agy limit"),
 	"instructions.reason.standalone_required":        english("OpenCode requires --standalone for this integration"),
 	"instructions.reason.opencode_config_unreadable": english("hergy could not add instructions to OPENCODE_CONFIG_CONTENT"),

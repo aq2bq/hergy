@@ -446,6 +446,7 @@
   "instructions.reason.codex_project_conflict": "A Codex project config already sets developer_instructions",
   "instructions.reason.codex_config_conflict": "Codex config.toml already sets developer_instructions",
   "instructions.reason.codex_config_unreadable": "hergy could not check Codex config.toml for developer_instructions",
+  "instructions.reason.codex_size": "The escaped Codex instruction argument exceeds the 65,536-byte limit",
   "instructions.reason.agy_size": "The instructions exceed the 24,000-byte agy limit",
   "instructions.reason.standalone_required": "OpenCode requires --standalone for this integration",
   "instructions.reason.opencode_config_unreadable": "hergy could not add instructions to OPENCODE_CONFIG_CONTENT",

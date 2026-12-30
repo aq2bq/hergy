@@ -149,6 +149,37 @@ func TestMemberInstructionsFallbackKeepsFullMessage(t *testing.T) {
 	}
 }
 
+func TestCodexInstructionLimitCountsEscapedArgumentBytes(t *testing.T) {
+	const limit = 65_536
+	start := LaunchInput{Kind: agentkind.FromProfile("codex"), Cwd: t.TempDir(), Env: map[string]string{"CODEX_HOME": t.TempDir()}}
+	driver := Lookup(start.Kind)
+	atLimit := strings.Repeat("x", limit-len(codexInstructions.arguments("")[1]))
+	for _, tc := range []struct {
+		name     string
+		body     string
+		argBytes int
+	}{
+		{"at limit", atLimit, limit},
+		{"one byte over", atLimit + "x", limit + 1},
+		{"escape adds the extra byte", atLimit[1:] + `"`, limit + 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := len(codexInstructions.arguments(tc.body)[1]); got != tc.argBytes {
+				t.Fatalf("test argument is %d bytes, want %d", got, tc.argBytes)
+			}
+			delivery := driver.PlanInstructions(start, tc.body, "en")
+			if tc.argBytes == limit {
+				if delivery.Method != instructions.Argument {
+					t.Fatalf("at limit: method %s, reason %s", delivery.Method, delivery.Reason)
+				}
+			} else if delivery.Method != instructions.Message || delivery.Startup != tc.body ||
+				delivery.Reason != "codex_size" || delivery.Refresh != instructions.Resend {
+				t.Fatalf("over limit: method %s, reason %s, refresh %s", delivery.Method, delivery.Reason, delivery.Refresh)
+			}
+		})
+	}
+}
+
 func TestCodexInstructionConflictUsesSelectedProfileAndProject(t *testing.T) {
 	home := t.TempDir()
 	root := t.TempDir()
@@ -168,22 +199,22 @@ func TestCodexInstructionConflictUsesSelectedProfileAndProject(t *testing.T) {
 	writeConfig(filepath.Join(home, "config.toml"), "[profiles.old]\ndeveloper_instructions = 'legacy'\n")
 	writeConfig(filepath.Join(home, "selected.config.toml"), "developer_instructions = 'profile'\n")
 	input := LaunchInput{Cwd: cwd}
-	if got := codexInstructionConflict(input, ""); got != "" {
+	if got := codexInstructionConflict(input); got != "" {
 		t.Fatalf("unselected profile interfered: %q", got)
 	}
 	for _, args := range [][]string{{"-p", "selected"}, {"--profile=selected"}, {"-pselected"}} {
 		input.Args = args
-		if got := codexInstructionConflict(input, ""); got != "codex_profile_conflict" {
+		if got := codexInstructionConflict(input); got != "codex_profile_conflict" {
 			t.Fatalf("%v: missed the selected config: %q", args, got)
 		}
 	}
 	writeConfig(filepath.Join(root, ".codex", "config.toml"), "developer_instructions = 'trusted project'\n")
 	input.Args = nil
-	if got := codexInstructionConflict(input, ""); got != "codex_project_conflict" {
+	if got := codexInstructionConflict(input); got != "codex_project_conflict" {
 		t.Fatalf("missed the project config above cwd: %q", got)
 	}
 	input.Cwd, input.Args = t.TempDir(), []string{"--cd", cwd}
-	if got := codexInstructionConflict(input, ""); got != "codex_project_conflict" {
+	if got := codexInstructionConflict(input); got != "codex_project_conflict" {
 		t.Fatalf("missed --cd project config: %q", got)
 	}
 }
