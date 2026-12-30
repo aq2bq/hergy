@@ -24,8 +24,12 @@ func resendPreambles(cat *catalog.Catalog, project domainplace.Project, r *Resol
 	launch := state.Staffing()
 	out := make(map[string]i18n.AgentText, len(members))
 	for _, member := range members {
-		changes := launch.CompareLastPrompt(member, deliveryDocs(cat, member.Documents), readLegacyPromptRule)
-		out[member.Name.String()] = display.Preamble(display.RenderDeliveryChanges(changes, true))
+		out[member.Name.String()] = resendPreamble(launch, cat, member)
 	}
 	return out
+}
+
+func resendPreamble(launch *staffing.Launch, cat *catalog.Catalog, member staffing.MemberStart) i18n.AgentText {
+	changes := launch.CompareLastPrompt(member, deliveryDocs(cat, member.Documents), readLegacyPromptRule)
+	return display.Preamble(display.RenderDeliveryChanges(changes, true))
 }

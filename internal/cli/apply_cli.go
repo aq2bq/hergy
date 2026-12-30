@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/aq2bq/hergy/internal/display"
-
 	"github.com/aq2bq/hergy/internal/settings/environment"
 	"github.com/aq2bq/hergy/internal/staffing"
 
@@ -132,42 +130,7 @@ func teamNotes(teams []app.ApplyInstance) map[string][]string {
 func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMember, remaining []chosen, asJSON bool) error {
 	notes := teamNotes(plan.Apply.Instances)
 	if asJSON {
-		list := jsonApplyList{Rex: jsonReadNote{OK: true}, Instances: []jsonApplyInstance{}}
-		byTeam := map[string]int{}
-		add := func(member plannedMember) {
-			index, ok := byTeam[member.Instance.Name.String()]
-			if !ok {
-				own := notes[member.Instance.Name.String()]
-				if own == nil {
-					own = []string{}
-				}
-				list.Instances = append(list.Instances, jsonApplyInstance{
-					Instance: member.Instance.Name.String(), Template: member.Instance.Template,
-					Project: member.Instance.Project, ProjectName: member.Instance.ProjectName,
-					Notes: own, Members: []jsonApplyMember{},
-				})
-				index = len(list.Instances) - 1
-				byTeam[member.Instance.Name.String()] = index
-			}
-			shown := jsonApplyMember{
-				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
-				State: member.State, How: display.ApplyHow(member.Plan.Action()), Changes: display.ApplyChanges(member.Changes),
-				CanApply: member.CanApply(), WhyNot: member.WhyNot,
-				ConversationLost:      member.Plan.ConversationLost(),
-				ConversationPreserved: member.Plan.ConversationPreserved(),
-			}
-			list.Instances[index].Members = append(list.Instances[index].Members, shown)
-		}
-		for _, member := range selected {
-			add(member)
-		}
-		for _, one := range remaining {
-			add(one.Member)
-		}
-		for i := range list.Instances {
-			list.Count += len(list.Instances[i].Members)
-		}
-		out, err := json.Marshal(list)
+		out, err := json.Marshal(applyPlanJSON(notes, selected, remaining))
 		if err != nil {
 			return err
 		}
@@ -190,6 +153,9 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 			fmt.Fprintf(stdout, "  %s: %s\n", member.Start.Short.String(), applyPlanWord(member.Plan.Action()))
 			for _, change := range member.Changes {
 				fmt.Fprintf(stdout, "    - %s\n", change.Text)
+			}
+			if member.Start.Instructions != nil {
+				printInstructionDelivery(stdout, 2, member.Start.Instructions)
 			}
 		}
 	}

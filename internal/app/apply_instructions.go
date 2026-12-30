@@ -31,6 +31,35 @@ func prepareInstructionApply(ctx context.Context, running RunningInstance, read 
 	return start, plan.WithInstructionCheck(start.Instructions != nil && start.Instructions.Refresh == want, choice)
 }
 
+// previewApplyInstructions projects the instruction input and chat for this
+// apply action without changing the launch plan or installing the instructions.
+func previewApplyInstructions(member *PlannedMember) {
+	start, run := &member.Start, member.Instance
+	lang := i18n.HandedLanguage()
+	var warnings recordingWarnings
+	switch member.Plan.Action() {
+	case staffing.Cannot:
+	case staffing.Start, staffing.Refresh:
+		body := teamPrompt(run.Built, lang, &warnings)(start)
+		staffingrex.PrepareInstructions(start, string(body), lang)
+	case staffing.Reprompt:
+		body := teamPrompt(run.Built, lang, &warnings)(start)
+		preamble := resendPreamble(run.state.Staffing(), run.Catalog, *start)
+		start.Instructions = &instructions.Delivery{
+			Method: instructions.Message, Refresh: instructions.Resend, Body: string(body), Startup: string(preamble + body),
+		}
+	case staffing.RewriteInstructions:
+		delivery := *start.Instructions
+		delivery.Startup = ""
+		start.Instructions = &delivery
+	case staffing.ResumeWithInstructions:
+		delivery := *start.Instructions
+		preamble := resendPreamble(run.state.Staffing(), run.Catalog, *start)
+		delivery.Startup = string(preamble) + delivery.Startup
+		start.Instructions = &delivery
+	}
+}
+
 func chooseApplyConversation(ctx context.Context, current staffing.Agent, live []staffingrex.Agent, start staffing.MemberStart, resume harness.Resume, supported bool) staffing.StartConversation {
 	native := staffing.ConversationKey{Agent: current.Kind.String(), Kind: "id", Value: string(current.Conversation.Active())}
 	for _, observed := range live {

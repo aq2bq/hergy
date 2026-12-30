@@ -86,8 +86,10 @@ func writeInstructionDelivery(doc *strings.Builder) {
 		"If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. " +
 		"The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.\n\n")
 	doc.WriteString("`hergy apply --dry` and the serve Apply sheet show how the change reaches the member and whether its conversation stays. " +
+		"The CLI dry run also shows each applicable member's delivery method and full body, the chat it would send, and when the instructions take effect. " +
+		"Its JSON uses the same instructions object as show and up --dry. The startup_message field contains the complete chat text or an empty string when apply sends nothing. " +
 		"For next-turn instruction delivery, apply replaces the private file and sends no chat message. " +
-		"For restart-based delivery, apply verifies that the current conversation exists, restarts it with the new instructions, and sends the full body in chat. " +
+		"For restart-based delivery, apply verifies that the current conversation exists, restarts it with the new instructions, and sends the change explanation and full body in chat. " +
 		"Without a verifiable conversation, apply explains the refusal and shows `hergy refresh` as a fresh start. " +
 		"A chat-delivered or legacy receipt still uses reprompt, and startup argument or environment edits follow the existing process replacement rules.\n")
 }

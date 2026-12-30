@@ -799,6 +799,7 @@ var localeMessages = map[string]Text{
 	"instructions.refresh.next_turn":                 english("on the next turn"),
 	"instructions.refresh.resend":                    english("when sent again"),
 	"recovery.instructions_unavailable":              english("Continuing recovery for %s without the saved system instructions. %s"),
+	"instructions.no_message":                        english("no chat message"),
 	"instructions.full_body":                         english("full instructions shown above"),
 	"instructions.reason.unsupported":                english("This {{kind}} has no system instruction integration"),
 	"instructions.reason.argument_conflict":          english("The profile already sets the system instruction argument"),

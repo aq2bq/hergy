@@ -26,6 +26,7 @@ import (
 	"github.com/aq2bq/hergy/internal/cheat"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/display/status"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
@@ -1290,37 +1291,49 @@ func printMember(w io.Writer, r *app.Resolved, member *staffing.MemberStart, env
 	} else {
 		indentField(w, 1, label("reads"), i18n.T("value.none"))
 	}
-	if delivery := member.Instructions; delivery != nil {
-		method := i18n.T("instructions.method." + string(delivery.Method))
-		if delivery.Via != "" {
-			method += " (" + delivery.Via + ")"
-		}
-		indentField(w, 1, label("instruction_delivery"), method)
-		if delivery.Reason != "" {
-			indentField(w, 1, label("instruction_reason"), delivery.ReasonDetail)
-		}
-		indentField(w, 1, label("instruction_refresh"), i18n.T("instructions.refresh."+string(delivery.Refresh)))
-		printPrompt(w, label("prompt"), delivery.Body)
-		if delivery.Startup == delivery.Body {
-			indentField(w, 1, label("bootstrap_prompt"), i18n.T("instructions.full_body"))
-		} else {
-			printPrompt(w, label("bootstrap_prompt"), delivery.Startup)
-		}
+	if member.Instructions != nil {
+		printInstructionDelivery(w, 1, member.Instructions)
 	} else {
-		printPrompt(w, label("bootstrap_prompt"), member.Prompt)
+		printPrompt(w, 1, label("bootstrap_prompt"), member.Prompt)
+	}
+}
+
+func printInstructionDelivery(w io.Writer, depth int, delivery *instructions.Delivery) {
+	method := i18n.T("instructions.method." + string(delivery.Method))
+	if delivery.Via != "" {
+		method += " (" + delivery.Via + ")"
+	}
+	indentField(w, depth, label("instruction_delivery"), method)
+	if delivery.Reason != "" {
+		indentField(w, depth, label("instruction_reason"), delivery.ReasonDetail)
+	}
+	indentField(w, depth, label("instruction_refresh"), i18n.T("instructions.refresh."+string(delivery.Refresh)))
+	printPrompt(w, depth, label("prompt"), delivery.Body)
+
+	chat := label("bootstrap_prompt")
+	prefix, full := strings.CutSuffix(delivery.Startup, delivery.Body)
+	switch {
+	case delivery.Startup == "":
+		indentField(w, depth, chat, i18n.T("instructions.no_message"))
+	case full && prefix == "":
+		indentField(w, depth, chat, i18n.T("instructions.full_body"))
+	case full:
+		printPrompt(w, depth, chat, prefix+i18n.T("instructions.full_body"))
+	default:
+		printPrompt(w, depth, chat, delivery.Startup)
 	}
 }
 
 // printPrompt prints the expanded prompt unescaped, as a block under the
 // prompt field, indented one level past the member.
-func printPrompt(w io.Writer, label, prompt string) {
-	indentField(w, 1, label, "|")
+func printPrompt(w io.Writer, depth int, label, prompt string) {
+	indentField(w, depth, label, "|")
 	for line := range strings.SplitSeq(strings.TrimRight(prompt, "\n"), "\n") {
 		if line == "" {
 			fmt.Fprint(w, "\n")
 			continue
 		}
-		fmt.Fprintf(w, "    %s\n", line)
+		fmt.Fprintln(w, strings.Repeat("  ", depth+1)+line)
 	}
 }
 
