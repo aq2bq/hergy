@@ -140,3 +140,42 @@ func TestMemberInstructionsFallbackKeepsFullMessage(t *testing.T) {
 		t.Fatalf("agy rejected the 24,000-byte limit: %s", delivery.Reason)
 	}
 }
+
+func TestCodexInstructionConflictUsesSelectedProfileAndProject(t *testing.T) {
+	home := t.TempDir()
+	root := t.TempDir()
+	cwd := filepath.Join(root, "subdir")
+	for _, path := range []string{filepath.Join(root, ".git"), filepath.Join(root, ".codex"), cwd} {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("CODEX_HOME", home)
+	writeConfig := func(path, body string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeConfig(filepath.Join(home, "config.toml"), "[profiles.old]\ndeveloper_instructions = 'legacy'\n")
+	writeConfig(filepath.Join(home, "selected.config.toml"), "developer_instructions = 'profile'\n")
+	input := LaunchInput{Cwd: cwd}
+	if got := codexInstructionConflict(input, ""); got != "" {
+		t.Fatalf("unselected profile interfered: %q", got)
+	}
+	for _, args := range [][]string{{"-p", "selected"}, {"--profile=selected"}, {"-pselected"}} {
+		input.Args = args
+		if got := codexInstructionConflict(input, ""); got != "codex_profile_conflict" {
+			t.Fatalf("%v: missed the selected config: %q", args, got)
+		}
+	}
+	writeConfig(filepath.Join(root, ".codex", "config.toml"), "developer_instructions = 'trusted project'\n")
+	input.Args = nil
+	if got := codexInstructionConflict(input, ""); got != "codex_project_conflict" {
+		t.Fatalf("missed the project config above cwd: %q", got)
+	}
+	input.Cwd, input.Args = t.TempDir(), []string{"--cd", cwd}
+	if got := codexInstructionConflict(input, ""); got != "codex_project_conflict" {
+		t.Fatalf("missed --cd project config: %q", got)
+	}
+}

@@ -22,6 +22,7 @@ type PromptInput struct {
 	Short            string
 	Body             string
 	Delivery         instructions.Method
+	SystemBody       string
 	Docs             []RuleText
 	TurnDestinations []string // Nil on receipts saved before edges were recorded.
 	Start            string

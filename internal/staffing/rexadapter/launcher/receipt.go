@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -64,8 +65,11 @@ func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffin
 		Command: r.Command, Executable: r.Executable, Lang: r.Lang, Operation: operation,
 	}
 	if operation == staffing.PromptInitial {
-		if member.Instructions != nil {
-			input.Delivery = member.Instructions.Method
+		if delivery := member.Instructions; delivery != nil {
+			input.Delivery = delivery.Method
+			if delivery.Method != instructions.Message {
+				input.SystemBody = delivery.Body
+			}
 		}
 		input.Start = staffingfile.StartFingerprint(member.Kind.String(), member.Args)
 		input.Env = staffingfile.EnvFingerprint(member.Env)

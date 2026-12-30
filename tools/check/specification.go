@@ -47,10 +47,10 @@ func projectSpecification(root string) ([]byte, error) {
 		fmt.Fprintf(&doc, "| %s | %s | %s | %s |\n", tableCode(string(term.ID)), tableText(term.English), tableText(term.Japanese), tableText(term.Meaning))
 	}
 
-	writeInstructionDelivery(&doc)
 	if err := writeSettingsConstraints(&doc, root); err != nil {
 		return nil, err
 	}
+	writeInstructionDelivery(&doc)
 	if err := writeSpecificationStates(&doc, root, layers); err != nil {
 		return nil, err
 	}
@@ -76,11 +76,14 @@ func writeInstructionDelivery(doc *strings.Builder) {
 		fmt.Fprintf(doc, "| %s | %s | %s |\n", tableCode(kind.Name), tableCode(via), tableText(locale["instructions.refresh."+string(refresh)]))
 	}
 	doc.WriteString("\nHergy sends the full body in the bootstrap prompt when system delivery is unavailable. " +
-		"This includes a profile that sets the same Claude or Codex option, a Codex config with developer_instructions, " +
+		"This includes a profile that sets the same Claude or Codex option, developer_instructions in the user, selected profile, or project Codex config, " +
 		"agy instructions over 24,000 bytes, OpenCode without --standalone, and other agent kinds. OpenCode preserves the profile's existing inline config and instruction paths.\n\n")
 	doc.WriteString("`hergy show` and `hergy up --dry` display the full body, bootstrap prompt, delivery method, when changes take effect, and any fallback reason. " +
 		"Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. " +
-		"Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.\n")
+		"Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.\n\n")
+	doc.WriteString("For a member started with system instructions, its receipt also keeps the exact system text delivered. " +
+		"If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. " +
+		"The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.\n")
 }
 
 func writeLayerArchitecture(doc *strings.Builder, layers []archspec.Layer) {

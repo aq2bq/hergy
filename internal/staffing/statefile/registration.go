@@ -45,6 +45,7 @@ type Receipt struct {
 	Short            string              `json:"short"`
 	Prompt           string              `json:"prompt"`
 	Delivery         instructions.Method `json:"delivery,omitempty"`
+	SystemBody       string              `json:"system_instructions,omitempty"`
 	Command          string              `json:"command"`
 	Time             time.Time           `json:"time"`
 	Docs             []Doc               `json:"docs"`
@@ -336,7 +337,7 @@ func FromReceipt(r staffing.Receipt) Receipt {
 	return Receipt{
 		Name: input.Agent.Member.Name, Short: input.Short, Prompt: input.Body, Command: input.Command, Time: r.Time,
 		Docs: convert(input.Docs, func(d staffing.RuleText) Doc { return Doc(d) }), Start: input.Start, Env: input.Env,
-		Executable: input.Executable, Lang: input.Lang, Delivery: input.Delivery,
+		Executable: input.Executable, Lang: input.Lang, Delivery: input.Delivery, SystemBody: input.SystemBody,
 	}
 }
 
@@ -346,7 +347,7 @@ func ToReceipt(r Receipt) staffing.Receipt {
 		Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: r.Name}},
 		Short: r.Short, Body: r.Prompt, Command: r.Command,
 		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
-		Executable: r.Executable, Lang: r.Lang, Delivery: r.Delivery, TurnDestinations: r.TurnDestinations,
+		Executable: r.Executable, Lang: r.Lang, Delivery: r.Delivery, SystemBody: r.SystemBody, TurnDestinations: r.TurnDestinations,
 	}}
 }
 

@@ -160,7 +160,7 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 				previous = l.registration.Received[index]
 			}
 			receipt.Input.Start, receipt.Input.Env = previous.Input.Start, previous.Input.Env
-			receipt.Input.Delivery = previous.Input.Delivery
+			receipt.Input.Delivery, receipt.Input.SystemBody = previous.Input.Delivery, previous.Input.SystemBody
 		}
 		receipt = receipt.clone()
 		if index >= 0 {

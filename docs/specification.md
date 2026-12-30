@@ -183,21 +183,6 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `box` | box | box | A box is an ordered list of messages that have yet to be delivered because the recipient cannot receive them now. It belongs to the recipient's participation and survives agent replacement. A message from another team instance always passes through the recipient's box. |
 | `watcher` | watcher | watcher | A watcher is a hergy turns process attached to one launch. Several can run for the same team instance, and only the one holding its inbox lock reads cross-team messages from that inbox. A watcher reads Rex state and turn-done and tell notices and carries out the decisions of Staffing, Recovery, and Turn-taking. |
 
-## Member instructions
-
-The full role, rules, identity and coordination text is delivered to each template member. A system-enabled launch sends a short bootstrap prompt asking the member to read its instructions and wait. An argument-based resume also sends the full body in chat because the resumed conversation can retain its previous instructions until compaction.
-
-| Agent kind | System instruction input | Changed text takes effect |
-| --- | --- | --- |
-| `claude` | `--append-system-prompt` | on restart |
-| `codex` | `-c developer_instructions` | on restart |
-| `opencode` | `OPENCODE_CONFIG_CONTENT.instructions` | on the next turn |
-| `agy` | `AGENTS.md (--add-dir)` | on the next turn |
-
-Hergy sends the full body in the bootstrap prompt when system delivery is unavailable. This includes a profile that sets the same Claude or Codex option, a Codex config with developer_instructions, agy instructions over 24,000 bytes, OpenCode without --standalone, and other agent kinds. OpenCode preserves the profile's existing inline config and instruction paths.
-
-`hergy show` and `hergy up --dry` display the full body, bootstrap prompt, delivery method, when changes take effect, and any fallback reason. Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.
-
 ## Key states and constraints
 
 ### Settings
@@ -239,6 +224,23 @@ additional constraints.
 | `codex` | `model`, `effort`, `fast` | Fast availability depends on the model. A `fast` key conflicts with `service_tier` in `args`. `fast: true` also conflicts with `features.fast_mode` in `args` or `--disable fast_mode`. |
 | `opencode` | `model`, `effort` | Effort requires a model. Use `provider/model` for `model`. Using `effort` rules out a `#variant` suffix. Any `OPENCODE_CONFIG_CONTENT` must be JSON that can merge with these keys. |
 | `agy` | `model`, `effort` | The `effort` value must match any recognized effort suffix in the model name. |
+
+## Member instructions
+
+The full role, rules, identity and coordination text is delivered to each template member. A system-enabled launch sends a short bootstrap prompt asking the member to read its instructions and wait. An argument-based resume also sends the full body in chat because the resumed conversation can retain its previous instructions until compaction.
+
+| Agent kind | System instruction input | Changed text takes effect |
+| --- | --- | --- |
+| `claude` | `--append-system-prompt` | on restart |
+| `codex` | `-c developer_instructions` | on restart |
+| `opencode` | `OPENCODE_CONFIG_CONTENT.instructions` | on the next turn |
+| `agy` | `AGENTS.md (--add-dir)` | on the next turn |
+
+Hergy sends the full body in the bootstrap prompt when system delivery is unavailable. This includes a profile that sets the same Claude or Codex option, developer_instructions in the user, selected profile, or project Codex config, agy instructions over 24,000 bytes, OpenCode without --standalone, and other agent kinds. OpenCode preserves the profile's existing inline config and instruction paths.
+
+`hergy show` and `hergy up --dry` display the full body, bootstrap prompt, delivery method, when changes take effect, and any fallback reason. Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.
+
+For a member started with system instructions, its receipt also keeps the exact system text delivered. If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.
 
 ### Staffing
 

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/name"
+	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 
 	staffingrex "github.com/aq2bq/hergy/internal/staffing/rexadapter"
@@ -156,6 +158,7 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		return r.save(run)
 	}
 	start.Resume = &staffing.Resume{Args: resume.Args(id), SessionKind: "id", SessionValue: id}
+	r.restoreInstructions(run.Staffing(), &start)
 	r.watch.Record.RecordRestart(req.Member(), check.Ref())
 	if err := r.save(run); err != nil {
 		return r.preparationFailed(run, req.Member(), now, err)
@@ -178,6 +181,17 @@ func (r *turnRecovery) startLocked(ctx context.Context, run staffingfile.Reading
 		recorder.Start(r.sessions, &start, pane, now, sessionlog.NoReason)
 	}
 	return nil
+}
+
+func (r *turnRecovery) restoreInstructions(launch *staffing.Launch, start *staffing.MemberStart) {
+	body, lang := launch.RecoveryInstructions(start.Name.String())
+	if body == "" {
+		return
+	}
+	staffingrex.PrepareInstructions(start, body, lang)
+	if delivery := start.Instructions; delivery != nil && delivery.Reason != "" && r.out != nil {
+		fmt.Fprintln(r.out, i18n.Tf("recovery.instructions_unavailable", start.Name, delivery.ReasonDetail))
+	}
 }
 
 func (r *turnRecovery) startFor(teamInstance name.InstanceName, launch *staffing.Launch, member string) (staffing.MemberStart, bool) {

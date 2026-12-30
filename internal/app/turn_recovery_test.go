@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 
 	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
@@ -30,6 +32,7 @@ type recoveryIO struct {
 	found                        bool
 	ref                          staffing.AgentRef
 	reads, liveReads, starts     int
+	prepared                     staffing.MemberStart
 }
 
 func (d *recoveryIO) ReadRecoveryPane(pane name.PaneID) (recovery.PaneObservation, error) {
@@ -51,6 +54,7 @@ func (d *recoveryIO) ReplaceRecoveryPane(_ recovery.PaneObservation, start *staf
 		return "", staffing.ReplacementResult{}, d.replaceErr
 	}
 	d.starts++
+	d.prepared = *start
 	if !focus || start.Resume == nil || start.Resume.SessionValue != "saved-session" {
 		return "", staffing.ReplacementResult{}, errors.New("wrong recovery launch")
 	}
@@ -96,8 +100,13 @@ func (d *recoveryIO) Find(_ context.Context, _ harness.SessionEnvironment, ids [
 
 func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation, time.Time) {
 	t.Helper()
+	return recoveryFixtureFor(t, "claude")
+}
+
+func recoveryFixtureFor(t *testing.T, kind string) (*turnRecovery, *recoveryIO, turnObservation, time.Time) {
+	t.Helper()
 	f := newTurnsFixture(t)
-	a := f.registerKind(t, "claude", true)
+	a := f.registerKind(t, kind, true)
 	store, err := staffingfile.Open()
 	if err != nil {
 		t.Fatal(err)
@@ -113,7 +122,7 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation,
 	agent, _ := run.Staffing().Agent(a.Label)
 	driver := &recoveryIO{found: true, ref: agent.Ref}
 	r := &turnRecovery{store: store, watch: &recoveryfile.Watch{Path: recoveryfile.Path(t.TempDir(), "demo")}, driver: driver, sessions: driver,
-		resolved: &Resolved{Starts: []staffing.MemberStart{{Name: member, Kind: agentkind.FromProfile("claude")}}},
+		resolved: &Resolved{Starts: []staffing.MemberStart{{Name: member, Kind: agentkind.FromProfile(kind)}}},
 
 		lookupResume: func(agentkind.Kind) (harness.Resume, bool) { return driver, true }}
 	t.Cleanup(r.watch.ReleaseRestart)
@@ -123,6 +132,64 @@ func recoveryFixture(t *testing.T) (*turnRecovery, *recoveryIO, turnObservation,
 		t.Fatal(err)
 	}
 	return r, driver, s, f.now.Add(recovery.ShellGrace)
+}
+
+func TestRecoveryRestoresTheDeliveredInstructions(t *testing.T) {
+	for _, tc := range []struct {
+		kind   string
+		args   []string
+		method instructions.Method
+	}{
+		{"claude", nil, instructions.Argument},
+		{"codex", nil, instructions.Argument},
+		{"agy", nil, instructions.File},
+		{"opencode", []string{"--standalone"}, instructions.File},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			t.Setenv("CODEX_HOME", t.TempDir())
+			r, d, s, now := recoveryFixtureFor(t, tc.kind)
+			r.resolved.Starts[0].Args = tc.args
+			r.resolved.Starts[0].Prompt = "Edited template body"
+			const saved = "Original instructions with hergy tell @parent and hergy tell @pair"
+			s.Run = savedRecoveryBody(t, r, s.Run, tc.method, saved)
+			if _, err := r.step(t.Context(), s, now, nil); err != nil {
+				t.Fatal(err)
+			}
+			got := d.prepared.Instructions
+			if d.starts != 1 || got == nil || got.Method != tc.method || got.Body != saved {
+				t.Fatalf("recovery did not launch with the delivered instructions: starts=%d, instructions=%+v", d.starts, got)
+			}
+		})
+	}
+}
+
+func TestRecoveryContinuesWhenSavedInstructionsConflict(t *testing.T) {
+	r, d, s, now := recoveryFixture(t)
+	r.resolved.Starts[0].Args = []string{"--append-system-prompt=own"}
+	s.Run = savedRecoveryBody(t, r, s.Run, instructions.Argument, "previous rules")
+	var log bytes.Buffer
+	r.out = &log
+	if _, err := r.step(t.Context(), s, now, nil); err != nil {
+		t.Fatal(err)
+	}
+	if d.starts != 1 || d.prepared.Instructions == nil || d.prepared.Instructions.Method != instructions.Message ||
+		!strings.Contains(log.String(), "The profile already sets the system instruction argument") {
+		t.Fatalf("recovery did not log the conflict and continue: starts=%d, log=%q", d.starts, log.String())
+	}
+}
+
+func savedRecoveryBody(t *testing.T, r *turnRecovery, run staffingfile.Reading, method instructions.Method, body string) staffingfile.Reading {
+	t.Helper()
+	if err := r.store.Receive(run.Name(), run.Generation(), []staffingfile.Receipt{{
+		Name: "demo-lead", Short: "lead", Prompt: "Original template body", SystemBody: body, Delivery: method, Lang: "en",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok, err := r.store.Read(run.Name())
+	if err != nil || !ok {
+		t.Fatalf("read saved receipt: %v", err)
+	}
+	return saved
 }
 
 func TestRecoveryPreparationErrorsHaveABoundedRetry(t *testing.T) {

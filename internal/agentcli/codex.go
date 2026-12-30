@@ -284,30 +284,83 @@ var codexInstructions = systemInstructions{
 }
 
 func codexInstructionConflict(start LaunchInput, _ string) string {
-	for i, arg := range start.Args {
+	args := start.Args
+	var profile, cd string
+	for i, arg := range args {
 		if arg == "--" {
 			break
 		}
-		key, _, ok := strings.Cut(codexConfigArg(start.Args, i), "=")
+		key, _, ok := strings.Cut(codexConfigArg(args, i), "=")
 		if ok && strings.Trim(strings.TrimSpace(key), `"'`) == codexInstructionKey {
 			return "argument_conflict"
 		}
-	}
-	home := start.Env["CODEX_HOME"]
-	if home == "" {
-		if configuredHome := start.Env["HOME"]; configuredHome != "" {
-			home = filepath.Join(configuredHome, ".codex")
-		} else {
-			home = CodexHome()
+		if value, ok := codexLaunchOption(args, i, "-p", "--profile"); ok {
+			profile = value
+		}
+		if value, ok := codexLaunchOption(args, i, "-C", "--cd"); ok {
+			cd = value
 		}
 	}
+	home := codexInstructionHome(start)
 	if home == "" {
 		return "codex_config_unreadable"
+	}
+	if reason := codexInstructionFile(filepath.Join(home, "config.toml"), "codex_config_conflict"); reason != "" {
+		return reason
+	}
+	if profile != "" && filepath.IsLocal(profile) {
+		if reason := codexInstructionFile(filepath.Join(home, profile+".config.toml"), "codex_profile_conflict"); reason != "" {
+			return reason
+		}
+	}
+	if !filepath.IsAbs(cd) {
+		cd = filepath.Join(start.Cwd, cd)
+	}
+	return codexProjectInstructionConflict(cd)
+}
+
+func codexLaunchOption(args []string, i int, short, long string) (string, bool) {
+	arg := args[i]
+	if arg == short || arg == long {
+		if i+1 < len(args) {
+			return args[i+1], true
+		}
+		return "", false
+	}
+	if value, ok := strings.CutPrefix(arg, long+"="); ok {
+		return value, true
+	}
+	if value, ok := strings.CutPrefix(arg, short); ok {
+		return strings.TrimPrefix(value, "="), true
+	}
+	return "", false
+}
+
+func codexInstructionHome(start LaunchInput) string {
+	home, set := start.Env["CODEX_HOME"]
+	if home == "" {
+		if !set {
+			home = os.Getenv("CODEX_HOME")
+		}
+		if home == "" {
+			user := start.Env["HOME"]
+			if user == "" {
+				user, _ = os.UserHomeDir()
+			}
+			if user == "" {
+				return ""
+			}
+			home = filepath.Join(user, ".codex")
+		}
 	}
 	if !filepath.IsAbs(home) {
 		home = filepath.Join(start.Cwd, home)
 	}
-	data, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	return home
+}
+
+func codexInstructionFile(path, conflict string) string {
+	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return ""
 	}
@@ -316,13 +369,20 @@ func codexInstructionConflict(start LaunchInput, _ string) string {
 		return "codex_config_unreadable"
 	}
 	if _, exists := config[codexInstructionKey]; exists {
-		return "codex_config_conflict"
+		return conflict
 	}
-	profiles, _ := config["profiles"].(map[string]any)
-	for _, profile := range profiles {
-		fields, _ := profile.(map[string]any)
-		if _, exists := fields[codexInstructionKey]; exists {
-			return "codex_config_conflict"
+	return ""
+}
+
+// Codex can load project settings as soon as the user trusts the workspace.
+// Check the files up to the repository root even before trust is confirmed.
+func codexProjectInstructionConflict(cwd string) string {
+	for dir := cwd; filepath.IsAbs(dir); dir = filepath.Dir(dir) {
+		if reason := codexInstructionFile(filepath.Join(dir, ".codex", "config.toml"), "codex_project_conflict"); reason != "" {
+			return reason
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil || dir == filepath.Dir(dir) {
+			break
 		}
 	}
 	return ""
