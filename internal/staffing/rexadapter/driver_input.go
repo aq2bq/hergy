@@ -5,9 +5,9 @@ import (
 	"github.com/aq2bq/hergy/internal/staffing"
 )
 
-// SessionEnvironment gives native session storage the configured shell environment.
+// SessionEnvironment gives native session storage the configured launch context.
 func SessionEnvironment(start staffing.MemberStart) agentcli.SessionEnvironment {
-	return agentcli.SessionEnvironment{Cwd: start.Cwd, Env: start.Env}
+	return agentcli.SessionEnvironment{Cwd: start.Cwd, Args: start.Args, Env: start.Env}
 }
 
 // LaunchInput gives a driver the profile and hook fields needed to start.

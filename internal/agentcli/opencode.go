@@ -82,7 +82,11 @@ func findOpenCodeSessions(ctx context.Context, start SessionEnvironment, _ []str
 }
 
 func readOpenCodeSessionList(ctx context.Context, start SessionEnvironment, list sessionList) (map[string]bool, error) {
-	raw, err := list(ctx, start, []string{"session", "list", "--format", "json", "--max-count", "2147483647"})
+	args := []string{"session", "list", "--format", "json", "--max-count", "2147483647"}
+	if slices.Contains(start.Args, "--standalone") {
+		args = append(args, "--standalone")
+	}
+	raw, err := list(ctx, start, args)
 	if err != nil {
 		return nil, err
 	}
