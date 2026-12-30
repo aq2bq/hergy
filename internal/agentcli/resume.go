@@ -2,11 +2,12 @@ package agentcli
 
 import "context"
 
-// SessionEnvironment is the working directory and environment used to read
-// a native session or transcript.
+// SessionEnvironment carries the profile context used to read a native session
+// or transcript.
 type SessionEnvironment struct {
-	Cwd string
-	Env map[string]string
+	Cwd  string
+	Args []string
+	Env  map[string]string
 }
 
 // Resume binds the native storage check to the arguments that open a session.

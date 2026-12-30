@@ -46,19 +46,37 @@ func TestNativeResumeStorage(t *testing.T) {
 	}
 }
 
-func TestOpenCodeResumeChecksListAndPropagatesFailure(t *testing.T) {
-	start := SessionEnvironment{Cwd: t.TempDir(), Env: map[string]string{"OPENCODE_DB": "/test/db"}}
-	got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s SessionEnvironment, args []string) ([]byte, error) {
-		if !slices.Equal(args[:3], []string{"session", "list", "--format"}) || s.Cwd != start.Cwd || s.Env["OPENCODE_DB"] != "/test/db" {
-			t.Fatalf("incorrect listing: %v, %s", args, s.Cwd)
-		}
-		return []byte(`[{"id":"ses_current"}]`), nil
-	})
-	if err != nil || !got["ses_current"] || got["ses_other"] {
-		t.Fatalf("opencode storage = %v, %v", got, err)
+func TestOpenCodeResumeUsesTheProfileModeForSessionList(t *testing.T) {
+	base := []string{"session", "list", "--format", "json", "--max-count", "2147483647"}
+	for _, tc := range []struct {
+		name        string
+		profileArgs []string
+		wantArgs    []string
+	}{
+		{name: "service", profileArgs: []string{"--model", "model"}, wantArgs: base},
+		{name: "standalone", profileArgs: []string{"--model", "model", "--standalone"}, wantArgs: append(slices.Clone(base), "--standalone")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			start := SessionEnvironment{Cwd: t.TempDir(), Args: tc.profileArgs, Env: map[string]string{"XDG_DATA_HOME": t.TempDir()}}
+			got, err := readOpenCodeSessionList(t.Context(), start, func(_ context.Context, s SessionEnvironment, args []string) ([]byte, error) {
+				if !slices.Equal(args, tc.wantArgs) {
+					t.Errorf("session list args = %q, want %q", args, tc.wantArgs)
+				}
+				if s.Cwd != start.Cwd || s.Env["XDG_DATA_HOME"] != start.Env["XDG_DATA_HOME"] {
+					t.Fatal("session list did not use the profile's project and data directory")
+				}
+				return []byte(`[{"id":"ses_current"}]`), nil
+			})
+			if err != nil || !got["ses_current"] || got["ses_other"] {
+				t.Fatalf("opencode storage = %v, %v", got, err)
+			}
+		})
 	}
+}
+
+func TestOpenCodeResumePropagatesListFailure(t *testing.T) {
 	want := errors.New("unreadable")
-	_, err = readOpenCodeSessionList(t.Context(), start, func(context.Context, SessionEnvironment, []string) ([]byte, error) {
+	_, err := readOpenCodeSessionList(t.Context(), SessionEnvironment{}, func(context.Context, SessionEnvironment, []string) ([]byte, error) {
 		return nil, want
 	})
 	if !errors.Is(err, want) {
