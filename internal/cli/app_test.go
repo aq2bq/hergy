@@ -724,9 +724,11 @@ func TestInstructionPreviewsKeepFullPromptAndShowStartup(t *testing.T) {
 			Members []struct {
 				Prompt       string `json:"prompt"`
 				Instructions struct {
-					Method, Body, Reason string
-					Startup              string `json:"startup_message"`
-					ReasonDetail         string `json:"reason_detail"`
+					Method       string `json:"method"`
+					Body         string `json:"body"`
+					Reason       string `json:"reason"`
+					Startup      string `json:"startup_message"`
+					ReasonDetail string `json:"reason_detail"`
 				}
 			}
 		}

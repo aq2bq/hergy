@@ -1,15 +1,18 @@
+// Package instructions describes the delivery of member instructions.
 package instructions
 
 // Method identifies where the full instruction body was installed. The zero
 // value is the message delivery used before system instructions were supported.
 type Method string
 
+// The delivery methods identify the input that carries the full body.
 const (
 	Message  Method = "message"
 	Argument Method = "argument"
 	File     Method = "file"
 )
 
+// Value interprets a receipt without a method as message delivery.
 func (m Method) Value() Method {
 	if m == "" {
 		return Message
@@ -20,6 +23,7 @@ func (m Method) Value() Method {
 // Refresh describes when changed instructions can be picked up by the CLI.
 type Refresh string
 
+// These timings describe what a change to the delivered instructions requires.
 const (
 	Resend   Refresh = "resend"
 	Restart  Refresh = "restart"
