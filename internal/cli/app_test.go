@@ -725,7 +725,7 @@ func TestInstructionPreviewsKeepFullPromptAndShowStartup(t *testing.T) {
 			Members []struct {
 				Prompt       string                `json:"prompt"`
 				Instructions instructions.Delivery `json:"instructions"`
-			}
+			} `json:"members"`
 		}
 		if err := json.Unmarshal([]byte(mustRun(t, args...)), &output); err != nil || len(output.Members) != 2 {
 			t.Fatalf("%v: missing member previews: %v", args, err)
