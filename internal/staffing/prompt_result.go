@@ -69,13 +69,27 @@ func (l *Launch) RecordPromptResult(input PromptInput, result ReceiptResult, at 
 		l.registration.Bootstrap = append(l.registration.Bootstrap, PromptOutcome{Agent: input.Agent, Result: result})
 	}
 	member := input.Agent.Member.Name
-	if _, hired := l.HiredWorker(member); result != ReceiptConfirmed || hired {
+	if _, hired := l.HiredWorker(member); hired {
 		return initial, nil
 	}
 	// A later terminal report can be saved first when submissions overlap.
-	if previous, exists := l.applyReceipt(member); exists && at.Before(previous.Time) {
+	if previous, exists := l.instructionReceipt(member); exists && at.Before(previous.Time) {
 		return initial, nil
 	}
-	l.Receive([]Receipt{{Input: input, Time: at}}, input.Operation)
+	receipt := Receipt{Input: input, Time: at}
+	if result != ReceiptConfirmed {
+		if initial {
+			if input.SystemBody == "" {
+				delete(l.registration.UnconfirmedSystem, member)
+			} else {
+				if l.registration.UnconfirmedSystem == nil {
+					l.registration.UnconfirmedSystem = make(map[string]Receipt)
+				}
+				l.registration.UnconfirmedSystem[member] = receipt.clone()
+			}
+		}
+		return initial, nil
+	}
+	l.Receive([]Receipt{receipt}, input.Operation)
 	return true, nil
 }

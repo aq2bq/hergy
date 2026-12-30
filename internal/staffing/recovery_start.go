@@ -38,7 +38,7 @@ func (a Agent) MatchesRecoveryStart(start MemberStart, found bool) bool {
 // RecoveryInstructions is the exact system text last installed for the member.
 // A chat receipt and receipts from older launches have no system text.
 func (l *Launch) RecoveryInstructions(member string) (body, lang string) {
-	receipt, ok := l.applyReceipt(member)
+	receipt, ok := l.instructionReceipt(member)
 	if !ok || receipt.Input.Delivery.Value() == instructions.Message {
 		return "", ""
 	}

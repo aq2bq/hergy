@@ -28,7 +28,7 @@ type ApplyComparison struct {
 // its prompt could not be rebuilt.
 func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, language string) (*RebuiltPrompt, error), readLegacy ReadLegacyRule) ApplyComparison {
 	out := ApplyComparison{defined: true}
-	receipt, ok := l.applyReceipt(current.Name)
+	receipt, ok := l.instructionReceipt(current.Name)
 	if !ok {
 		return out
 	}
@@ -80,6 +80,17 @@ func (l *Launch) CompareReceivedPrompt(current MemberStart, docs []PromptDocumen
 		return nil
 	}
 	return comparePrompt(l.Name(), receipt, current, docs, readLegacy)
+}
+
+// instructionReceipt compares the text that was installed when the CLI
+// started, even while confirmation of the startup chat is outstanding.
+func (l *Launch) instructionReceipt(name string) (Receipt, bool) {
+	if l != nil {
+		if receipt, ok := l.registration.UnconfirmedSystem[name]; ok {
+			return receipt, true
+		}
+	}
+	return l.applyReceipt(name)
 }
 
 func (l *Launch) applyReceipt(name string) (Receipt, bool) {

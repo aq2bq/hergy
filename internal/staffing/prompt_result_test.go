@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 )
 
 func TestRecordPromptResultChangesRegistrationOnlyForBootstrapOrConfirmedResend(t *testing.T) {
@@ -134,5 +136,32 @@ func TestRecordPromptResultKeepsTheMostRecentConfirmation(t *testing.T) {
 	}
 	if got := launch.ReceivedPrompts()[0]; got.Input.Body != older.Body {
 		t.Fatalf("last write with tied times did not win: %+v", got)
+	}
+}
+
+func TestInstalledInstructionsSurviveAnUnconfirmedBootstrap(t *testing.T) {
+	launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{"lead": {ID: "first", Pane: "pane"}}})
+	lead, _ := launch.Agent("lead")
+	at := time.Unix(10, 0)
+	initial := PromptInput{Agent: lead.Ref, Operation: PromptInitial, Body: "original", SystemBody: "resolved original",
+		Delivery: instructions.File, Start: "argv", Env: "env", TurnDestinations: []string{"builder"}, Lang: "en"}
+	if changed, err := launch.RecordPromptResult(initial, ReceiptUnconfirmed, at); err != nil || !changed {
+		t.Fatalf("unconfirmed bootstrap changed=%t, err=%v", changed, err)
+	}
+	if received := launch.ReceivedPrompts(); len(received) != 0 {
+		t.Fatal("unconfirmed bootstrap was exposed as a confirmed receipt")
+	}
+	if body, lang := launch.RecoveryInstructions("lead"); body != initial.SystemBody || lang != initial.Lang {
+		t.Fatalf("recovery instructions = %q, %q", body, lang)
+	}
+	resend := PromptInput{Agent: lead.Ref, Operation: PromptResend, Body: "edited", Command: "reprompt"}
+	if changed, err := launch.RecordPromptResult(resend, ReceiptConfirmed, at.Add(time.Second)); err != nil || !changed {
+		t.Fatalf("confirmed reprompt changed=%t, err=%v", changed, err)
+	}
+	got := launch.ReceivedPrompts()[0].Input
+	if got.Agent != lead.Ref || got.Command != "reprompt" || got.Body != initial.Body ||
+		got.SystemBody != initial.SystemBody || got.Delivery != initial.Delivery ||
+		got.Start != initial.Start || got.Env != initial.Env || !slices.Equal(got.TurnDestinations, initial.TurnDestinations) {
+		t.Fatalf("reprompt did not retain the installed instruction baseline: %+v", got)
 	}
 }

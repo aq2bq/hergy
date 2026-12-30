@@ -124,7 +124,7 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `edge` | edge | エッジ | In Settings, a directed connection in the team template graph, either written under turns or derived from a worker slot. In Turn-taking, a DefinedEdge comes from the template and a HireEdge connects the hirer to one actual worker participation. Edges from or to the human also select the entry member or enable choices for a parent or pair. |
 | `purpose` | purpose | 目的 | what a worker is hired for; workers: pairs each purpose with a member and a profile |
 | `system-instructions` | system instructions | システム指示 | The full role, rules and coordination text hergy passes to a template member through its CLI's system instruction mechanism when available. |
-| `bootstrap-prompt` | bootstrap prompt | 起動時のメッセージ | The first chat message hergy sends at startup. It asks a member to read its system instructions and wait, carries the full instructions for fallback or an resume of a CLI that reads updated instructions on restart, or carries a worker's task. |
+| `bootstrap-prompt` | bootstrap prompt | 起動時のメッセージ | The first chat message hergy sends at startup. It asks a member to read its system instructions and wait, carries the full instructions for fallback or a resume of a CLI that reads updated instructions on restart, or carries a worker's task. |
 | `apply` | apply | 反映 | put a saved template's drift into the team instances running from it: hergy apply, the screens' 反映, POST /api/apply. hergy decides the way for each member: 送り直し (reprompt), 起動 (start), 起動し直し (refresh), or 反映できない (cannot), where the reason and down・up are named |
 | `tell` | tell | 伝える | Send one member a message with hergy tell. Members can also send to a related team instance by naming its entry member or an explicit member in an @ address. |
 | `start` | start | 起動 | Begin a team instance with hergy up, or create a placement for a template member with hergy apply. When applying changes to an existing placement requires a replacement, the action is refresh. |
@@ -240,7 +240,7 @@ Hergy sends the full body in the bootstrap prompt when system delivery is unavai
 
 `hergy show` and `hergy up --dry` display the full body, bootstrap prompt, delivery method, when changes take effect, and any fallback reason. Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.
 
-For a member started with system instructions, its receipt also keeps the exact system text delivered. If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.
+For a member started with system instructions, its receipt also keeps the exact system text delivered. An unconfirmed bootstrap chat leaves a separate record of the installed system text until a resend confirms the receipt. If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.
 
 ### Staffing
 

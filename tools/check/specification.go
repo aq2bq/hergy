@@ -82,6 +82,7 @@ func writeInstructionDelivery(doc *strings.Builder) {
 		"Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. " +
 		"Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.\n\n")
 	doc.WriteString("For a member started with system instructions, its receipt also keeps the exact system text delivered. " +
+		"An unconfirmed bootstrap chat leaves a separate record of the installed system text until a resend confirms the receipt. " +
 		"If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. " +
 		"The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.\n")
 }

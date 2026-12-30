@@ -116,11 +116,17 @@ type File struct {
 // for old processes, never a second source of facts.
 type Facts struct {
 	LegacyRegistration
-	Selected                map[string]string            `json:"selected_conversations,omitempty"`
-	Replacements            map[string]Replacement       `json:"replacements,omitempty"`
-	Startup                 string                       `json:"startup,omitempty"`
-	Bootstrap               []PromptOutcome              `json:"bootstrap,omitempty"`
-	ReceiptTurnDestinations map[string][]turnDestination `json:"receipt_turn_destinations,omitempty"`
+	Selected                map[string]string                 `json:"selected_conversations,omitempty"`
+	Replacements            map[string]Replacement            `json:"replacements,omitempty"`
+	Startup                 string                            `json:"startup,omitempty"`
+	Bootstrap               []PromptOutcome                   `json:"bootstrap,omitempty"`
+	ReceiptTurnDestinations map[string][]turnDestination      `json:"receipt_turn_destinations,omitempty"`
+	UnconfirmedSystem       map[string]unconfirmedInstruction `json:"unconfirmed_system_instructions,omitempty"`
+}
+
+type unconfirmedInstruction struct {
+	Receipt
+	Destinations []string `json:"turn_destinations"`
 }
 
 // Replacement encodes both sides of an exchange that still owns its old pane.
@@ -183,6 +189,14 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 	current := fromFields(facts.LegacyRegistration)
 	if err := readReceiptTurnDestinations(current.Received, facts.ReceiptTurnDestinations); err != nil {
 		return nil, false, err
+	}
+	if len(facts.UnconfirmedSystem) != 0 {
+		current.UnconfirmedSystem = make(map[string]staffing.Receipt, len(facts.UnconfirmedSystem))
+		for member, saved := range facts.UnconfirmedSystem {
+			receipt := ToReceipt(saved.Receipt)
+			receipt.Input.TurnDestinations = saved.Destinations
+			current.UnconfirmedSystem[member] = receipt
+		}
 	}
 	current.Startup = readStartupResult(facts.Startup)
 	current.Bootstrap = convert(facts.Bootstrap, func(o PromptOutcome) staffing.PromptOutcome { return o.restore(current.Ref) })
@@ -249,6 +263,14 @@ func FromLaunch(l *staffing.Launch) File {
 	old := Project(reg)
 	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome),
 		ReceiptTurnDestinations: projectReceiptTurnDestinations(reg.Received)}
+	if len(reg.UnconfirmedSystem) != 0 {
+		fields.UnconfirmedSystem = make(map[string]unconfirmedInstruction, len(reg.UnconfirmedSystem))
+		for member, receipt := range reg.UnconfirmedSystem {
+			fields.UnconfirmedSystem[member] = unconfirmedInstruction{
+				Receipt: FromReceipt(receipt), Destinations: receipt.Input.TurnDestinations,
+			}
+		}
+	}
 	for label, attempt := range reg.Invocations {
 		if attempt.Conversation.Selected.Ref != "" && (attempt.Conversation.ResumeHint != attempt.Conversation.Selected.Ref || attempt.Conversation.SeenPane != "") {
 			if fields.Selected == nil {

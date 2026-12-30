@@ -180,14 +180,22 @@ func TestRecoveryContinuesWhenSavedInstructionsConflict(t *testing.T) {
 
 func savedRecoveryBody(t *testing.T, r *turnRecovery, run staffingfile.Reading, method instructions.Method, body string) staffingfile.Reading {
 	t.Helper()
-	if err := r.store.Receive(run.Name(), run.Generation(), []staffingfile.Receipt{{
-		Name: "demo-lead", Short: "lead", Prompt: "Original template body", SystemBody: body, Delivery: method, Lang: "en",
-	}}); err != nil {
+	agent, ok := run.Staffing().Agent("demo-lead")
+	if !ok {
+		t.Fatal("no registered lead")
+	}
+	if err := r.store.RecordPromptResult(run.Name(), staffing.PromptInput{
+		Agent: agent.Ref, Short: "lead", Body: "Original template body", SystemBody: body, Delivery: method, Lang: "en",
+		Operation: staffing.PromptInitial,
+	}, staffing.ReceiptUnconfirmed, time.Unix(10, 0)); err != nil {
 		t.Fatal(err)
 	}
 	saved, ok, err := r.store.Read(run.Name())
 	if err != nil || !ok {
 		t.Fatalf("read saved receipt: %v", err)
+	}
+	if len(saved.Members()) != 0 {
+		t.Fatal("recovery system text appeared as a confirmed receipt")
 	}
 	return saved
 }

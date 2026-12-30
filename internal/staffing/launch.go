@@ -105,11 +105,13 @@ type Registration struct {
 	WorkerProfilesAtLaunch []WorkerProfileAtLaunch
 	Hires                  []Hire
 	Received               []Receipt
-	Watcher                WatcherPlacement
-	Invocations            map[string]Invocation
-	Replacements           map[string]Replacement
-	Startup                StartupResult
-	Bootstrap              []PromptOutcome
+	// UnconfirmedSystem keeps installed system instructions apart from confirmed chat.
+	UnconfirmedSystem map[string]Receipt
+	Watcher           WatcherPlacement
+	Invocations       map[string]Invocation
+	Replacements      map[string]Replacement
+	Startup           StartupResult
+	Bootstrap         []PromptOutcome
 }
 
 // Launch owns the team instance's registration for one up-to-down lifetime.
@@ -130,6 +132,10 @@ func (r Registration) clone() Registration {
 	r.Received = slices.Clone(r.Received)
 	for i := range r.Received {
 		r.Received[i] = r.Received[i].clone()
+	}
+	r.UnconfirmedSystem = maps.Clone(r.UnconfirmedSystem)
+	for member, receipt := range r.UnconfirmedSystem {
+		r.UnconfirmedSystem[member] = receipt.clone()
 	}
 	r.Invocations = maps.Clone(r.Invocations)
 	r.Replacements = maps.Clone(r.Replacements)
@@ -154,7 +160,13 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 		index := slices.IndexFunc(l.registration.Received, func(member Receipt) bool {
 			return member.Input.Agent.Member.Name == label
 		})
-		if operation == PromptResend {
+		installed, unconfirmed := l.registration.UnconfirmedSystem[label]
+		if operation == PromptResend && unconfirmed {
+			installed.Input.Agent = receipt.Input.Agent
+			installed.Input.Command = receipt.Input.Command
+			installed.Input.Operation = operation
+			receipt.Input = installed.Input
+		} else if operation == PromptResend {
 			var previous Receipt
 			if index >= 0 {
 				previous = l.registration.Received[index]
@@ -162,6 +174,7 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 			receipt.Input.Start, receipt.Input.Env = previous.Input.Start, previous.Input.Env
 			receipt.Input.Delivery, receipt.Input.SystemBody = previous.Input.Delivery, previous.Input.SystemBody
 		}
+		delete(l.registration.UnconfirmedSystem, label)
 		receipt = receipt.clone()
 		if index >= 0 {
 			l.registration.Received[index] = receipt
