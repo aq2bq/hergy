@@ -21,9 +21,10 @@ const (
 )
 
 var agy = Driver{
-	profile:   agyProfile,
-	rexResume: nativeRexResume("agy", agyConversation, rexAgyLauncher, agyRexRule, agyRexCommand),
-	app:       agentkind.DeclareRexName("antigravity"), doneReply: readAgyReply, ready: agyReady,
+	instructions: agyInstructions,
+	profile:      agyProfile,
+	rexResume:    nativeRexResume("agy", agyConversation, rexAgyLauncher, agyRexRule, agyRexCommand),
+	app:          agentkind.DeclareRexName("antigravity"), doneReply: readAgyReply, ready: agyReady,
 	plan: planAgy, forget: forgetAgy, entry: launchEntry{name: rexAgyLauncher, run: runRexAgy},
 	resume: nativeResume{agyConversation, findAgySessions}, transcript: readAgyTranscript,
 	hook: Hook{
@@ -218,4 +219,19 @@ func findAgySessions(ctx context.Context, start SessionEnvironment, ids []string
 		}
 	}
 	return found, nil
+}
+
+const agyInstructionLimit = 24_000
+
+var agyInstructions = systemInstructions{
+	via: "AGENTS.md (--add-dir)",
+	unavailable: func(_ LaunchInput, body string) string {
+		if len(body) > agyInstructionLimit {
+			return "agy_size"
+		}
+		return ""
+	},
+	target: func(dir, attempt string) instructionFile {
+		return instructionFile{dir: agyAttemptDir(dir, attempt), path: filepath.Join("workspace", "AGENTS.md")}
+	},
 }

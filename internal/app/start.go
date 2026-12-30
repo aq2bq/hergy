@@ -14,6 +14,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings/catalog"
 
 	"github.com/aq2bq/hergy/internal/display"
+	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/settings/check"
@@ -94,14 +95,9 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	plan := &Plan{Resolved: r, Members: r.Starts, Mode: "boot", Next: strings.TrimPrefix(command, "hergy ")}
 	if in.Dry {
 		err := prepareResume(ctx, in, plan)
+		plan.Members = PreviewInstructions(plan.Members, in.Parent)
 		if in.ReportRexResume && err == nil {
 			checkPlannedRexResume(ctx, plan)
-		}
-		if in.Parent.String() != "" {
-			plan.Members = slices.Clone(plan.Members)
-			for i, member := range plan.Members {
-				plan.Members[i] = withParentPrompt(member, in.Parent, i18n.HandedLanguage())
-			}
 		}
 		return plan, err
 	}
@@ -162,9 +158,24 @@ func startHere(ctx context.Context, in StartInput, r *Resolved) (*Plan, error) {
 	}
 	launch := StartPlan{Resolved: r, Workspace: WorkspaceInfo(workspace), Command: command, parent: parent}
 	if in.ReportRexResume {
+		plan.Members = PreviewInstructions(plan.Members, in.Parent)
 		checkPlannedRexResume(ctx, plan)
 	}
 	return plan, bootHere(ctx, in, plan, launch, start)
+}
+
+// PreviewInstructions resolves what a launch would pass without creating any files.
+func PreviewInstructions(members []staffing.MemberStart, parent domainname.InstanceName) []staffing.MemberStart {
+	members = slices.Clone(members)
+	lang := i18n.HandedLanguage()
+	for i := range members {
+		member := &members[i]
+		if parent.String() != "" {
+			*member = withParentPrompt(*member, parent, lang)
+		}
+		staffingrex.PrepareInstructions(member, member.Prompt, lang)
+	}
+	return members
 }
 
 func bootHere(ctx context.Context, in StartInput, plan *Plan, launch StartPlan, start rexdriver.Start) error {

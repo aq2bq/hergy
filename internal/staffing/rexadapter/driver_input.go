@@ -14,12 +14,21 @@ func SessionEnvironment(start staffing.MemberStart) agentcli.SessionEnvironment 
 func LaunchInput(start *staffing.MemberStart) agentcli.LaunchInput {
 	input := agentcli.LaunchInput{
 		Kind: start.Kind, Short: start.Short.String(), Cwd: start.Cwd,
-		Args: start.Args, Env: start.Env, Signal: agentcli.Signal(start.Signal),
+		Args: start.Args, Env: start.Env, Signal: agentcli.Signal(start.Signal), Instructions: start.Instructions,
 	}
 	if start.Resume != nil {
 		input.ResumeArgs = start.Resume.Args
 	}
 	return input
+}
+
+// PrepareInstructions resolves one template member's rendered text into its
+// startup input and driver delivery. Workers keep their task message.
+func PrepareInstructions(start *staffing.MemberStart, body, lang string) {
+	if start.From.String() == "" {
+		delivery := agentcli.Lookup(start.Kind).PlanInstructions(LaunchInput(start), body, lang)
+		start.Instructions = &delivery
+	}
 }
 
 // WireStart records the driver's additions separately from the profile values.

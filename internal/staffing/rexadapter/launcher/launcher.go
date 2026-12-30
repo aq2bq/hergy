@@ -215,6 +215,9 @@ func (l *Launcher) BootIn(workspace, up string) error {
 		}
 		l.terminal, l.driver = driver, driver
 	}
+	for i := range members {
+		l.prepareInstructions(&members[i])
+	}
 	root, err := l.createTab(workspace, &members[0], l.teamTabLabel(), nil)
 	if err != nil {
 		return err
@@ -693,6 +696,7 @@ func (l *PaneOperations) teamTab(member *staffing.MemberStart) (teamTab, error) 
 // pane in the tab and named after the member, then the agent is started and the
 // bootstrap prompt submitted. A startup question is waited on as a boot waits.
 func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneID, direction, tabLabel string) error {
+	l.prepareInstructions(member)
 	l.stage(progress.Step{Stage: progress.CreatingPanes})
 	pane, err := l.terminal.SplitApplyMember(from, direction, member)
 	if err != nil {
@@ -708,6 +712,7 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 // restart replaces this run's block in place and bootstraps its replacement.
 func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next staffing.StartupContinuation) error {
 	member, pane := target.member, target.pane
+	l.prepareInstructions(member)
 	var failed func()
 	if l.sessions != nil {
 		failed = l.sessions.BeforeClose(l.driver, member.Name.Observation(), pane, member.From.String() != "")
@@ -1253,9 +1258,11 @@ func (l *Launcher) submit(member *staffing.MemberStart, target domainname.Target
 	if l.prompt.Command == "" {
 		return errors.New("launcher: prompt submission requires a recording command")
 	}
-	body := i18n.AgentText(member.Prompt)
-	if l.prompt.Render != nil {
-		body = l.prompt.Render(member)
+	var body i18n.AgentText
+	if operation == staffing.PromptInitial && member.Instructions != nil {
+		body = i18n.AgentText(member.Instructions.Startup)
+	} else {
+		body = l.prompt.render(member)
 	}
 	label := member.Name.String()
 	l.stage(progress.Step{Stage: progress.SubmittingPrompt, Member: label})

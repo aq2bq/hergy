@@ -76,7 +76,18 @@ func TestRexRepromptShowsCurrentRelationsWithoutChangingReceiptOrDrift(t *testin
 	if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &refreshed); err != nil {
 		t.Fatal(err)
 	}
-	assertParentContact(t, refreshed.Text, true)
+	if refreshed.Text != string(i18n.Text("en", "instructions.startup")) {
+		t.Fatalf("refresh startup message = %q", refreshed.Text)
+	}
+	attempt, ok := teamState(t, "demo").RexAttempt("demo-lead")
+	if !ok {
+		t.Fatal("no refreshed member attempt")
+	}
+	body := launchedClaudeInstructions(t, root, attempt.BlockID)
+	assertParentContact(t, body, true)
+	if !strings.Contains(body, "hergy tell @design") {
+		t.Fatal("refreshed instructions are missing the pair")
+	}
 	if got := teamState(t, "demo").ReceiptsByName()[member.Name].Prompt; got != member.Prompt {
 		t.Fatal("relation preamble changed the prompt receipt")
 	}
@@ -116,14 +127,12 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 		if !ok || !child.Staffing().Reserved() {
 			t.Fatal("child lead was not placed in a reserved launch")
 		}
-		assertRexIdentityPrompt(t, root, attempt.BlockID, "hergy tell @studio")
-		var prompt struct {
-			Text string `json:"Text"`
+		assertRexIdentityPrompt(t, root, attempt.BlockID, string(i18n.Text("en", "instructions.startup")))
+		assertParentContact(t, launchedClaudeInstructions(t, root, attempt.BlockID), true)
+		if receipt := child.ReceiptsByName()["demo-lead"]; receipt.Delivery != "argument" ||
+			!strings.Contains(receipt.Prompt, "You are demo-lead") {
+			t.Fatal("receipt did not retain the method and full original body")
 		}
-		if err := json.Unmarshal([]byte(readFile(t, filepath.Join(root, "last-prompt.json"))), &prompt); err != nil {
-			t.Fatal(err)
-		}
-		assertParentContact(t, prompt.Text, true)
 		t.Setenv("REX_BLOCK", attempt.BlockID)
 		out := mustRun(t, "tell", "@studio", "Startup result")
 		if !strings.Contains(out, "Queued for @studio") {
@@ -138,6 +147,16 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 	if out := mustRun(t, "apply", "--team", "demo", "--dry"); !strings.Contains(out, "no change to apply") {
 		t.Fatalf("apply immediately after boot with a parent = %q", out)
 	}
+}
+
+func launchedClaudeInstructions(t *testing.T, root, block string) string {
+	t.Helper()
+	args := strings.Split(readFile(t, filepath.Join(root, block+".argv")), "\x00")
+	flag := slices.Index(args, "--append-system-prompt")
+	if flag < 0 || flag+1 >= len(args) {
+		t.Fatal("Claude start did not include system instructions")
+	}
+	return args[flag+1]
 }
 
 func TestRexUnreadableRelationsKeepSingleTeamCommandsWorking(t *testing.T) {

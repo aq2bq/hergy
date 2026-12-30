@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -40,17 +41,18 @@ type Doc struct {
 // Executable and Lang belong to that receipt: later operations may use other
 // prompt-building inputs than the operation that began the team instance.
 type Receipt struct {
-	Name             string    `json:"name"`
-	Short            string    `json:"short"`
-	Prompt           string    `json:"prompt"`
-	Command          string    `json:"command"`
-	Time             time.Time `json:"time"`
-	Docs             []Doc     `json:"docs"`
-	Start            string    `json:"start"`
-	Env              string    `json:"env"`
-	Executable       string    `json:"executable"`
-	Lang             string    `json:"lang"`
-	TurnDestinations []string  `json:"-"`
+	Name             string              `json:"name"`
+	Short            string              `json:"short"`
+	Prompt           string              `json:"prompt"`
+	Delivery         instructions.Method `json:"delivery,omitempty"`
+	Command          string              `json:"command"`
+	Time             time.Time           `json:"time"`
+	Docs             []Doc               `json:"docs"`
+	Start            string              `json:"start"`
+	Env              string              `json:"env"`
+	Executable       string              `json:"executable"`
+	Lang             string              `json:"lang"`
+	TurnDestinations []string            `json:"-"`
 }
 
 // Worker is a worker hired during this run, independently of prompt receipt.
@@ -334,7 +336,7 @@ func FromReceipt(r staffing.Receipt) Receipt {
 	return Receipt{
 		Name: input.Agent.Member.Name, Short: input.Short, Prompt: input.Body, Command: input.Command, Time: r.Time,
 		Docs: convert(input.Docs, func(d staffing.RuleText) Doc { return Doc(d) }), Start: input.Start, Env: input.Env,
-		Executable: input.Executable, Lang: input.Lang,
+		Executable: input.Executable, Lang: input.Lang, Delivery: input.Delivery,
 	}
 }
 
@@ -344,7 +346,7 @@ func ToReceipt(r Receipt) staffing.Receipt {
 		Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: r.Name}},
 		Short: r.Short, Body: r.Prompt, Command: r.Command,
 		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
-		Executable: r.Executable, Lang: r.Lang, TurnDestinations: r.TurnDestinations,
+		Executable: r.Executable, Lang: r.Lang, Delivery: r.Delivery, TurnDestinations: r.TurnDestinations,
 	}}
 }
 

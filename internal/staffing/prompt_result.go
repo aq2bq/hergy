@@ -3,6 +3,8 @@ package staffing
 import (
 	"fmt"
 	"time"
+
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 )
 
 // PromptOperation distinguishes an invocation's initial prompt from a resend.
@@ -19,6 +21,7 @@ type PromptInput struct {
 	Agent            AgentRef
 	Short            string
 	Body             string
+	Delivery         instructions.Method
 	Docs             []RuleText
 	TurnDestinations []string // Nil on receipts saved before edges were recorded.
 	Start            string

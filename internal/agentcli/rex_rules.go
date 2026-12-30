@@ -42,7 +42,7 @@ func (d Driver) ForecastRexResume(here Here, member LaunchInput, rules, owned []
 	if !ok {
 		return rexrules.Mismatch{Reason: rexrules.NoRule}, false
 	}
-	cmd := resume.LaunchArgv(here, Invocation{Member: member, Attempt: "pending", Env: make(map[string]string)})
+	cmd := resume.LaunchArgv(here, Invocation{Member: d.withInstructionArgs(member), Attempt: "pending", Env: make(map[string]string)})
 	return d.CheckRexResume(rules, cmd, member.Cwd, ""), d.CheckRexResume(owned, cmd, member.Cwd, "").Fits()
 }
 

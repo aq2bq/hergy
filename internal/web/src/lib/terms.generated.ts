@@ -18,7 +18,7 @@ export const terms = {
   },
   "bootstrap-prompt": {
     "en": "bootstrap prompt",
-    "ja": "初期プロンプト"
+    "ja": "起動時のメッセージ"
   },
   "box": {
     "en": "box",
@@ -303,6 +303,10 @@ export const terms = {
   "stop": {
     "en": "stop",
     "ja": "止める"
+  },
+  "system-instructions": {
+    "en": "system instructions",
+    "ja": "システム指示"
   },
   "team-instance": {
     "en": "team instance",

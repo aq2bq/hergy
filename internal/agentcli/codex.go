@@ -3,6 +3,7 @@ package agentcli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -16,11 +17,13 @@ import (
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
+	"github.com/pelletier/go-toml/v2"
 )
 
 const codexResumeOption = "resume"
 
 var codexDriver = Driver{
+	instructions:      codexInstructions,
 	profile:           codexProfile,
 	checkConversation: codexConversationExists,
 	rexResume:         nativeRexResume("codex", codexResumeOption, RexCodexLauncher, codexRexRule, codexRexCommand),
@@ -268,4 +271,59 @@ func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, s
 
 func codexRexCommand(here Here, in Invocation) []string {
 	return RexCodexProgram(here.Bin, here.StateDir, in.Generation, in.Attempt, in.Member)
+}
+
+const codexInstructionKey = "developer_instructions"
+
+var codexInstructions = systemInstructions{
+	via:         "-c " + codexInstructionKey,
+	unavailable: codexInstructionConflict,
+	arguments: func(body string) []string {
+		return []string{"-c", codexInstructionKey + "=" + strings.ReplaceAll(jsonText(body), "\x7f", "\\u007f")}
+	},
+}
+
+func codexInstructionConflict(start LaunchInput, _ string) string {
+	for i, arg := range start.Args {
+		if arg == "--" {
+			break
+		}
+		key, _, ok := strings.Cut(codexConfigArg(start.Args, i), "=")
+		if ok && strings.Trim(strings.TrimSpace(key), `"'`) == codexInstructionKey {
+			return "argument_conflict"
+		}
+	}
+	home := start.Env["CODEX_HOME"]
+	if home == "" {
+		if configuredHome := start.Env["HOME"]; configuredHome != "" {
+			home = filepath.Join(configuredHome, ".codex")
+		} else {
+			home = CodexHome()
+		}
+	}
+	if home == "" {
+		return "codex_config_unreadable"
+	}
+	if !filepath.IsAbs(home) {
+		home = filepath.Join(start.Cwd, home)
+	}
+	data, err := os.ReadFile(filepath.Join(home, "config.toml"))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	var config map[string]any
+	if err != nil || toml.Unmarshal(data, &config) != nil {
+		return "codex_config_unreadable"
+	}
+	if _, exists := config[codexInstructionKey]; exists {
+		return "codex_config_conflict"
+	}
+	profiles, _ := config["profiles"].(map[string]any)
+	for _, profile := range profiles {
+		fields, _ := profile.(map[string]any)
+		if _, exists := fields[codexInstructionKey]; exists {
+			return "codex_config_conflict"
+		}
+	}
+	return ""
 }

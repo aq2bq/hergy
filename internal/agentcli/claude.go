@@ -18,9 +18,10 @@ import (
 const claudeResumeOption = "--resume"
 
 var claudeDriver = Driver{
-	profile:   claudeProfile,
-	rexResume: nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
-	app:       agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
+	instructions: claudeInstructions,
+	profile:      claudeProfile,
+	rexResume:    nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
+	app:          agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
 	noForget:   true,
 	recovery:   LiveRecovery{process: "claude", screen: claudeObserveScreen, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
@@ -157,4 +158,26 @@ func planClaude(in Invocation) (Program, error) {
 
 func claudeRexCommand(here Here, in Invocation) []string {
 	return append([]string{in.Member.Kind.String()}, rexClaudeArgs(in.Member, here.StateDir, in.Generation, in.Attempt)...)
+}
+
+const claudeAppendInstructions = "--append-system-prompt"
+
+var claudeInstructions = systemInstructions{
+	via: claudeAppendInstructions,
+	arguments: func(body string) []string {
+		return []string{claudeAppendInstructions, body}
+	},
+	unavailable: func(start LaunchInput, _ string) string {
+		for _, arg := range start.Args {
+			if arg == "--" {
+				break
+			}
+			flag, _, _ := strings.Cut(arg, "=")
+			switch flag {
+			case claudeAppendInstructions, "--append-system-prompt-file":
+				return "argument_conflict"
+			}
+		}
+		return ""
+	},
 }

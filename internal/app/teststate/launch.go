@@ -30,7 +30,7 @@ const launchSessions = `{"sessions":[{"session_id":"` + LaunchSession + `","labe
 // RexLaunch provides a fake Rex CLI and socket for launch and teardown tests.
 // Window and block files model placement. A block can override the default
 // status through <block>.status and supply a process reply through <block>.process.
-// <block>.screen supplies captured text. start-status.<label> supplies the initial
+// <block>.argv records the launched argument vector. <block>.screen supplies captured text. start-status.<label> supplies the initial
 // status reply for each newly placed block of the label.
 // fail-run, fail-start, fail-close and keep-block select targets, one per line;
 // "*" selects every target. The calls and splits files record operations.
@@ -297,6 +297,8 @@ run)
   fi
   block=$(printf 'block:01a27827-3a5c-74e5-a45d-%012d' "$seq")
   printf '%s %s\n' "$label" "$window" > "$block"
+  shift 2
+  printf '%s\0' "$@" > "$block.argv"
   if [ -f "start-status.$label" ]; then cp "start-status.$label" "$block.status"; fi
   if matches_target fail-start "$label"; then
     printf '{"last_exit":{"exit_code":7}}\n' > "$block.process"

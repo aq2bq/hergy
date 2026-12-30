@@ -10,7 +10,7 @@ Usage: hergy <command> [options]
   unlink <team> <other-team>           Remove the relation between two running team instances
   transcript <team>                    Read a team instance's member and worker session records
   refresh <member>|--all               Restart a member
-  reprompt <member>|--all              Send the bootstrap prompt again; the conversation stays
+  reprompt <member>|--all              Send full instructions in chat and keep the conversation
   apply [member]...                    Apply changes to a running team instance
   focus <member>                       Move the focus to a member's pane
   nudge <member> [text]                Push an idle member to carry on
@@ -21,7 +21,7 @@ Usage: hergy <command> [options]
   turn-done <team> <member> [payload]  Tell hergy a member's turn ended (the harness calls this)
   install [rex]                        List or install integration settings
   ls                                   List the team templates
-  show <template>                      Show the final team template and where each value came from
+  show <template>                      Show a team template, its sources, and member instructions
   new <template>                       Write a starter team template
   migrate                              Migrate legacy YAML rule documents to Markdown
   validate                             Check the settings files
@@ -167,7 +167,7 @@ Options
   -h, --help       Show this text
 
 == hergy reprompt --help ==
-hergy reprompt - Send the bootstrap prompt again; the conversation stays
+hergy reprompt - Send full instructions in chat and keep the conversation
 
 Usage: hergy reprompt <member>|--all [options]
 
@@ -347,7 +347,7 @@ Options
   -h, --help       Show this text
 
 == hergy show --help ==
-hergy show - Show the final team template and where each value came from
+hergy show - Show a team template, its sources, and member instructions
 
 Usage: hergy show <template> [options]
 
@@ -356,6 +356,7 @@ Arguments
 
 Options
   -C, --dir <dir>  The project root to resolve against
+  --json           Print the template and instruction delivery as JSON
   --lang en|ja     Set the language for text sent to agents and starter files from hergy new
                    (default en). CLI output is always in English.
   -h, --help       Show this text
@@ -445,6 +446,8 @@ and starter files from hergy new.
 First steps
   hergy new myteam
   edit team.yaml
+  hergy show myteam
+  hergy up myteam --dry
   hergy up myteam
 
 hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
@@ -462,7 +465,7 @@ hergy transcript <team> [--run <number>] [--json]
 hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
     Restart a member
 hergy reprompt <member>|--all [--team <team>] [--dry] [--json] [-C <dir>]
-    Send the bootstrap prompt again; the conversation stays
+    Send full instructions in chat and keep the conversation
 hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
     Apply changes to a running team instance
 hergy focus <member> [--team <team>] [-C <dir>]
@@ -483,8 +486,8 @@ hergy install [rex] [--dry]
     List or install integration settings
 hergy ls [-C <dir>]
     List the team templates
-hergy show <template> [-C <dir>]
-    Show the final team template and where each value came from
+hergy show <template> [-C <dir>] [--json]
+    Show a team template, its sources, and member instructions
 hergy new <template> [-C <dir>]
     Write a starter team template
 hergy migrate [--dry] [--global] [-C <dir>]
@@ -518,7 +521,7 @@ hergy cheat --ai
   hergy refresh <member>|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
       Restart a member
   hergy reprompt <member>|--all [--team <team>] [--dry] [--json] [-C <dir>]
-      Send the bootstrap prompt again; the conversation stays
+      Send full instructions in chat and keep the conversation
   hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
       Apply changes to a running team instance
   hergy focus <member> [--team <team>] [-C <dir>]
@@ -539,8 +542,8 @@ hergy cheat --ai
       List or install integration settings
   hergy ls [-C <dir>]
       List the team templates
-  hergy show <template> [-C <dir>]
-      Show the final team template and where each value came from
+  hergy show <template> [-C <dir>] [--json]
+      Show a team template, its sources, and member instructions
   hergy new <template> [-C <dir>]
       Write a starter team template
   hergy migrate [--dry] [--global] [-C <dir>]

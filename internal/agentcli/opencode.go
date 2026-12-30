@@ -29,7 +29,8 @@ import (
 const openCodeResumeOption = "--session"
 
 var openCode = Driver{
-	profile: openCodeProfile,
+	instructions: openCodeInstructions,
+	profile:      openCodeProfile,
 	rexResume: RexResume{
 		Rule: opencodeRexRule, LaunchArgv: opencodeRexCommand, RestoreArgv: restoreOpenCodeArgv,
 		ReportedSession: reportedOpenCodeSession, SelectProcess: selectOpenCodeProcess,
@@ -515,4 +516,37 @@ func selectOpenCodeProcess(bin string, candidates RexProcesses) RexProcessIdenti
 		}
 	}
 	return RexProcessIdentity{}
+}
+
+var openCodeInstructions = systemInstructions{
+	via: "OPENCODE_CONFIG_CONTENT.instructions",
+	unavailable: func(start LaunchInput, _ string) string {
+		if !slices.Contains(start.Args, "--standalone") {
+			return "standalone_required"
+		}
+		if _, _, ok := openCodeInstructionConfig(start.instructionEnv()[EnvConfigContent]); !ok {
+			return "opencode_config_unreadable"
+		}
+		return ""
+	},
+	target: func(dir, attempt string) instructionFile {
+		return instructionFile{dir: openCodeAttemptDir(dir, attempt), path: "instructions.md"}
+	},
+	useFile: func(env map[string]string, path string) {
+		config, paths, _ := openCodeInstructionConfig(env[EnvConfigContent])
+		config["instructions"] = jsonValue(append(paths, path))
+		env[EnvConfigContent] = jsonText(config)
+	},
+}
+
+func openCodeInstructionConfig(content string) (map[string]json.RawMessage, []string, bool) {
+	config := map[string]json.RawMessage{}
+	if strings.TrimSpace(content) != "" && (json.Unmarshal([]byte(content), &config) != nil || config == nil) {
+		return nil, nil, false
+	}
+	var paths []string
+	if value, ok := config["instructions"]; ok && json.Unmarshal(value, &paths) != nil {
+		return nil, nil, false
+	}
+	return config, paths, true
 }
