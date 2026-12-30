@@ -260,7 +260,7 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, select
 				}
 			}
 		case staffing.ApplyPlace:
-			err = l.ApplyPlacements(members, CurrentPane())
+			err = l.ApplyPlacements(members, CurrentPane(), resendPreambles(cat, env.ProjectRoot, r, members))
 		}
 		if err == nil {
 			continue

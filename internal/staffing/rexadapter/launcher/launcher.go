@@ -240,7 +240,7 @@ func (l *Launcher) BootIn(workspace, up string) error {
 	next := staffing.StartupUp{Instance: l.teamInstance.String(), Command: up}
 	var undelivered []error
 	for i := range members {
-		if err := l.start(&members[i], next, l.teamTabLabel()); err != nil {
+		if err := l.start(&members[i], next, l.teamTabLabel(), ""); err != nil {
 			if !IsUndelivered(err) {
 				return err
 			}
@@ -451,15 +451,15 @@ func (l *Launcher) Reprompt(members []staffing.MemberStart, preambles map[string
 // this launcher. A team instance that is not running has no tab to add a member to, and
 // this launcher starts no team: it refuses and names hergy up, as it always has.
 func (l *Launcher) Refresh(members []staffing.MemberStart, selfPane domainname.PaneID) error {
-	return l.applyPlacements(members, selfPane, false)
+	return l.applyPlacements(members, selfPane, false, nil)
 }
 
 // ApplyPlacements applies the start and refresh parts of a template change.
-func (l *Launcher) ApplyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID) error {
-	return l.applyPlacements(members, selfPane, true)
+func (l *Launcher) ApplyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID, preambles map[string]i18n.AgentText) error {
+	return l.applyPlacements(members, selfPane, true, preambles)
 }
 
-func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID, allowStart bool) error {
+func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane domainname.PaneID, allowStart bool, preambles map[string]i18n.AgentText) error {
 	targets, tab, err := l.checkTargets(members, selfPane, allowStart)
 	if err != nil {
 		return err
@@ -471,8 +471,14 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 	var undelivered []error
 	from, depth := tab.from, 0
 	for _, target := range targets {
+		resume := target.member.Resume
+		keepsConversation := resume != nil && resume.Replaces != (staffing.AgentRef{})
 		if !target.makesPane() {
-			err := l.restart(target, selfPane, staffing.StartupRefresh{})
+			var preamble i18n.AgentText
+			if keepsConversation {
+				preamble = preambles[target.member.Name.String()]
+			}
+			err := l.restart(target, selfPane, staffing.StartupRefresh{}, preamble)
 			if err != nil {
 				if !IsUndelivered(err) {
 					return err
@@ -485,7 +491,7 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 			}
 			continue
 		}
-		if resume := target.member.Resume; resume != nil && resume.Replaces != (staffing.AgentRef{}) {
+		if keepsConversation {
 			return staffing.ErrRunChanged
 		}
 		err := l.addMember(target.member, from, layout.Direction(depth), tab.label)
@@ -709,11 +715,11 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 	if err := l.namePane(member.Name.String()); err != nil {
 		return err
 	}
-	return l.start(member, staffing.StartupRefresh{}, tabLabel)
+	return l.start(member, staffing.StartupRefresh{}, tabLabel, "")
 }
 
 // restart replaces this run's block in place and bootstraps its replacement.
-func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next staffing.StartupContinuation) error {
+func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next staffing.StartupContinuation, preamble i18n.AgentText) error {
 	member, pane := target.member, target.pane
 	if member.Instructions == nil {
 		l.prepareInstructions(member)
@@ -736,7 +742,7 @@ func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next 
 		return err
 	}
 	l.place(member.Name.String(), replacement)
-	return l.start(member, next, "")
+	return l.start(member, next, "", preamble)
 }
 
 // waitDownPanes rereads the registered panes until the closing scope is gone.
@@ -814,7 +820,7 @@ func (l *Launcher) Hire(worker *staffing.MemberStart, task string, now func() ti
 	if err := l.terminal.Rename(pane, worker.Name); err != nil {
 		return err
 	}
-	if err := l.start(worker, staffing.StartupHire{}, label); err != nil {
+	if err := l.start(worker, staffing.StartupHire{}, label, ""); err != nil {
 		if missing, ok := errors.AsType[*Undelivered](err); ok {
 			missing.Recovery = hireRetry(l.project.String(), l.teamInstance.String(), worker, task)
 		}
@@ -1222,7 +1228,7 @@ func (l *Launcher) namePane(member string) error {
 	return l.terminal.Rename(l.paneOf(member), target.Name)
 }
 
-func (l *Launcher) start(member *staffing.MemberStart, next staffing.StartupContinuation, tabLabel string) error {
+func (l *Launcher) start(member *staffing.MemberStart, next staffing.StartupContinuation, tabLabel string, preamble i18n.AgentText) error {
 	l.stage(progress.Step{Stage: progress.StartingMember, Member: member.Name.String()})
 	l.mu.Lock()
 	l.failedMember = member.Name.String()
@@ -1249,7 +1255,7 @@ func (l *Launcher) start(member *staffing.MemberStart, next staffing.StartupCont
 	}
 	reason = sessionlog.Undelivered
 	l.mark(member.Name.String(), progress.Ready)
-	if err := l.submit(member, member.Name, staffing.PromptInitial, ""); err != nil {
+	if err := l.submit(member, member.Name, staffing.PromptInitial, preamble); err != nil {
 		return err
 	}
 	reason = sessionlog.NoReason

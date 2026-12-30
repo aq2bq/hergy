@@ -10,20 +10,31 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/place"
+	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter/launcher"
+	"github.com/aq2bq/hergy/internal/staffing/startrequest"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 )
 
 func TestRexApplyUpdatesInstalledInstructions(t *testing.T) {
 	for _, tc := range []struct {
-		kind, app, args, resumeFlag, fileGlob string
+		name, kind, app, args, resumeFlag, fileGlob string
+		unconfirmed                                 bool
 	}{
 		{kind: "claude", app: "claude-code", resumeFlag: "--resume"},
 		{kind: "codex", app: "codex", resumeFlag: "resume"},
 		{kind: "agy", app: "antigravity", fileGlob: "rex-agy/*/workspace/AGENTS.md"},
 		{kind: "opencode", app: "opencode", args: "    args: [--standalone]\n", fileGlob: "rex-opencode/*/instructions.md"},
+		{name: "claude-after-reprompt", kind: "claude", app: "claude-code", resumeFlag: "--resume", unconfirmed: true},
+		{name: "agy-after-reprompt", kind: "agy", app: "antigravity", fileGlob: "rex-agy/*/workspace/AGENTS.md", unconfirmed: true},
 	} {
-		t.Run(tc.kind, func(t *testing.T) {
+		name := tc.name
+		if name == "" {
+			name = tc.kind
+		}
+		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			mustRun(t, "new", "demo")
 			root := teststate.RexLaunch(t)
@@ -40,8 +51,28 @@ func TestRexApplyUpdatesInstalledInstructions(t *testing.T) {
 					writeFile(t, filepath.Join(root, "start-screen."+label), "  ┃ fixture-model\n  ╹▀\n")
 				}
 			}
-			startRexTestTeam(t, serveEnv(t), "demo")
-			t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+			env := serveEnv(t)
+			if tc.unconfirmed {
+				marker := filepath.Join(root, "no-receipt-demo-lead")
+				writeFile(t, marker, "")
+				_, err := StartInstance(t.Context(), StartInput{Env: env, Now: fixedOpsTime,
+					Request: startrequest.Request{Template: fixtureTemplateName(), Timeout: 2000,
+						Destination: place.ExistingRexSession(teststate.LaunchSession)}})
+				if !launcher.IsUndelivered(err) {
+					t.Fatalf("expected an unconfirmed bootstrap, got %v", err)
+				}
+				if _, received := teamState(t, "demo").ReceiptsByName()["demo-lead"]; received {
+					t.Fatal("unconfirmed bootstrap appeared in confirmed receipts")
+				}
+				if err := os.Remove(marker); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+				mustRun(t, "reprompt", "lead", "--team", "demo")
+			} else {
+				startRexTestTeam(t, env, "demo")
+				t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+			}
 			before := teamState(t, "demo")
 			old := requireRexIdentityAttempt(t, before, "demo-lead")
 			role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
@@ -81,7 +112,13 @@ func TestRexApplyUpdatesInstalledInstructions(t *testing.T) {
 					t.Fatal("file delivery did not update the running agent without a chat message")
 				}
 			} else {
-				assertResumedInstructionApply(t, root, tc.resumeFlag, old, replaced, touch, edited)
+				assertResumedInstructionApply(t, root, tc.resumeFlag, old, replaced)
+				preamble := string(i18n.Handed("apply.preamble_lead")) + "\n\n- " +
+					string(i18n.Handedf("delivery.document_changed", "lead.md")) + "\n\n" +
+					string(i18n.Handed("apply.preamble_close")) + "\n\n"
+				if got := lastApplyChat(t, touch); got != preamble+receipt.SystemBody || strings.Contains(receipt.Prompt, preamble) {
+					t.Fatalf("resumed member chat should contain the change preamble followed by the recorded system body; got %q", strings.SplitN(got, "\n", 2)[0])
+				}
 			}
 			if out := mustRun(t, "apply", "--team", "demo", "--dry"); !strings.Contains(out, "no change to apply") {
 				t.Fatalf("apply still reports drift after completing the update: %s", out)
@@ -152,18 +189,45 @@ func checkApplyTestPlan(t *testing.T, restart bool) {
 	}
 }
 
-func assertResumedInstructionApply(t *testing.T, root, flag string, old, next staffingfile.RexAttempt, promptFile, edited string) {
+func assertResumedInstructionApply(t *testing.T, root, flag string, old, next staffingfile.RexAttempt) {
 	t.Helper()
 	args := strings.Split(readFile(t, filepath.Join(root, next.BlockID+".argv")), "\x00")
 	index := slices.Index(args, flag)
 	if old.ID == next.ID || next.SessionID != applyTestID || index < 0 || args[index+1] != applyTestID {
 		t.Fatal("apply did not replace the agent in the same conversation")
 	}
+}
+
+func lastApplyChat(t *testing.T, promptFile string) string {
+	t.Helper()
 	var prompt struct {
 		Text string `json:"Text"`
 	}
-	if err := json.Unmarshal([]byte(readFile(t, promptFile)), &prompt); err != nil || !strings.Contains(prompt.Text, edited) ||
-		!strings.Contains(prompt.Text, "You are demo-lead") {
-		t.Fatal("resumed member did not receive the full new body in chat")
+	if err := json.Unmarshal([]byte(readFile(t, promptFile)), &prompt); err != nil {
+		t.Fatal(err)
+	}
+	return prompt.Text
+}
+
+func TestRexApplyStartsFreshConversationWithoutResendPreamble(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	startRexTestTeam(t, serveEnv(t), "demo")
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+	before := requireRexIdentityAttempt(t, teamState(t, "demo"), "demo-lead")
+	writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
+		"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed]\n")
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	const edited = "Follow the updated role in the fresh conversation."
+	writeFile(t, role, readFile(t, role)+"\n"+edited+"\n")
+	mustRun(t, "apply", "lead", "--team", "demo")
+	after := teamState(t, "demo")
+	next := requireRexIdentityAttempt(t, after, "demo-lead")
+	if next.ID == before.ID || next.SessionID != "" || !strings.Contains(after.ReceiptsByName()["demo-lead"].SystemBody, edited) {
+		t.Fatal("apply did not install the updated body in a new invocation")
+	}
+	if got, want := lastApplyChat(t, filepath.Join(root, "last-prompt.json")), string(i18n.Handed("instructions.startup")); got != want {
+		t.Fatalf("fresh conversation chat = %q, want %q", got, want)
 	}
 }

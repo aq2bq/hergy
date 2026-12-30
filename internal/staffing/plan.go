@@ -17,7 +17,7 @@ const (
 	Refresh                              // Replace the existing agent to apply startup changes.
 	Reprompt                             // Send the full instructions in chat while keeping the conversation.
 	RewriteInstructions                  // Update the running member's system instruction file.
-	ResumeWithInstructions               // Restart in the same conversation and send the new full instructions.
+	ResumeWithInstructions               // Restart in the same conversation and send the changes and the new full instructions.
 )
 
 // CanApply reports whether the action can be executed.

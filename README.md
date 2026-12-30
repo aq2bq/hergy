@@ -68,8 +68,9 @@ when updates take effect, and any fallback reason. Both commands accept
 
 Run `hergy apply --dry` to see how saved edits would reach running members.
 Hergy updates the instruction file for agy and OpenCode. For Claude Code and
-Codex it resumes the same conversation with the new instructions and sends the
-full body in chat. If hergy cannot verify the current conversation, the plan
+Codex it resumes the same conversation with the new instructions. In chat it
+explains what changed and asks the member to continue its work, then sends the
+full instructions. If hergy cannot verify the current conversation, the plan
 explains why it cannot apply the edit and shows `hergy refresh` as a way to
 start a fresh conversation.
 

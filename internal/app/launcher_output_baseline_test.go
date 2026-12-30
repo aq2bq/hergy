@@ -62,7 +62,7 @@ func TestRexPlacementAndResendReportInOperationOrder(t *testing.T) {
 	f.starts = append(f.starts, builder)
 	f.useLauncher(3000)
 	f.WithoutNextHint()
-	if err := f.ApplyPlacements([]staffing.MemberStart{builder}, ""); err != nil {
+	if err := f.ApplyPlacements([]staffing.MemberStart{builder}, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	builderPane := f.paneOf("demo-builder")
@@ -154,7 +154,7 @@ func TestRexMixedPlacementReportsRestartsBeforeAdditionsAndHint(t *testing.T) {
 	lead, builder := f.member("lead"), f.member("builder")
 	f.starts = append(f.starts, builder)
 	f.useLauncher(3000)
-	if err := f.ApplyPlacements([]staffing.MemberStart{builder, lead}, ""); err != nil {
+	if err := f.ApplyPlacements([]staffing.MemberStart{builder, lead}, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	want := i18n.Tf("launcher.submitted", "demo-builder", f.paneOf("demo-builder")) +

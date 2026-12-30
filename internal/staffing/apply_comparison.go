@@ -81,10 +81,10 @@ func (l *Launch) PlanApply(name string, current ApplyComparison, live bool, read
 	return plan
 }
 
-// CompareReceivedPrompt compares the prompt about to be sent with the last
-// confirmed prompt. This comparison supplies the resend preamble.
-func (l *Launch) CompareReceivedPrompt(current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
-	receipt, ok := l.applyReceipt(current.Name.String())
+// CompareLastPrompt supplies the resend preamble using the last installed or
+// confirmed prompt.
+func (l *Launch) CompareLastPrompt(current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
+	receipt, ok := l.instructionReceipt(current.Name.String())
 	if !ok {
 		return nil
 	}

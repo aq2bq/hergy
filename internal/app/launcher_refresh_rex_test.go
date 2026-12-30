@@ -55,7 +55,7 @@ func TestRexRefreshChecksEveryMemberBeforeReplacingAny(t *testing.T) {
 			want := words.Errorf(tc.rule, i18n.English, args...).Error()
 			dryErr := f.CheckRefresh(f.starts, self)
 			refreshErr := f.Refresh(f.starts, self)
-			applyErr := f.ApplyPlacements(f.starts, self)
+			applyErr := f.ApplyPlacements(f.starts, self, nil)
 			for op, err := range map[string]error{"dry refresh": dryErr, "refresh": refreshErr, "apply": applyErr} {
 				if err == nil || err.Error() != want {
 					t.Errorf("%s = %v, want %q", op, err, want)

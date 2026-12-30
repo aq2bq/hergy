@@ -24,7 +24,7 @@ func resendPreambles(cat *catalog.Catalog, project domainplace.Project, r *Resol
 	launch := state.Staffing()
 	out := make(map[string]i18n.AgentText, len(members))
 	for _, member := range members {
-		changes := launch.CompareReceivedPrompt(member, deliveryDocs(cat, member.Documents), readLegacyPromptRule)
+		changes := launch.CompareLastPrompt(member, deliveryDocs(cat, member.Documents), readLegacyPromptRule)
 		out[member.Name.String()] = display.Preamble(display.RenderDeliveryChanges(changes, true))
 	}
 	return out
