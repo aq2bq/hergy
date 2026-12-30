@@ -408,6 +408,11 @@ func (r *Rex) ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStar
 	if err := r.validateReplace(pane, member.Name, live); err != nil {
 		return "", err
 	}
+	if resume := member.Resume; resume != nil && resume.Replaces != (staffing.AgentRef{}) {
+		if err := r.checkApplyResume(previous, resume); err != nil {
+			return "", err
+		}
+	}
 	attempt, err := r.store.ReplaceRexAttempt(r.team, r.generation, previous, staffing.PaneRef(caller), member.Kind)
 	if err != nil {
 		return "", err
@@ -415,6 +420,9 @@ func (r *Rex) ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStar
 	program, env, err := r.planReplacement(previous, member, attempt)
 	if err != nil {
 		return "", err
+	}
+	if member.Resume != nil {
+		attempt.SessionID = member.Resume.SessionValue
 	}
 	pane, _, err = r.placeReplacement(previous, member, attempt, false, program, env)
 	return pane, err

@@ -49,5 +49,6 @@ type Terminal interface {
 	ReplaceBlock(pane, caller name.PaneID, member *staffing.MemberStart, live bool) (name.PaneID, error)
 
 	Prompt(name.Target, i18n.AgentText) error
+	RewriteMemberInstructions(staffing.PromptInput, func() time.Time) error
 	SubmitMemberPrompt(name.Target, staffing.PromptInput, i18n.AgentText, func() time.Time) (rexadapter.PromptSubmission, error)
 }

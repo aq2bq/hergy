@@ -24,15 +24,16 @@ type jsonApplyInstance struct {
 }
 
 type jsonApplyMember struct {
-	Name             string                `json:"name"`
-	Short            string                `json:"short"`
-	Role             string                `json:"role"`
-	State            string                `json:"state"`
-	How              string                `json:"how"`
-	Changes          []display.ApplyChange `json:"changes"`
-	CanApply         bool                  `json:"can_apply"`
-	WhyNot           string                `json:"why_not,omitempty"`
-	ConversationLost bool                  `json:"conversation_lost"`
+	Name                  string                `json:"name"`
+	Short                 string                `json:"short"`
+	Role                  string                `json:"role"`
+	State                 string                `json:"state"`
+	How                   string                `json:"how"`
+	Changes               []display.ApplyChange `json:"changes"`
+	CanApply              bool                  `json:"can_apply"`
+	WhyNot                string                `json:"why_not,omitempty"`
+	ConversationLost      bool                  `json:"conversation_lost"`
+	ConversationPreserved bool                  `json:"conversation_preserved,omitempty"`
 }
 type jsonReadNote struct {
 	OK   bool   `json:"ok"`

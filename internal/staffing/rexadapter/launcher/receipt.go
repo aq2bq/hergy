@@ -64,13 +64,13 @@ func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffin
 		Short: member.Short.String(), Body: member.Prompt, TurnDestinations: append([]string{}, member.Turns...),
 		Command: r.Command, Executable: r.Executable, Lang: r.Lang, Operation: operation,
 	}
-	if operation == staffing.PromptInitial {
-		if delivery := member.Instructions; delivery != nil {
-			input.Delivery = delivery.Method
-			if delivery.Method != instructions.Message {
-				input.SystemBody = delivery.Body
-			}
+	if delivery := member.Instructions; delivery != nil && operation != staffing.PromptResend {
+		input.Delivery = delivery.Method
+		if delivery.Method != instructions.Message {
+			input.SystemBody = delivery.Body
 		}
+	}
+	if operation == staffing.PromptInitial {
 		input.Start = staffingfile.StartFingerprint(member.Kind.String(), member.Args)
 		input.Env = staffingfile.EnvFingerprint(member.Env)
 	}
@@ -124,4 +124,17 @@ func recoveryWord(value, name string) (setup, word string) {
 
 func shellWord(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'"
+}
+
+// RewriteInstructions installs a new file body and records it for this invocation.
+func (l *Launcher) RewriteInstructions(member staffing.MemberStart, agent staffing.AgentRef) error {
+	input := l.prompt.inputOf(&member, staffing.PromptFileUpdate)
+	input.Agent = agent
+	if err := l.terminal.RewriteMemberInstructions(input, l.prompt.Now); err != nil {
+		return err
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.receipts[member.Name.String()] = staffing.ReceiptConfirmed
+	return nil
 }

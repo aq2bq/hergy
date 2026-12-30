@@ -101,7 +101,7 @@ func TestServeApplyReusesComparisonAcrossReadinessObservations(t *testing.T) {
 	check := func(want staffing.Action) *serveDrift {
 		t.Helper()
 		checks := make(source.FileChecks)
-		got := computeDelivery(deliveryInput{Views: reader.projectViews(), Session: read, Now: fixedOpsTime(),
+		got := computeDelivery(t.Context(), deliveryInput{Views: reader.projectViews(), Session: read, Now: fixedOpsTime(),
 			build: reader.buildReader(checks), compare: func(r RunningInstance) map[string]staffing.ApplyComparison {
 				return reader.readDrift(r, checks)
 			}})

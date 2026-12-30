@@ -1,6 +1,10 @@
 package staffing
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/aq2bq/hergy/internal/domain/instructions"
+)
 
 // ApplySettings identifies a defined member and its current process fingerprints.
 type ApplySettings struct {
@@ -20,6 +24,7 @@ type ApplyComparison struct {
 	defined, oldRecord        bool
 	promptChanged, start, env bool
 	changes                   []DeliveryChange
+	delivery                  instructions.Method
 }
 
 // CompareApply compares a defined member with its last receipt. Rebuild is
@@ -33,6 +38,7 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 		return out
 	}
 	out.oldRecord = !receipt.KnowsStart()
+	out.delivery = receipt.Input.Delivery.Value()
 	prompt, err := rebuild(receipt.Input.Executable, receipt.Input.Lang)
 	switch {
 	case err != nil:
@@ -57,7 +63,7 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 // recorded a receipt for it.
 func (l *Launch) PlanApply(name string, current ApplyComparison, live bool, readiness MemberReadiness) Plan {
 	s := applySituation{
-		defined: current.defined, live: live, readiness: readiness,
+		defined: current.defined, live: live, readiness: readiness, delivery: current.delivery,
 	}
 	if !current.defined && live {
 		_, s.hasReceipt = l.applyReceipt(name)

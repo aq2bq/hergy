@@ -135,7 +135,7 @@ func topologyDelivery(t *testing.T, names ...string) ApplyList {
 		}
 		read.ByInstance[name] = session{state: run, Agents: agents, Tabs: []staffingrex.InstanceTab{tab}, AgentsRead: true}
 	}
-	return computeDelivery(deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
+	return computeDelivery(t.Context(), deliveryInput{Views: projectViews(serveEnv(t), source.Disk{}), Session: read, Now: time.Now()}).Apply
 }
 
 func receiveTopology(t *testing.T, name string) {

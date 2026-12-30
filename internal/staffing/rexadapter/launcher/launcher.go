@@ -485,6 +485,9 @@ func (l *Launcher) applyPlacements(members []staffing.MemberStart, selfPane doma
 			}
 			continue
 		}
+		if resume := target.member.Resume; resume != nil && resume.Replaces != (staffing.AgentRef{}) {
+			return staffing.ErrRunChanged
+		}
 		err := l.addMember(target.member, from, layout.Direction(depth), tab.label)
 		if err != nil {
 			if !IsUndelivered(err) {
@@ -712,7 +715,9 @@ func (l *Launcher) addMember(member *staffing.MemberStart, from domainname.PaneI
 // restart replaces this run's block in place and bootstraps its replacement.
 func (l *Launcher) restart(target refreshTarget, caller domainname.PaneID, next staffing.StartupContinuation) error {
 	member, pane := target.member, target.pane
-	l.prepareInstructions(member)
+	if member.Instructions == nil {
+		l.prepareInstructions(member)
+	}
 	var failed func()
 	if l.sessions != nil {
 		failed = l.sessions.BeforeClose(l.driver, member.Name.Observation(), pane, member.From.String() != "")

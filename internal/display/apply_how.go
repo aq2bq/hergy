@@ -11,6 +11,10 @@ func ApplyHow(action staffing.Action) string {
 		return "restart"
 	case staffing.Reprompt:
 		return "resend"
+	case staffing.RewriteInstructions:
+		return "rewrite_instructions"
+	case staffing.ResumeWithInstructions:
+		return "resume_with_instructions"
 	default:
 		return "cannot"
 	}

@@ -66,6 +66,13 @@ or Codex resumes a conversation. Use `hergy show myteam` or
 when updates take effect, and any fallback reason. Both commands accept
 `--json` for these details.
 
+Run `hergy apply --dry` to see how saved edits would reach running members.
+Hergy updates the instruction file for agy and OpenCode. For Claude Code and
+Codex it resumes the same conversation with the new instructions and sends the
+full body in chat. If hergy cannot verify the current conversation, the plan
+explains why it cannot apply the edit and shows `hergy refresh` as a way to
+start a fresh conversation.
+
 Stop a team instance with `hergy down myteam`. Run the printed `next:` command or use
 `hergy up myteam --resume` to resume the members' last recorded conversations in
 this project. For an instance started with `--as <team>`, use the same name again.
