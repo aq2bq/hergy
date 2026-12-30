@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.22.0 - 2026-12-30
+
+### Added
+
+- Pass each member's role, team rules, roster and contact rules as system instructions instead of one chat message at startup. The text stays in effect after a conversation is compacted. Claude Code gets it through `--append-system-prompt-file`, Codex through `-c developer_instructions`, agy through an `AGENTS.md` added with `--add-dir`, and OpenCode through `instructions` in `OPENCODE_CONFIG_CONTENT`. At startup hergy sends one short message that asks the member to read them and wait. When a profile or a Codex config already sets the same option, agy's text is over 24,000 bytes, the escaped Codex argument is over 65,536 bytes, or OpenCode runs without `--standalone`, the startup message carries the full text as before and the reason is shown (PR #177, PR #182).
+- `hergy show`, `hergy up --dry`, and `hergy apply --dry` print for each member how the instructions are delivered, their full text, the chat message hergy sends, and when a change takes effect. `--json` lists the same under `instructions`. `hergy show` now accepts `--json` (PR #177, PR #179).
+- `hergy status` suggests `hergy reprompt` for a live member whose startup message was refused or not confirmed (PR #177).
+
+### Changed
+
+- `hergy apply` keeps the conversation when a role or a team rule changes, and the new text stays after compaction. For agy and OpenCode it rewrites the instruction file and sends no message; the change takes effect on the next turn. For Claude Code and Codex it restarts the member in the same conversation and sends the changes and the full text once. If it cannot verify the conversation, or the new text is too long for the member's system instructions, it refuses and names `hergy refresh`. In the output, `how` can now be `rewrite_instructions` or `resume_with_instructions`, and `conversation_preserved` is new (PR #178).
+- Members started by 0.21.0 or earlier keep working as they are, and `hergy apply` still sends them the text in chat. To move a team to system instructions with its conversations, run `hergy down` and then `hergy up --resume`.
+- Run `hergy install rex` once after updating. Without the new rule, Rex does not bring back a Claude Code member that uses system instructions, and the watcher restarts it instead.
+
+### Fixed
+
+- The release tool opened a switched watcher in a pane that `hergy down` left behind. The next switch then stopped, and a Rex restart brought back a second watcher. The pane now closes with its watcher. When a watcher fails at startup, the tool prints its exit code and the end of its screen (PR #180).
+- `hergy up --resume` checks for a saved OpenCode conversation with `--standalone` when the member's profile uses it. Without a running OpenCode background service, the check did not finish and the resume was refused (PR #181).
+
+### Tested
+
+- On a dedicated Rex server with live Claude Code, Codex, and agy members, the instructions stayed after compaction, a Rex restart, and `hergy down` followed by `hergy up --resume`. A Codex argument of exactly 65,536 bytes also started and came back after a Rex restart on macOS; Linux was not tested. OpenCode was tested against a local provider stub, not a live model. It passes `<name>` in an updated text as `&lt;name&gt;`.
+- When you go back to 0.21.0, keep the updated `hergy.lua`. With it, members kept their instructions after a Rex restart and compaction. With the rule written by 0.21.0, Claude Code came back in the same conversation without them.
+- In three Codex runs and one agy run, a subagent of a member did not run `hergy tell`. Subagents of Claude Code and OpenCode members were not tested.
+
 ## 0.21.0 - 2026-12-29
 
 ### Added
