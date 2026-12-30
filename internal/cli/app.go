@@ -979,6 +979,9 @@ func runStatus(env environment.Env, opts *options.Status, stdout, stderr io.Writ
 		}
 		fmt.Fprint(stdout, one.NoWatcher)
 		printUndelivered(stdout, one.Undelivered, "")
+		for _, retry := range one.PromptRetries {
+			fmt.Fprintln(stdout, retry)
+		}
 		if one.MoveHint != "" {
 			fmt.Fprintln(stdout, one.MoveHint)
 		}
@@ -1013,6 +1016,9 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 			indentField(stdout, 1, relation.Kind, relation.Run.Instance)
 		}
 		printUndelivered(stdout, one.Undelivered, "  ")
+		for _, retry := range one.PromptRetries {
+			fmt.Fprintln(stdout, "  "+retry)
+		}
 		if entry.Built == nil {
 			if entry.Elsewhere {
 				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.template_elsewhere"))

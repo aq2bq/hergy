@@ -144,6 +144,7 @@ var rules = []Rule{
 	{ID: "team.selection", Statement: english("The {{team-instance}} to act on, by {{team-instance-name}}.")},
 	{ID: "hire.team-selection", Statement: english("The {{team-instance}}, by {{team-instance-name}} or {{team-template-name}}.")},
 	{ID: "env.fixed", Statement: english("env is fixed when a pane is made. After editing env, run hergy down then hergy up.")},
+	{ID: "status.bootstrap-retry", Statement: english("When a live {{member}} has a refused or unconfirmed {{bootstrap-prompt}}, the status text suggests hergy reprompt until a resend is confirmed for the same invocation.")},
 	{ID: "status.undelivered", Statement: english("hergy status groups undelivered {{message}}s by recipient. It counts messages in the {{box}} plus inbox messages that the watcher has yet to record in the checkpoint. The reason for the oldest message uses the watcher's saved checkpoint. JSON includes undelivered entries with member, count, oldest_at and reason when any messages are waiting.")},
 	{ID: "prompt.missing-receipt", Statement: english("not received: %s (pane %s): %s\nretry: %s"), ErrorKey: "launcher.undelivered", Slots: []TermID{"member", "place", "reason", "reprompt"}},
 	{ID: "control.nudge-state", Statement: english("%s: {{status}} %q; a nudge is sent only when the {{agent}} is {{idle}} or done. Run it again then"), ErrorKey: "error.nudge_busy", Slots: []TermID{"member", "status"}},

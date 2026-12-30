@@ -368,6 +368,7 @@ The first matching state takes priority.
 | `team.selection` | The team instance to act on, by team instance name. |
 | `hire.team-selection` | The team instance, by team instance name or team template name. |
 | `env.fixed` | env is fixed when a pane is made. After editing env, run hergy down then hergy up. |
+| `status.bootstrap-retry` | When a live member has a refused or unconfirmed bootstrap prompt, the status text suggests hergy reprompt until a resend is confirmed for the same invocation. |
 | `status.undelivered` | hergy status groups undelivered messages by recipient. It counts messages in the box plus inbox messages that the watcher has yet to record in the checkpoint. The reason for the oldest message uses the watcher's saved checkpoint. JSON includes undelivered entries with member, count, oldest_at and reason when any messages are waiting. |
 | `prompt.missing-receipt` | Refusal: not received: &lt;member&gt; (pane &lt;place&gt;): &lt;reason&gt; retry: &lt;reprompt&gt; |
 | `control.nudge-state` | Refusal: &lt;member&gt;: status "&lt;status&gt;"; a nudge is sent only when the agent is idle or done. Run it again then |

@@ -32,6 +32,7 @@ type InstanceStatus struct {
 	NoWatcher         string
 	Watching          bool
 	MoveHint          string
+	PromptRetries     []string
 	RexResumeWarnings []display.RexResumeWarning
 	Relations         []staffing.Counterpart
 }
@@ -156,6 +157,13 @@ func statusInstance(ctx context.Context, in StatusInput, one RunningInstance, re
 	roster.Turn, roster.Watching = turn, read.watching
 	reading := roster.Read(now)
 	out.Rows = status.Rows(reading)
+	retries := launch.BootstrapRetries()
+	for _, row := range out.Rows {
+		if row.Live && slices.Contains(retries, row.Name) {
+			command := i18n.Tf("effect.handover.reprompt_member", row.Name, one.Name.String())
+			out.PromptRetries = append(out.PromptRetries, i18n.Tf("status.bootstrap_retry", row.Name, command))
+		}
+	}
 	out.Members, out.Workers, out.MoveHint = reading.Members, reading.Workers, status.MoveHint(reading)
 	out.Judgement = activity.JudgementText(reading.Activity)
 	if in.Instance.String() != "" {

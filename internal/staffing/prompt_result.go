@@ -2,6 +2,8 @@ package staffing
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/instructions"
@@ -48,6 +50,31 @@ const (
 type PromptOutcome struct {
 	Agent  AgentRef
 	Result ReceiptResult
+}
+
+// BootstrapRetries lists members whose current bootstrap needs a confirmed resend.
+func (l *Launch) BootstrapRetries() []string {
+	pending := make(map[string]AgentRef)
+	for _, outcome := range l.registration.Bootstrap {
+		ref := outcome.Agent
+		if _, current := l.CurrentAgent(ref); !current || ref.Member.Hire != (HireRef{}) {
+			continue
+		}
+		switch outcome.Result {
+		case ReceiptRefused, ReceiptUnconfirmed:
+			pending[ref.Member.Name] = ref
+		case ReceiptConfirmed:
+			delete(pending, ref.Member.Name)
+		case ReceiptPending:
+		}
+	}
+	for _, receipt := range l.registration.Received {
+		ref := receipt.Input.Agent
+		if ref.ID != "" && pending[ref.Member.Name].ID == ref.ID {
+			delete(pending, ref.Member.Name)
+		}
+	}
+	return slices.Sorted(maps.Keys(pending))
 }
 
 // RecordPromptResult accepts a completed report for the addressed invocation

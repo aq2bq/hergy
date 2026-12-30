@@ -122,6 +122,7 @@ var localeMessages = map[string]Text{
 	"status.pane_session":                 bilingual(" (Rex session: %s)", "（Rex セッション: %s）"),
 	"status.no_watcher":                   english("no watcher is running; hergy turns %s {{start}}s it\n"),
 
+	"status.bootstrap_retry":                 english("%s has no confirmed {{bootstrap-prompt}}. Retry with %s"),
 	"status.undelivered_one":                 english("undelivered to %s: %d {{message}}, oldest %s ago (%s)"),
 	"status.undelivered_many":                english("undelivered to %s: %d {{message}}s, oldest %s ago (%s)"),
 	"status.delivery.working":                english("{{working}}"),

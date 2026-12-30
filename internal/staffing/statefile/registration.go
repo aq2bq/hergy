@@ -121,6 +121,7 @@ type Facts struct {
 	Replacements            map[string]Replacement            `json:"replacements,omitempty"`
 	Startup                 string                            `json:"startup,omitempty"`
 	Bootstrap               []PromptOutcome                   `json:"bootstrap,omitempty"`
+	ReceiptInvocations      map[string]string                 `json:"receipt_invocations,omitempty"`
 	ReceiptTurnDestinations map[string][]turnDestination      `json:"receipt_turn_destinations,omitempty"`
 	UnconfirmedSystem       map[string]unconfirmedInstruction `json:"unconfirmed_system_instructions,omitempty"`
 }
@@ -192,6 +193,10 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 	current := fromFields(facts.LegacyRegistration)
 	if err := readReceiptTurnDestinations(current.Received, facts.ReceiptTurnDestinations); err != nil {
 		return nil, false, err
+	}
+	for i := range current.Received {
+		ref := &current.Received[i].Input.Agent
+		ref.ID = staffing.InvocationID(facts.ReceiptInvocations[ref.Member.Name])
 	}
 	if len(facts.UnconfirmedSystem) != 0 {
 		current.UnconfirmedSystem = make(map[string]staffing.Receipt, len(facts.UnconfirmedSystem))
@@ -269,6 +274,15 @@ func FromLaunch(l *staffing.Launch) File {
 	old := Project(reg)
 	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome),
 		ReceiptTurnDestinations: projectReceiptTurnDestinations(reg.Received)}
+	for _, receipt := range reg.Received {
+		ref := receipt.Input.Agent
+		if ref.ID != "" {
+			if fields.ReceiptInvocations == nil {
+				fields.ReceiptInvocations = make(map[string]string)
+			}
+			fields.ReceiptInvocations[ref.Member.Name] = string(ref.ID)
+		}
+	}
 	if len(reg.UnconfirmedSystem) != 0 {
 		fields.UnconfirmedSystem = make(map[string]unconfirmedInstruction, len(reg.UnconfirmedSystem))
 		for member, receipt := range reg.UnconfirmedSystem {

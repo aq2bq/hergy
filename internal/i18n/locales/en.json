@@ -816,6 +816,7 @@
   "status.turn_holder_asked": "%s (handed by %s); asked who it is for",
   "status.turn_waits": "awaiting",
   "status.no_watcher": "no watcher is running; hergy turns %s starts it\n",
+  "status.bootstrap_retry": "%s has no confirmed bootstrap prompt. Retry with %s",
   "status.recovery_checking": "recovering after the Rex restart",
   "status.recovery_restarting": "restarting (%d/%d)",
   "status.recovery_alternatives": "; found: %s",
