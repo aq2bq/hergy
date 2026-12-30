@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
@@ -519,7 +520,8 @@ func selectOpenCodeProcess(bin string, candidates RexProcesses) RexProcessIdenti
 }
 
 var openCodeInstructions = systemInstructions{
-	via: "OPENCODE_CONFIG_CONTENT.instructions",
+	via:     "OPENCODE_CONFIG_CONTENT.instructions",
+	refresh: instructions.NextTurn,
 	unavailable: func(start LaunchInput, _ string) string {
 		if !slices.Contains(start.Args, "--standalone") {
 			return "standalone_required"
@@ -532,10 +534,10 @@ var openCodeInstructions = systemInstructions{
 	target: func(dir, attempt string) instructionFile {
 		return instructionFile{dir: openCodeAttemptDir(dir, attempt), path: "instructions.md"}
 	},
-	useFile: func(env map[string]string, path string) {
-		config, paths, _ := openCodeInstructionConfig(env[EnvConfigContent])
+	useFile: func(in *Invocation, path string) {
+		config, paths, _ := openCodeInstructionConfig(in.Env[EnvConfigContent])
 		config["instructions"] = jsonValue(append(paths, path))
-		env[EnvConfigContent] = jsonText(config)
+		in.Env[EnvConfigContent] = jsonText(config)
 	},
 }
 

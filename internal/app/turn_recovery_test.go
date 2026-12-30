@@ -140,7 +140,7 @@ func TestRecoveryRestoresTheDeliveredInstructions(t *testing.T) {
 		args   []string
 		method instructions.Method
 	}{
-		{"claude", nil, instructions.Argument},
+		{"claude", nil, instructions.File},
 		{"codex", nil, instructions.Argument},
 		{"agy", nil, instructions.File},
 		{"opencode", []string{"--standalone"}, instructions.File},
@@ -166,7 +166,7 @@ func TestRecoveryRestoresTheDeliveredInstructions(t *testing.T) {
 func TestRecoveryContinuesWhenSavedInstructionsConflict(t *testing.T) {
 	r, d, s, now := recoveryFixture(t)
 	r.resolved.Starts[0].Args = []string{"--append-system-prompt=own"}
-	s.Run = savedRecoveryBody(t, r, s.Run, instructions.Argument, "previous rules")
+	s.Run = savedRecoveryBody(t, r, s.Run, instructions.File, "previous rules")
 	var log bytes.Buffer
 	r.out = &log
 	if _, err := r.step(t.Context(), s, now, nil); err != nil {

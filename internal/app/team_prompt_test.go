@@ -129,7 +129,7 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 		}
 		assertRexIdentityPrompt(t, root, attempt.BlockID, string(i18n.Text("en", "instructions.startup")))
 		assertParentContact(t, launchedClaudeInstructions(t, root, attempt.BlockID), true)
-		if receipt := child.ReceiptsByName()["demo-lead"]; receipt.Delivery != "argument" ||
+		if receipt := child.ReceiptsByName()["demo-lead"]; receipt.Delivery != "file" ||
 			!strings.Contains(receipt.Prompt, "You are demo-lead") {
 			t.Fatal("receipt did not retain the method and full original body")
 		}
@@ -152,11 +152,11 @@ func TestRexReservedChildCanTellParentWhenFirstPromptIsSubmitted(t *testing.T) {
 func launchedClaudeInstructions(t *testing.T, root, block string) string {
 	t.Helper()
 	args := strings.Split(readFile(t, filepath.Join(root, block+".argv")), "\x00")
-	flag := slices.Index(args, "--append-system-prompt")
+	flag := slices.Index(args, "--append-system-prompt-file")
 	if flag < 0 || flag+1 >= len(args) {
 		t.Fatal("Claude start did not include system instructions")
 	}
-	return args[flag+1]
+	return readFile(t, args[flag+1])
 }
 
 func TestRexUnreadableRelationsKeepSingleTeamCommandsWorking(t *testing.T) {

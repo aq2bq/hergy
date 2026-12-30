@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
 	"github.com/pelletier/go-toml/v2"
@@ -260,7 +261,17 @@ func runRexCodex(_ string, stateDir, attempt string, args []string) (int, error)
 
 func codexResumeFlags(args []string) []string {
 	if len(args) >= 2 && args[0] == "resume" {
-		return args[2:]
+		args = args[2:]
+	}
+	// Rex validates a short report and reconstructs the full command from the
+	// process's actual argv. The body can exceed its report size limit.
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "--" {
+			break
+		}
+		if args[i] == "-c" && strings.HasPrefix(args[i+1], codexInstructionKey+"=") {
+			return slices.Concat(args[:i], args[i+2:])
+		}
 	}
 	return args
 }
@@ -277,6 +288,7 @@ const codexInstructionKey = "developer_instructions"
 
 var codexInstructions = systemInstructions{
 	via:         "-c " + codexInstructionKey,
+	refresh:     instructions.Restart,
 	unavailable: codexInstructionConflict,
 	arguments: func(body string) []string {
 		return []string{"-c", codexInstructionKey + "=" + strings.ReplaceAll(jsonText(body), "\x7f", "\\u007f")}

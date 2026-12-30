@@ -13,7 +13,7 @@ func TestUpDryResumeWarningOmitsProfileValues(t *testing.T) {
 	mustRun(t, "new", "demo")
 	path := filepath.Join(t.TempDir(), "rex")
 	if err := os.WriteFile(path, []byte(`#!/bin/sh
-printf '%s\n' '{"path":"/tmp/demo/init.lua","resume_rules":[{"name":"claude","rule":{"command":["claude","--resume",{"match":"uuid"}],"flags":{"--settings":{"1":"keep","values":1},"--append-system-prompt":{"1":"keep","values":1}}}}]}'
+printf '%s\n' '{"path":"/tmp/demo/init.lua","resume_rules":[{"name":"claude","rule":{"command":["claude","--resume",{"match":"uuid"}],"flags":{"--settings":{"1":"keep","values":1},"--append-system-prompt-file":{"1":"keep","values":1}}}}]}'
 `), 0o700); err != nil {
 		t.Fatal(err)
 	}

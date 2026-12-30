@@ -13,10 +13,11 @@ import (
 
 type systemInstructions struct {
 	via         string
+	refresh     instructions.Refresh
 	unavailable func(LaunchInput, string) string
 	arguments   func(string) []string
 	target      func(stateDir, attempt string) instructionFile
-	useFile     func(map[string]string, string)
+	useFile     func(*Invocation, string)
 }
 
 type instructionFile struct {
@@ -29,16 +30,16 @@ func (d Driver) InstructionMethod() (instructions.Method, instructions.Refresh, 
 	system := d.instructions
 	switch {
 	case system.arguments != nil:
-		return instructions.Argument, instructions.Restart, system.via
+		return instructions.Argument, system.refresh, system.via
 	case system.target != nil:
-		return instructions.File, instructions.NextTurn, system.via
+		return instructions.File, system.refresh, system.via
 	default:
 		return instructions.Message, instructions.Resend, ""
 	}
 }
 
 // PlanInstructions decides both how to install the rendered body and what chat
-// input to send. A resumed argument-based CLI can retain its earlier system
+// input to send. A resumed CLI whose instructions take effect on restart can retain its earlier system
 // instructions until compaction, so it also receives the complete body in chat.
 func (d Driver) PlanInstructions(start LaunchInput, body, lang string) instructions.Delivery {
 	method, refresh, via := d.InstructionMethod()
@@ -54,7 +55,7 @@ func (d Driver) PlanInstructions(start LaunchInput, body, lang string) instructi
 			ReasonDetail: i18n.T("instructions.reason." + reason)}
 	}
 	startup := body
-	if method != instructions.Argument || len(start.ResumeArgs) == 0 {
+	if refresh != instructions.Restart || len(start.ResumeArgs) == 0 {
 		startup = string(i18n.Text(lang, "instructions.startup"))
 	}
 	return instructions.Delivery{Method: method, Via: via, Body: body, Startup: startup, Refresh: refresh}
@@ -62,19 +63,15 @@ func (d Driver) PlanInstructions(start LaunchInput, body, lang string) instructi
 
 func (d Driver) planWithInstructions(in Invocation) (Program, error) {
 	delivery := in.Member.Instructions
-	in.Member = d.withInstructionArgs(in.Member)
 	if delivery == nil || delivery.Method != instructions.File {
+		in, _ = d.withInstructionInput(in, "")
 		return d.plan(in)
 	}
-	system := d.instructions
 	dir, err := statefile.DefaultDir()
 	if err != nil {
 		return Program{}, err
 	}
-	target := system.target(dir, in.Attempt)
-	if system.useFile != nil {
-		system.useFile(in.Env, filepath.Join(target.dir, target.path))
-	}
+	in, target := d.withInstructionInput(in, dir)
 	program, err := d.plan(in)
 	if err != nil {
 		return Program{}, err
@@ -85,11 +82,23 @@ func (d Driver) planWithInstructions(in Invocation) (Program, error) {
 	return program, nil
 }
 
-func (d Driver) withInstructionArgs(start LaunchInput) LaunchInput {
-	if delivery := start.Instructions; delivery != nil && delivery.Method == instructions.Argument {
-		start.Args = slices.Concat(d.instructions.arguments(delivery.Body), start.Args)
+func (d Driver) withInstructionInput(in Invocation, stateDir string) (Invocation, instructionFile) {
+	delivery := in.Member.Instructions
+	if delivery == nil {
+		return in, instructionFile{}
 	}
-	return start
+	system := d.instructions
+	switch delivery.Method {
+	case instructions.Argument:
+		in.Member.Args = slices.Concat(system.arguments(delivery.Body), in.Member.Args)
+	case instructions.File:
+		target := system.target(stateDir, in.Attempt)
+		if system.useFile != nil {
+			system.useFile(&in, filepath.Join(target.dir, target.path))
+		}
+		return in, target
+	}
+	return in, instructionFile{}
 }
 
 func (f instructionFile) write(body string) error {

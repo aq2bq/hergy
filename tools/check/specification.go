@@ -68,7 +68,7 @@ func writeInstructionDelivery(doc *strings.Builder) {
 	doc.WriteString("\n## Member instructions\n\n")
 	doc.WriteString("The full role, rules, identity and coordination text is delivered to each template member. " +
 		"A system-enabled launch sends a short bootstrap prompt asking the member to read its instructions and wait. " +
-		"An argument-based resume also sends the full body in chat because the resumed conversation can retain its previous instructions until compaction.\n\n")
+		"A resume of a CLI that picks up instruction changes on restart also sends the full body in chat because the resumed conversation can retain its previous instructions until compaction.\n\n")
 	doc.WriteString("| Agent kind | System instruction input | Changed text takes effect |\n| --- | --- | --- |\n")
 	locale := words.LocaleMessages("en")
 	for _, kind := range agentcli.KindChoices() {

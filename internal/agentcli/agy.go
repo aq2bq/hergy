@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
@@ -224,7 +225,8 @@ func findAgySessions(ctx context.Context, start SessionEnvironment, ids []string
 const agyInstructionLimit = 24_000
 
 var agyInstructions = systemInstructions{
-	via: "AGENTS.md (--add-dir)",
+	via:     "AGENTS.md (--add-dir)",
+	refresh: instructions.NextTurn,
 	unavailable: func(_ LaunchInput, body string) string {
 		if len(body) > agyInstructionLimit {
 			return "agy_size"

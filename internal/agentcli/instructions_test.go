@@ -35,7 +35,7 @@ func TestMemberInstructionsReachEachDriver(t *testing.T) {
 		method instructions.Method
 		args   []string
 	}{
-		{"claude", instructions.Argument, nil},
+		{"claude", instructions.File, nil},
 		{"codex", instructions.Argument, nil},
 		{"agy", instructions.File, nil},
 		{"opencode", instructions.File, []string{"--standalone"}},
@@ -57,9 +57,17 @@ func TestMemberInstructionsReachEachDriver(t *testing.T) {
 			}
 			switch tc.name {
 			case "claude":
-				flag := slices.Index(program.Command, claudeAppendInstructions)
-				if flag < 0 || program.Command[flag+1] != body {
-					t.Fatal("Claude did not receive the exact body")
+				flag := slices.Index(program.Command, claudeAppendInstructionFile)
+				if flag < 0 {
+					t.Fatal("Claude did not receive an instruction file")
+				}
+				file := program.Command[flag+1]
+				assertPrivateInstructions(t, file, body)
+				if err := driver.Forget(dir, attempt); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := os.Stat(file); !os.IsNotExist(err) {
+					t.Fatalf("Claude instruction file survived attempt cleanup: %v", err)
 				}
 			case "codex":
 				index := slices.IndexFunc(program.Command, func(arg string) bool {
@@ -87,7 +95,7 @@ func TestMemberInstructionsReachEachDriver(t *testing.T) {
 			}
 			start.ResumeArgs = []string{"resume", "conversation"}
 			resumed := driver.PlanInstructions(start, body, "en")
-			if (resumed.Startup == body) != (tc.method == instructions.Argument) {
+			if (resumed.Startup == body) != (tc.name == "claude" || tc.name == "codex") {
 				t.Fatalf("resumed %s chose the wrong startup body", tc.name)
 			}
 		})
@@ -177,5 +185,19 @@ func TestCodexInstructionConflictUsesSelectedProfileAndProject(t *testing.T) {
 	input.Cwd, input.Args = t.TempDir(), []string{"--cd", cwd}
 	if got := codexInstructionConflict(input, ""); got != "codex_project_conflict" {
 		t.Fatalf("missed --cd project config: %q", got)
+	}
+}
+
+func TestCodexResumeReportOmitsOnlyTheInstructionArgument(t *testing.T) {
+	body := strings.Repeat("日本語 \"quoted\" $value\n", 600)
+	flags := []string{"-C", "/work", "-c", "notify=['command']", "--no-daemon"}
+	profile := slices.Concat(flags[:2], codexInstructions.arguments(body), flags[2:])
+	launch := slices.Concat([]string{"resume", "saved-id"}, profile)
+	got := codexResumeFlags(launch)
+	if !slices.Equal(got, flags) || len(launch) != len(profile)+2 {
+		t.Fatalf("resume flags did not preserve the other arguments: %q", got)
+	}
+	if got := codexResumeFlags(slices.Concat([]string{"--"}, profile)); !slices.Equal(got, slices.Concat([]string{"--"}, profile)) {
+		t.Fatal("arguments after the separator were changed")
 	}
 }
