@@ -107,7 +107,7 @@ func (d Driver) withInstructionInput(in Invocation, stateDir string) (Invocation
 
 // RewriteInstructions replaces the instructions of an existing file-based invocation.
 func (d Driver) RewriteInstructions(stateDir, attempt, body string) error {
-	if d.instructions.target == nil || attempt == "" {
+	if d.instructions.refresh != instructions.NextTurn || attempt == "" {
 		return fs.ErrInvalid
 	}
 	return d.instructions.target(stateDir, attempt).write(body, true)
