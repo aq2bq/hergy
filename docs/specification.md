@@ -236,7 +236,7 @@ The full role, rules, identity and coordination text is delivered to each templa
 | `opencode` | `OPENCODE_CONFIG_CONTENT.instructions` | on the next turn |
 | `agy` | `AGENTS.md (--add-dir)` | on the next turn |
 
-Hergy sends the full body in the bootstrap prompt when system delivery is unavailable. This includes a profile that sets the same Claude or Codex option, developer_instructions in the user, selected profile, or project Codex config, agy instructions over 24,000 bytes, OpenCode without --standalone, and other agent kinds. OpenCode preserves the profile's existing inline config and instruction paths.
+Hergy sends the full body in the bootstrap prompt when system delivery is unavailable. This includes a profile that sets the same Claude or Codex option, developer_instructions in the user, selected profile, or project Codex config, a Codex instruction argument over 65,536 bytes after escaping, agy instructions over 24,000 bytes, OpenCode without --standalone, and other agent kinds. OpenCode preserves the profile's existing inline config and instruction paths.
 
 `hergy show` and `hergy up --dry` display the full body, bootstrap prompt, delivery method, when changes take effect, and any fallback reason. Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.
 

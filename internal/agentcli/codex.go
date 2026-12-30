@@ -284,18 +284,30 @@ func codexRexCommand(here Here, in Invocation) []string {
 	return RexCodexProgram(here.Bin, here.StateDir, in.Generation, in.Attempt, in.Member)
 }
 
-const codexInstructionKey = "developer_instructions"
+const (
+	codexInstructionKey   = "developer_instructions"
+	codexInstructionLimit = 65_536
+)
 
 var codexInstructions = systemInstructions{
-	via:         "-c " + codexInstructionKey,
-	refresh:     instructions.Restart,
-	unavailable: codexInstructionConflict,
+	via:     "-c " + codexInstructionKey,
+	refresh: instructions.Restart,
+	unavailable: func(start LaunchInput, body string) string {
+		if len(codexInstructionArg(body)) > codexInstructionLimit {
+			return "codex_size"
+		}
+		return codexInstructionConflict(start)
+	},
 	arguments: func(body string) []string {
-		return []string{"-c", codexInstructionKey + "=" + strings.ReplaceAll(jsonText(body), "\x7f", "\\u007f")}
+		return []string{"-c", codexInstructionArg(body)}
 	},
 }
 
-func codexInstructionConflict(start LaunchInput, _ string) string {
+func codexInstructionArg(body string) string {
+	return codexInstructionKey + "=" + strings.ReplaceAll(jsonText(body), "\x7f", "\\u007f")
+}
+
+func codexInstructionConflict(start LaunchInput) string {
 	args := start.Args
 	var profile, cd string
 	for i, arg := range args {

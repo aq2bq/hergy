@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -303,5 +304,59 @@ func TestRexApplyPreviewShowsLegacyResendAndNewMemberChat(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRexApplyRetriesInstructionFileAfterReceiptSaveFails(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	root := teststate.RexLaunch(t)
+	writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
+		"version: 1\nprofiles:\n  claude-default:\n    kind: agy\n")
+	for _, member := range []string{"demo-lead", "demo-builder"} {
+		writeFile(t, filepath.Join(root, "start-process."+member), `{"foreground":{"pid":31,"name":"agy","argv0":"agy"}}`)
+		writeFile(t, filepath.Join(root, "start-status."+member),
+			`{"records":[{"app":"antigravity","state":"idle","updated_at":"2026-01-01T00:00:00Z","owner":{"pid":31,"name":"agy"}}]}`)
+	}
+	startRexTestTeam(t, serveEnv(t), "demo")
+	t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+
+	file := systemFileFor(t, "rex-agy/*/workspace/AGENTS.md", "demo-lead")
+	original := teamState(t, "demo").ReceiptsByName()["demo-lead"].SystemBody
+	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
+	writeFile(t, role, readFile(t, role)+strings.Repeat("\nRead the updated instructions before proceeding.\n", 350))
+	preview := applyPreviewRows(t, "lead")[0]
+	if preview.How != "rewrite_instructions" || preview.Instructions == nil {
+		t.Fatalf("initial apply plan = %+v", preview)
+	}
+	want := preview.Instructions.Body
+
+	// The registration stores the body and its source text in both projections.
+	// Limit only this process so writing the smaller private file still succeeds.
+	failed := exec.Command("/bin/sh", "-c", `trap '' XFSZ; ulimit -f 48 || exit 2; exec "$@"`,
+		"sh", fixtureCLI, "apply", "lead", "--team", "demo")
+	output, err := failed.CombinedOutput()
+	t.Logf("apply with a limited file size: %s", output)
+	if err == nil || !strings.Contains(string(output), "update system instructions for demo-lead") ||
+		!strings.Contains(string(output), ".team-") || !strings.Contains(string(output), "file too large") {
+		t.Fatalf("apply did not report the registration write failure: %v, %s", err, output)
+	}
+	if got := readFile(t, file); got != want {
+		t.Fatal("the instruction file did not receive the new body before the save failed")
+	}
+	if got := teamState(t, "demo").ReceiptsByName()["demo-lead"].SystemBody; got != original {
+		t.Fatal("the failed apply changed the saved receipt")
+	}
+	pending := applyPreviewRows(t, "lead")[0]
+	if pending.How != "rewrite_instructions" || pending.Instructions == nil || pending.Instructions.Body != want {
+		t.Fatalf("apply did not keep the member pending: %+v", pending)
+	}
+
+	mustRun(t, "apply", "lead", "--team", "demo")
+	if readFile(t, file) != want || teamState(t, "demo").ReceiptsByName()["demo-lead"].SystemBody != want {
+		t.Fatal("retry did not bring the file and saved receipt into agreement")
+	}
+	if got := mustRun(t, "apply", "--team", "demo", "--dry"); !strings.Contains(got, "no change to apply") {
+		t.Fatalf("apply still reports drift after retry: %s", got)
 	}
 }
