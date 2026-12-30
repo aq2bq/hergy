@@ -438,6 +438,7 @@
   "instructions.refresh.next_turn": "on the next turn",
   "instructions.refresh.resend": "when sent again",
   "recovery.instructions_unavailable": "Continuing recovery for %s without the saved system instructions. %s",
+  "instructions.no_message": "no chat message",
   "instructions.full_body": "full instructions shown above",
   "instructions.reason.unsupported": "This kind has no system instruction integration",
   "instructions.reason.argument_conflict": "The profile already sets the system instruction argument",

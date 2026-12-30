@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/app/teststate"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -93,22 +94,44 @@ func TestRexApplyUpdatesInstalledInstructions(t *testing.T) {
 				if !strings.Contains(dry+stderr, "could not verify") || !strings.Contains(dry+stderr, "hergy refresh") {
 					t.Fatalf("missing conversation was not explained: %s %s", dry, stderr)
 				}
+				if row := applyPreviewRows(t, "lead")[0]; row.How != "cannot" || row.Instructions != nil {
+					t.Fatalf("unavailable conversation showed instructions: %+v", row)
+				}
 				saveApplyTestConversation(t, before, old, tc.kind)
 			} else {
 				file = systemFileFor(t, tc.fileGlob, "demo-lead")
 			}
-			checkApplyTestPlan(t, tc.resumeFlag != "")
+			row := applyPreviewRows(t, "lead")[0]
+			wantHow, wantRefresh := "rewrite_instructions", instructions.NextTurn
+			if tc.resumeFlag != "" {
+				wantHow, wantRefresh = "resume_with_instructions", instructions.Restart
+			}
+			if row.How != wantHow || row.ConversationLost || !row.ConversationPreserved ||
+				row.Instructions == nil || row.Instructions.Refresh != wantRefresh {
+				t.Fatalf("unexpected apply preview: how=%s, instructions=%+v", row.How, row.Instructions)
+			}
+			text := mustRun(t, "apply", "lead", "--team", "demo", "--dry")
+			message := "no chat message"
+			if tc.resumeFlag != "" {
+				message = "full instructions shown above"
+				if !strings.Contains(text, string(i18n.Handed("apply.preamble_lead"))) {
+					t.Fatal("apply preview omitted the change preamble")
+				}
+			}
+			if strings.Count(text, edited) != 1 || !strings.Contains(text, message) {
+				t.Fatal("apply preview must show the complete body once and describe the chat message")
+			}
 			touch := filepath.Join(root, "last-prompt.json")
 			promptBefore := readFile(t, touch)
 			mustRun(t, "apply", "lead", "--team", "demo")
 			after := teamState(t, "demo")
 			replaced := requireRexIdentityAttempt(t, after, "demo-lead")
 			receipt := after.ReceiptsByName()["demo-lead"]
-			if !strings.Contains(receipt.Prompt, edited) || !strings.Contains(receipt.SystemBody, edited) {
+			if !strings.Contains(receipt.Prompt, edited) || !strings.Contains(receipt.SystemBody, edited) || row.Instructions.Body != receipt.SystemBody {
 				t.Fatal("apply did not update both the comparison and installed instruction bodies")
 			}
 			if file != "" {
-				if old.ID != replaced.ID || readFile(t, touch) != promptBefore || !strings.Contains(readFile(t, file), edited) {
+				if old.ID != replaced.ID || readFile(t, touch) != promptBefore || row.Instructions.Startup != "" || !strings.Contains(readFile(t, file), edited) {
 					t.Fatal("file delivery did not update the running agent without a chat message")
 				}
 			} else {
@@ -116,7 +139,7 @@ func TestRexApplyUpdatesInstalledInstructions(t *testing.T) {
 				preamble := string(i18n.Handed("apply.preamble_lead")) + "\n\n- " +
 					string(i18n.Handedf("delivery.document_changed", "lead.md")) + "\n\n" +
 					string(i18n.Handed("apply.preamble_close")) + "\n\n"
-				if got := lastApplyChat(t, touch); got != preamble+receipt.SystemBody || strings.Contains(receipt.Prompt, preamble) {
+				if got := lastApplyChat(t, touch); got != preamble+receipt.SystemBody || row.Instructions.Startup != got || strings.Contains(receipt.Prompt, preamble) {
 					t.Fatalf("resumed member chat should contain the change preamble followed by the recorded system body; got %q", strings.SplitN(got, "\n", 2)[0])
 				}
 			}
@@ -164,29 +187,27 @@ func systemFileFor(t *testing.T, glob, member string) string {
 	return ""
 }
 
-func checkApplyTestPlan(t *testing.T, restart bool) {
+type applyPreviewRow struct {
+	Name                  string                 `json:"name"`
+	How                   string                 `json:"how"`
+	ConversationLost      bool                   `json:"conversation_lost"`
+	ConversationPreserved bool                   `json:"conversation_preserved"`
+	Instructions          *instructions.Delivery `json:"instructions"`
+}
+
+func applyPreviewRows(t *testing.T, members ...string) []applyPreviewRow {
 	t.Helper()
-	out := mustRun(t, "apply", "lead", "--team", "demo", "--dry", "--json")
+	args := append([]string{"apply", "--team", "demo", "--dry", "--json"}, members...)
+	out, stderr, _ := run(args...)
 	var plan struct {
 		Teams []struct {
-			Members []struct {
-				How                   string `json:"how"`
-				ConversationLost      bool   `json:"conversation_lost"`
-				ConversationPreserved bool   `json:"conversation_preserved"`
-			} `json:"members"`
+			Members []applyPreviewRow `json:"members"`
 		} `json:"teams"`
 	}
-	if err := json.Unmarshal([]byte(out), &plan); err != nil || len(plan.Teams) != 1 || len(plan.Teams[0].Members) != 1 {
-		t.Fatalf("bad apply plan: %s: %v", out, err)
+	if err := json.Unmarshal([]byte(out), &plan); err != nil || len(plan.Teams) != 1 || len(plan.Teams[0].Members) == 0 {
+		t.Fatalf("bad apply plan: %s: %s: %v", out, stderr, err)
 	}
-	expected := "rewrite_instructions"
-	if restart {
-		expected = "resume_with_instructions"
-	}
-	row := plan.Teams[0].Members[0]
-	if row.How != expected || row.ConversationLost || !row.ConversationPreserved {
-		t.Fatalf("unexpected plan: %+v", row)
-	}
+	return plan.Teams[0].Members
 }
 
 func assertResumedInstructionApply(t *testing.T, root, flag string, old, next staffingfile.RexAttempt) {
@@ -221,6 +242,10 @@ func TestRexApplyStartsFreshConversationWithoutResendPreamble(t *testing.T) {
 	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
 	const edited = "Follow the updated role in the fresh conversation."
 	writeFile(t, role, readFile(t, role)+"\n"+edited+"\n")
+	row := applyPreviewRows(t, "lead")[0]
+	if row.Instructions == nil || row.Instructions.Startup != string(i18n.Handed("instructions.startup")) {
+		t.Fatalf("fresh apply did not preview its short message: %+v", row.Instructions)
+	}
 	mustRun(t, "apply", "lead", "--team", "demo")
 	after := teamState(t, "demo")
 	next := requireRexIdentityAttempt(t, after, "demo-lead")
@@ -229,5 +254,54 @@ func TestRexApplyStartsFreshConversationWithoutResendPreamble(t *testing.T) {
 	}
 	if got, want := lastApplyChat(t, filepath.Join(root, "last-prompt.json")), string(i18n.Handed("instructions.startup")); got != want {
 		t.Fatalf("fresh conversation chat = %q, want %q", got, want)
+	}
+}
+
+func TestRexApplyPreviewShowsLegacyResendAndNewMemberChat(t *testing.T) {
+	for _, fallback := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fallback=%t", fallback), func(t *testing.T) {
+			env, root := prepareApplyWithNewMember(t)
+			t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+			if fallback {
+				profile := filepath.Join(env.ProjectRoot.String(), ".hergy", "profiles.yaml")
+				writeFile(t, profile, readFile(t, profile)+"    args: [--append-system-prompt, custom]\n")
+			}
+			start, resend := applyPreviewRows(t, "builder")[0], applyPreviewRows(t, "lead")[0]
+			if start.How != "start" || start.Instructions == nil || resend.How != "resend" || resend.Instructions == nil {
+				t.Fatalf("missing previews for start or resend: %+v, %+v", start, resend)
+			}
+			if resend.Instructions.Method != instructions.Message || resend.Instructions.Refresh != instructions.Resend ||
+				!strings.HasPrefix(resend.Instructions.Startup, string(i18n.Handed("apply.preamble_lead"))) ||
+				!strings.HasSuffix(resend.Instructions.Startup, resend.Instructions.Body) {
+				t.Fatal("legacy preview must show a chat resend with the change explanation and the full body")
+			}
+			text := mustRun(t, "apply", "lead", "--team", "demo", "--dry")
+			if strings.Count(text, "Read the project outline.") != 1 ||
+				!strings.Contains(text, "full instructions shown above") {
+				t.Fatal("legacy preview must show the full text once")
+			}
+			wantMethod := instructions.File
+			wantMessage := string(i18n.Handed("instructions.startup"))
+			wantReason := ""
+			if fallback {
+				wantMethod, wantMessage, wantReason = instructions.Message, start.Instructions.Body, "argument_conflict"
+			}
+			if start.Instructions.Method != wantMethod || start.Instructions.Startup != wantMessage || start.Instructions.Reason != wantReason {
+				t.Fatal("new member preview did not show the launch message and fallback")
+			}
+			writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("working"))
+			for _, row := range applyPreviewRows(t) {
+				if row.Name == "demo-lead" && (row.How != "cannot" || row.Instructions != nil) {
+					t.Fatal("a refused member must only show the reason")
+				}
+			}
+			writeFile(t, filepath.Join(root, testDemoRexBlockID(t, "demo-lead")+".status"), teststate.LaunchStatus("idle"))
+			for _, row := range []applyPreviewRow{resend, start} {
+				mustRun(t, "apply", row.Name, "--team", "demo")
+				if got := lastApplyChat(t, filepath.Join(root, "last-prompt.json")); got != row.Instructions.Startup {
+					t.Fatalf("%s: apply did not send the previewed chat text", row.Name)
+				}
+			}
+		})
 	}
 }

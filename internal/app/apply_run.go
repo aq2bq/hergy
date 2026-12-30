@@ -84,7 +84,13 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 		return out, refuse("invalid", errors.New(strings.Join(selection.Refusals, "\n")))
 	}
 	out.FinalError = applyRemainingError(selection, in.Dry)
-	if in.Dry || len(selection.Selected) == 0 {
+	if in.Dry {
+		for i := range selection.Selected {
+			previewApplyInstructions(&selection.Selected[i])
+		}
+		return out, nil
+	}
+	if len(selection.Selected) == 0 {
 		return out, nil
 	}
 	if in.RequirePane && CurrentPane() == "" {
