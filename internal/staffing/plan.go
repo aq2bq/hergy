@@ -118,7 +118,7 @@ type applySituation struct {
 	defined, live, hasReceipt                       bool
 	promptChanged, startChanged, environmentChanged bool
 	readiness                                       MemberReadiness
-	delivery                                        instructions.Method
+	instructionRefresh                              instructions.Refresh
 }
 
 // planApply chooses what to do about a roster or settings change.
@@ -137,9 +137,9 @@ func planApply(s applySituation) Plan {
 		return Plan{block: ApplyMemberNotReady, changed: s.startChanged || s.promptChanged}
 	case s.startChanged:
 		return Plan{action: Refresh, changed: true}
-	case s.promptChanged && s.delivery == instructions.File:
+	case s.promptChanged && s.instructionRefresh == instructions.NextTurn:
 		return Plan{action: RewriteInstructions, changed: true}
-	case s.promptChanged && s.delivery == instructions.Argument:
+	case s.promptChanged && s.instructionRefresh == instructions.Restart:
 		return Plan{action: ResumeWithInstructions, changed: true}
 	default:
 		return Plan{action: Reprompt, changed: s.promptChanged}

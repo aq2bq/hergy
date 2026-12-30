@@ -449,6 +449,7 @@ First steps
   hergy show myteam
   hergy up myteam --dry
   hergy up myteam
+  hergy apply --dry
 
 hergy up [template] [--as <team>] [--session <name>] [--parent <team>] [--host <name>] [--resume] [--resume-from <member>=<ID>] [--fresh <member>] [--dry] [--json] [--timeout <ms>] [-C <dir>]
     Start a team instance or resume its members

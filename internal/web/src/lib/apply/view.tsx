@@ -29,7 +29,11 @@ const STATE: Record<string, { word: string; why: string }> = {
 // HOW is the mark of the way hergy would apply one member's change (d-3d30),
 // written as the check's own name: a noun, so it is not read as a button
 // (d-7b45). The parenthesis says what happens to the conversation.
-const HOW: Record<string, string> = { resend: term('reprompt'), start: term('start'), restart: term('refresh') };
+const HOW: Record<string, string> = {
+  resend: term('reprompt'), start: term('start'), restart: term('refresh'),
+  rewrite_instructions: `${term('system-instructions')}ファイルの書き換え`,
+  resume_with_instructions: '同じ会話での起動し直しと指示の再送',
+};
 const COST: Record<string, string> = { resend: '（会話は残る）', start: '（新しいペインで始める）', restart: '（会話が消える）' };
 const INTRO = `${term('team-template')}の${term('description')}だけを変えたときは、ずれが出ないので、ここには出ません。`;
 
@@ -131,9 +135,10 @@ function Member({ m, group }: { m: ApplyMember; group: ApplyInstance }): JSX.Ele
   const can = !!m.can_apply;
   const st = STATE[m.state] || { word: m.state, why: '' };
   const how = HOW[m.how] || '';
+  const cost = m.conversation_preserved ? '（会話は残る）' : COST[m.how];
   const pick = (
     <span class="apl-pick"><code>{m.name}</code>
-      {can ? <span class={'apl-how ' + m.how}>{how}{COST[m.how] ? <span class={'apl-cost' + (m.how === 'restart' ? ' lost' : '')}>{COST[m.how]}</span> : null}</span>
+      {can ? <span class={'apl-how ' + m.how}>{how}{cost ? <span class={'apl-cost' + (m.conversation_lost ? ' lost' : '')}>{cost}</span> : null}</span>
         : <span class="apl-how cannot">{`${term('apply')}できない`}</span>}
     </span>
   );

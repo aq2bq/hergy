@@ -300,6 +300,8 @@ run)
   shift 2
   printf '%s\0' "$@" > "$block.argv"
   if [ -f "start-status.$label" ]; then cp "start-status.$label" "$block.status"; fi
+  if [ -f "start-process.$label" ]; then cp "start-process.$label" "$block.process"; fi
+  if [ -f "start-screen.$label" ]; then cp "start-screen.$label" "$block.screen"; fi
   if matches_target fail-start "$label"; then
     printf '{"last_exit":{"exit_code":7}}\n' > "$block.process"
   fi

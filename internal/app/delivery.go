@@ -6,6 +6,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/settings/migrate"
 
+	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/document"
 
@@ -179,9 +180,10 @@ func compareDelivery(running RunningInstance, cat *catalog.Catalog) map[string]s
 	out := make(map[string]staffing.ApplyComparison, len(running.Built.Starts))
 	for _, start := range running.Built.Starts {
 		label := start.Name.String()
+		_, refresh, _ := harness.Lookup(start.Kind).InstructionMethod()
 		out[label] = launch.CompareApply(staffing.ApplySettings{
 			Name: label, Start: staffingfile.StartFingerprint(start.Kind.String(), start.Args),
-			Env: staffingfile.EnvFingerprint(start.Env),
+			Env: staffingfile.EnvFingerprint(start.Env), InstructionRefresh: refresh,
 		}, func(command, language string) (*staffing.RebuiltPrompt, error) {
 			return rebuildDeliveryPrompt(cat, running, start, command, language)
 		}, readLegacyPromptRule)

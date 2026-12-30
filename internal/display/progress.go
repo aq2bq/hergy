@@ -93,6 +93,10 @@ func ApplyProgress(action staffing.Action, member string) string {
 		key = "apply.progress_start"
 	case staffing.Refresh:
 		key = "apply.progress_restart"
+	case staffing.RewriteInstructions:
+		key = "apply.progress_rewrite_instructions"
+	case staffing.ResumeWithInstructions:
+		key = "apply.progress_resume_instructions"
 	}
 	return i18n.Tf(key, member)
 }

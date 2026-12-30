@@ -39,6 +39,24 @@ func startRexTestTeam(t *testing.T, env environment.Env, alias string) {
 	}
 }
 
+// Start a current fixture and give its member receipts the pre-system-instruction shape.
+func startRexTestTeamWithLegacyReceipts(t *testing.T, env environment.Env) {
+	t.Helper()
+	startRexTestTeam(t, env, "demo")
+	run := teamState(t, "demo")
+	members := run.Members()
+	for i := range members {
+		members[i].Delivery, members[i].SystemBody = "", ""
+	}
+	store, err := staffingfile.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Receive(run.Name(), run.Generation(), members); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func fixedOpsTime() time.Time { return activityNow }
 
 func TestRexStartAndStopAnAlias(t *testing.T) {

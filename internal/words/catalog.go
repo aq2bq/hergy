@@ -77,7 +77,7 @@ var labels = map[string]Text{
 	"projects.summary":            english("List a {{project}} in config.yaml, so hergy serve shows it"),
 	"version.summary":             english("Show the version"),
 	"cheat.summary":               english("Show the {{cheatsheet}} in English"),
-	"people.steps":                english("hergy cheat\n\nCLI output, including this {{cheatsheet}} and --help, is always in English.\n--lang and lang in config.yaml set the language for text sent to agents\nand starter files from hergy new.\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy show myteam\n  hergy up myteam --dry\n  hergy up myteam\n\n"),
+	"people.steps":                english("hergy cheat\n\nCLI output, including this {{cheatsheet}} and --help, is always in English.\n--lang and lang in config.yaml set the language for text sent to agents\nand starter files from hergy new.\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy show myteam\n  hergy up myteam --dry\n  hergy up myteam\n  hergy apply --dry\n\n"),
 	"usage.intro":                 english("hergy - run a {{team-instance}} of {{agent}}s on Rex\n\nUsage: hergy <command> [options]\n\n"),
 	// The two sections under the command list. A row is "label<TAB>text"; the
 	// help lines its second column up with the command list's.

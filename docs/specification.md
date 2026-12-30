@@ -125,7 +125,7 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `purpose` | purpose | 目的 | what a worker is hired for; workers: pairs each purpose with a member and a profile |
 | `system-instructions` | system instructions | システム指示 | The full role, rules and coordination text hergy passes to a template member through its CLI's system instruction mechanism when available. |
 | `bootstrap-prompt` | bootstrap prompt | 起動時のメッセージ | The first chat message hergy sends at startup. It asks a member to read its system instructions and wait, carries the full instructions for fallback or a resume of a CLI that reads updated instructions on restart, or carries a worker's task. |
-| `apply` | apply | 反映 | put a saved template's drift into the team instances running from it: hergy apply, the screens' 反映, POST /api/apply. hergy decides the way for each member: 送り直し (reprompt), 起動 (start), 起動し直し (refresh), or 反映できない (cannot), where the reason and down・up are named |
+| `apply` | apply | 反映 | put a saved template's drift into the team instances running from it: hergy apply, the screens' 反映, POST /api/apply. Hergy chooses how to deliver the change: rewriting the system instruction file, restarting with the current conversation and sending the full instructions, sending the instructions in chat, starting a fresh process, or showing why the change cannot be applied |
 | `tell` | tell | 伝える | Send one member a message with hergy tell. Members can also send to a related team instance by naming its entry member or an explicit member in an @ address. |
 | `start` | start | 起動 | Begin a team instance with hergy up, or create a placement for a template member with hergy apply. When applying changes to an existing placement requires a replacement, the action is refresh. |
 | `down` | down | 終了する | End a team instance or one hired worker's participation with hergy down and close the panes owned by that target. |
@@ -242,6 +242,8 @@ Hergy sends the full body in the bootstrap prompt when system delivery is unavai
 
 For a member started with system instructions, its receipt also keeps the exact system text delivered. An unconfirmed bootstrap chat leaves a separate record of the installed system text until a resend confirms the receipt. If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.
 
+`hergy apply --dry` and the serve Apply sheet show how the change reaches the member and whether its conversation stays. For next-turn instruction delivery, apply replaces the private file and sends no chat message. For restart-based delivery, apply verifies that the current conversation exists, restarts it with the new instructions, and sends the full body in chat. Without a verifiable conversation, apply explains the refusal and shows `hergy refresh` as a fresh start. A chat-delivered or legacy receipt still uses reprompt, and startup argument or environment edits follow the existing process replacement rules.
+
 ### Staffing
 
 #### Action
@@ -251,7 +253,9 @@ For a member started with system instructions, its receipt also keeps the exact 
 | `Cannot` | No applicable action can be executed. |
 | `Start` | Start the member because it has no live placement. |
 | `Refresh` | Replace the existing agent to apply startup changes. |
-| `Reprompt` | Send the bootstrap prompt again while keeping the conversation. |
+| `Reprompt` | Send the full instructions in chat while keeping the conversation. |
+| `RewriteInstructions` | Update the running member's system instruction file. |
+| `ResumeWithInstructions` | Restart in the same conversation and send the new full instructions. |
 
 #### ApplyBlock
 
@@ -261,6 +265,8 @@ For a member started with system instructions, its receipt also keeps the exact 
 | `ApplyEnvironmentChanged` | Stop and start the team instance to change a live member’s environment. |
 | `ApplyMemberNotReady` | Wait until the live member can accept the planned delivery. |
 | `ApplyMemberRemoved` | Stop and start the team instance to remove this member. |
+| `ApplyConversationUnavailable` | No verified current conversation can be resumed. |
+| `ApplyInstructionsUnavailable` | The installed instruction input cannot take the new body. |
 
 #### MemberReadiness
 
@@ -356,6 +362,8 @@ The first matching state takes priority.
 | `apply.run-changed` | Team instance &lt;team instance name&gt; changed after this plan was made; run hergy apply --team &lt;team instance name&gt; --dry to make a new plan, then apply it again |
 | `apply.env-changed` | Refusal: &lt;member&gt;'s environment changed, so hergy cannot apply it. env is fixed when a pane is made. After editing env, run hergy down then hergy up. |
 | `apply.state` | Refusal: &lt;member&gt; is working or waiting for permission, so hergy cannot apply it now |
+| `apply.conversation-unavailable` | Refusal: hergy could not verify &lt;member&gt;'s current conversation, so it cannot restart to update its system instructions. Use hergy refresh to start a fresh conversation.%!(EXTRA string=&lt;system instructions&gt;) |
+| `apply.instructions-unavailable` | Refusal: hergy cannot update &lt;member&gt;'s system instructions through their existing input. Use hergy refresh to start a fresh conversation.%!(EXTRA string=&lt;system instructions&gt;) |
 | `apply.removed` | Refusal: &lt;member&gt; is no longer in the topology. Stop the team instance and start it again to apply this (hergy down, then hergy up) |
 | `up.state-unavailable` | cannot save the running team instance state: &lt;reason&gt;; make the state directory writable, then run hergy up again |
 | `hire.state-unavailable` | cannot save the running team instance state: &lt;reason&gt; |

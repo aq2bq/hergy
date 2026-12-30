@@ -14,10 +14,10 @@ func prepareInstructionApply(ctx context.Context, running RunningInstance, read 
 	lang := i18n.HandedLanguage()
 	var warnings recordingWarnings
 	body := teamPrompt(running.Built, lang, &warnings)(&start)
-	want := instructions.File
+	want := instructions.NextTurn
 	var choice staffing.StartConversation
 	if plan.Action() == staffing.ResumeWithInstructions {
-		want = instructions.Argument
+		want = instructions.Restart
 		if current, found := running.state.Staffing().Agent(start.Name.String()); found {
 			resume, supported := harness.Lookup(start.Kind).Resume()
 			choice = chooseApplyConversation(ctx, current, read.Agents, start, resume, supported)
@@ -28,7 +28,7 @@ func prepareInstructionApply(ctx context.Context, running RunningInstance, read 
 		}
 	}
 	staffingrex.PrepareInstructions(&start, string(body), lang)
-	return start, plan.WithInstructionCheck(start.Instructions != nil && start.Instructions.Method == want, choice)
+	return start, plan.WithInstructionCheck(start.Instructions != nil && start.Instructions.Refresh == want, choice)
 }
 
 func chooseApplyConversation(ctx context.Context, current staffing.Agent, live []staffingrex.Agent, start staffing.MemberStart, resume harness.Resume, supported bool) staffing.StartConversation {

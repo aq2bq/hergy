@@ -16,10 +16,10 @@ function layout() {
 }
 
 const change = (kind, document, rule, text) => ({ kind, document, rule, text });
-// answer is the sheet's reading: core's four members, one of each way.
+// answer is the sheet's reading with each way of applying a change.
 const answer = () => ({
   rex: { ok: true },
-  count: 4,
+  count: 6,
   teams: [{
     team: 'core', definition: 'core', project_name: '注文 API',
     notes: ['ワーカー w-1 のプロファイルが変わった。次に雇うワーカーから効く'],
@@ -27,6 +27,8 @@ const answer = () => ({
       { name: 'core-impl-a', role: 'builder', state: 'idle', how: 'resend', can_apply: true, changes: [change('rule', '.hergy/roles/builder.yaml', 'HAAA', '規則 HAAA を書き換えた')] },
       { name: 'core-spec2', role: 'builder', state: 'absent', how: 'start', can_apply: true, changes: [change('prompt', '.hergy/teams/core/team.yaml', '', 'メンバー spec2 を足した')] },
       { name: 'core-lead', role: 'lead', state: 'idle', how: 'restart', can_apply: true, conversation_lost: true, changes: [change('prompt', '.hergy/teams/core/team.yaml', '', 'プロファイルを変えた')] },
+      { name: 'core-file', role: 'builder', state: 'idle', how: 'rewrite_instructions', can_apply: true, conversation_preserved: true, changes: [] },
+      { name: 'core-resume', role: 'builder', state: 'idle', how: 'resume_with_instructions', can_apply: true, conversation_preserved: true, changes: [] },
       { name: 'core-busy', role: 'builder', state: 'active', how: 'cannot', can_apply: false, why_not: '仕事中なので、今は反映できません', changes: [] },
     ],
   }, {
@@ -53,7 +55,7 @@ const disabled = () => boxes().filter((el) => el.disabled).map((el) => el.datase
 test('the band, the sheet and the apply hold the members a change is not in yet', async () => {
   history.replaceState({}, '', '/teams');
   layout();
-  let count = 4;
+  let count = 6;
   const asked = serve((method, url) => {
     if (url === '/api/apply/count') return { count };
     if (url === '/api/apply') return method === 'POST' ? { launch } : answer();
@@ -64,26 +66,26 @@ test('the band, the sheet and the apply hold the members a change is not in yet'
   await settle();
 
   // The band's number, and the button that opens the sheet.
-  expect(bandCount()).toBe(4);
+  expect(bandCount()).toBe(6);
   expect(document.querySelector('.bar .apl-bandbtn').hidden).toBe(false);
   document.querySelector('.bar .apl-bandbtn').click();
   await settle();
 
   // The sheet: the members a person can apply are picked; the one working has no
   // check at all, and says why.
-  expect(checked()).toBe('core-impl-a,core-spec2,core-lead');
+  expect(checked()).toBe('core-impl-a,core-spec2,core-lead,core-file,core-resume');
   expect(disabled()).toBe('');
-  expect(boxes().length).toBe(3);
+  expect(boxes().length).toBe(5);
   expect(document.querySelector('.apl-sheet .apl-why').textContent).toBe('仕事中なので、今は反映できません');
   expect(document.querySelector('.apl-sheet .apl-m.no .apl-nopick').textContent).toBe('―');
   // Each member carries its way as the check's own name, and 起動し直し says the
   // conversation is lost.
   const hows = [...document.querySelectorAll('.apl-sheet .apl-how')].map((el) => el.textContent);
-  expect(hows).toEqual(['送り直し（会話は残る）', '起動（新しいペインで始める）', '起動し直し（会話が消える）', '反映できない']);
+  expect(hows).toEqual(['送り直し（会話は残る）', '起動（新しいペインで始める）', '起動し直し（会話が消える）', 'システム指示ファイルの書き換え（会話は残る）', '同じ会話での起動し直しと指示の再送（会話は残る）', '反映できない']);
   expect(document.querySelector('.apl-sheet .apl-cost.lost').textContent).toBe('（会話が消える）');
   // State words stand outside the controls; only a refusal needs an explanation.
   expect([...document.querySelectorAll('.apl-sheet .apl-st')].map((el) => el.textContent))
-    .toEqual(['待機中', '動いていない', '待機中', '仕事中']);
+    .toEqual(['待機中', '動いていない', '待機中', '待機中', '待機中', '仕事中']);
   expect(document.querySelector('.apl-sheet .apl-state').textContent)
     .toBe('待機中');
   expect(document.querySelector('.apl-sheet .apl-state').closest('label')).toBe(null);
@@ -103,11 +105,11 @@ test('the band, the sheet and the apply hold the members a change is not in yet'
   expect(asked.filter((one) => one.method === 'POST')).toEqual([]);
 
   // A save does not open the sheet and does not send: it reads the number again.
-  count = 5;
+  count = 7;
   document.dispatchEvent(new CustomEvent('hergy:saved'));
   await settle();
   expect(document.querySelector('.apl-sheet')).toBe(null);
-  expect(bandCount()).toBe(5);
+  expect(bandCount()).toBe(7);
   expect(asked.filter((one) => one.method === 'POST')).toEqual([]);
 
   // The band's button opens the sheet again, with the answer's own picks.
@@ -121,7 +123,7 @@ test('the band, the sheet and the apply hold the members a change is not in yet'
   await settle();
   const sent = asked.filter((one) => one.method === 'POST');
   expect(sent.length).toBe(1);
-  expect(sent[0].body.members).toEqual(['core-impl-a', 'core-spec2', 'core-lead']);
+  expect(sent[0].body.members).toEqual(['core-impl-a', 'core-spec2', 'core-lead', 'core-file', 'core-resume']);
   expect(document.querySelector('.apl-sheet')).toBe(null);
   const sheet = () => document.querySelector('.hq-sheet');
   expect(sheet()).not.toBe(null);

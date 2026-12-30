@@ -26,7 +26,7 @@ func TestRexApplyRestoresDeliveryAndKeepsPreviousConversationHistory(t *testing.
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	run := teamState(t, "demo")
 	old, found := run.Staffing().Agent("demo-lead")
 	if !found {

@@ -20,7 +20,7 @@ func TestRexApplyKeepsListAndDryRunOutput(t *testing.T) {
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 
 	store, err := staffingfile.Open()
 	if err != nil {
@@ -176,7 +176,7 @@ func TestApplyReportsGenericPromptChangeWhenRebuildFails(t *testing.T) {
 	mustRun(t, "new", "demo")
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	reader := newActivityRead(env)
 	t.Cleanup(reader.Close)
 	teams := reader.teamsOf(reader.readActivity())
