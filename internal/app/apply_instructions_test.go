@@ -47,6 +47,14 @@ func TestRexApplyUpdatesInstalledInstructions(t *testing.T) {
 			role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
 			const edited = "Check the new system rule."
 			writeFile(t, role, readFile(t, role)+"\n"+edited+"\n")
+			if tc.kind == "claude" {
+				mustRun(t, "reprompt", "lead", "--team", "demo")
+				oldReceipt := before.ReceiptsByName()["demo-lead"]
+				afterChat := teamState(t, "demo").ReceiptsByName()["demo-lead"]
+				if afterChat.Prompt != oldReceipt.Prompt || afterChat.SystemBody != oldReceipt.SystemBody {
+					t.Fatal("chat resend changed the installed instruction baseline")
+				}
+			}
 
 			var file string
 			if tc.resumeFlag != "" {

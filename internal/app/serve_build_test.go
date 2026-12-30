@@ -57,7 +57,7 @@ func TestServeApplyInvalidatesMemoWhenTheReceiptChanges(t *testing.T) {
 	mustRun(t, "new", "demo")
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 
 	reader := NewReader(ReaderInput{Env: env, Source: source.NewMemo(), Context: t.Context(), Now: fixedOpsTime})
 	t.Cleanup(reader.Close)
@@ -86,7 +86,7 @@ func TestServeApplyReusesComparisonAcrossReadinessObservations(t *testing.T) {
 	mustRun(t, "new", "demo")
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	role := filepath.Join(f.proj, ".hergy", "roles", "lead.md")
 	writeFile(t, role, readFile(t, role)+"\n- Read the updated outline.\n")
 

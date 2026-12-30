@@ -77,7 +77,7 @@ func TestWatcherUsesConfirmedEdgesWithoutRestart(t *testing.T) {
 	mustRun(t, "new", "demo")
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	path := filepath.Join(t.TempDir(), "turns.json")
 	if err := turnfile.WriteLegacy(path, &turnfile.LegacyState{Instance: "demo", Asked: map[string]turnfile.LegacyQuestion{
 		"builder": {At: fixedOpsTime(), Candidates: []string{"lead"}},

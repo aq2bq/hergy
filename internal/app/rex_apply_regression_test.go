@@ -426,7 +426,7 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	receiptTeam(t, f)
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	resolved := readTopologyTeam(t, "demo")
 	start, err := resolved.Member("a")
 	if err != nil {

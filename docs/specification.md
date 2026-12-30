@@ -362,8 +362,8 @@ The first matching state takes priority.
 | `apply.run-changed` | Team instance &lt;team instance name&gt; changed after this plan was made; run hergy apply --team &lt;team instance name&gt; --dry to make a new plan, then apply it again |
 | `apply.env-changed` | Refusal: &lt;member&gt;'s environment changed, so hergy cannot apply it. env is fixed when a pane is made. After editing env, run hergy down then hergy up. |
 | `apply.state` | Refusal: &lt;member&gt; is working or waiting for permission, so hergy cannot apply it now |
-| `apply.conversation-unavailable` | Refusal: hergy could not verify &lt;member&gt;'s current conversation, so it cannot restart to update its system instructions. Use hergy refresh to start a fresh conversation.%!(EXTRA string=&lt;system instructions&gt;) |
-| `apply.instructions-unavailable` | Refusal: hergy cannot update &lt;member&gt;'s system instructions through their existing input. Use hergy refresh to start a fresh conversation.%!(EXTRA string=&lt;system instructions&gt;) |
+| `apply.conversation-unavailable` | Refusal: hergy could not verify &lt;member&gt;'s current conversation, so it cannot restart to update its system instructions. Use hergy refresh to start a fresh conversation. |
+| `apply.instructions-unavailable` | Refusal: hergy cannot update &lt;member&gt;'s system instructions through their existing input. Use hergy refresh to start a fresh conversation. |
 | `apply.removed` | Refusal: &lt;member&gt; is no longer in the topology. Stop the team instance and start it again to apply this (hergy down, then hergy up) |
 | `up.state-unavailable` | cannot save the running team instance state: &lt;reason&gt;; make the state directory writable, then run hergy up again |
 | `hire.state-unavailable` | cannot save the running team instance state: &lt;reason&gt; |
