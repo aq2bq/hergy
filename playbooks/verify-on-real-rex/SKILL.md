@@ -23,6 +23,7 @@ lab restart-server
 lab run -- hergy status probe
 lab capture codex          # ペインの内容。メンバーかワーカーの短い名前、watcher は turns
 lab down
+python3 -B tools/rexlab/lab.py --lab receipt check prompt-receipt --source <対象の worktree>  # 未使用の lab を作り、検査後に終了
 ```
 
 1. `up` の commit が対象と同じで、`doctor` が exit 0 なら始める。Rex の規則も試すなら `up --installed-rules`。
