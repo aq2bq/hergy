@@ -9,9 +9,9 @@ import (
 
 func TestClaudeRexResumeRuleCoversPlan(t *testing.T) {
 	// Rex keeps these flags in its built-in Claude rule.
-	checkRexResumePlan(t, agentkind.FromProfile("claude"), []string{"--model", "fixture"}, func(Here) rexrules.Rule {
+	checkRexResumePlan(t, agentkind.FromProfile("claude"), []string{"--model", "fixture", "--append-system-prompt-file", "/state/instructions.md"}, func(Here) rexrules.Rule {
 		return rexrules.Rule{
-			Name: "claude", BuiltIn: true,
+			Name: "claude", BuiltIn: true, Extend: true,
 			Command: []rexrules.Word{rexrules.Literal("claude"), rexrules.Literal("--resume"), rexrules.UUID()},
 		}
 	}, rexrules.Keep("--settings --model", ""))

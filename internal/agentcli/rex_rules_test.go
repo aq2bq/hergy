@@ -1,6 +1,7 @@
 package agentcli
 
 import (
+	"maps"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -29,7 +30,9 @@ func checkRexResumePlan(t *testing.T, kind agentkind.Kind, args []string, wantRu
 		t.Fatalf("driver's Rex rule = %+v, want %+v", got, want)
 	}
 	if builtInFlags != nil {
-		rule.Flags = builtInFlags
+		combined := maps.Clone(builtInFlags)
+		maps.Copy(combined, rule.Flags)
+		rule.Flags = combined
 	}
 	member := LaunchInput{Kind: kind, Short: "lead", Cwd: t.TempDir(), Args: args}
 	member.Signal = Wire(member, "demo", here)

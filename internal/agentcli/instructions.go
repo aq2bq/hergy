@@ -89,6 +89,8 @@ func (d Driver) withInstructionInput(in Invocation, stateDir string) (Invocation
 	}
 	system := d.instructions
 	switch delivery.Method {
+	case instructions.Message:
+		return in, instructionFile{}
 	case instructions.Argument:
 		in.Member.Args = slices.Concat(system.arguments(delivery.Body), in.Member.Args)
 	case instructions.File:
