@@ -162,6 +162,8 @@ func launchedClaudeInstructions(t *testing.T, root, block string) string {
 func TestRexUnreadableRelationsKeepSingleTeamCommandsWorking(t *testing.T) {
 	f := newFixture(t)
 	mustRun(t, "new", "demo")
+	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+	writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--append-system-prompt=own]\n")
 	root := teststate.RexLaunch(t)
 	leader, err := unix.Getsid(0)
 	if err != nil || leader <= 0 {

@@ -1,7 +1,9 @@
 package agentcli
 
 import (
+	"crypto/rand"
 	"errors"
+	"io/fs"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -76,7 +78,7 @@ func (d Driver) planWithInstructions(in Invocation) (Program, error) {
 	if err != nil {
 		return Program{}, err
 	}
-	if err := target.write(delivery.Body); err != nil {
+	if err := target.write(delivery.Body, false); err != nil {
 		return Program{}, errors.Join(err, program.Discard())
 	}
 	return program, nil
@@ -103,13 +105,35 @@ func (d Driver) withInstructionInput(in Invocation, stateDir string) (Invocation
 	return in, instructionFile{}
 }
 
-func (f instructionFile) write(body string) error {
+// RewriteInstructions replaces the instructions of an existing file-based invocation.
+func (d Driver) RewriteInstructions(stateDir, attempt, body string) error {
+	if d.instructions.refresh != instructions.NextTurn || attempt == "" {
+		return fs.ErrInvalid
+	}
+	return d.instructions.target(stateDir, attempt).write(body, true)
+}
+
+func (f instructionFile) write(body string, existing bool) error {
 	root, err := openPrivateRexDir(f.dir)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	return root.WriteFile(f.path, []byte(body), 0o600)
+	if existing {
+		info, err := root.Lstat(f.path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fs.ErrInvalid
+		}
+	}
+	temporary := f.path + "." + rand.Text()
+	defer func() { _ = root.Remove(temporary) }()
+	if err := root.WriteFile(temporary, []byte(body), 0o600); err != nil {
+		return err
+	}
+	return root.Rename(temporary, f.path)
 }
 
 func (s LaunchInput) instructionEnv() map[string]string {

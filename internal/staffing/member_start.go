@@ -82,6 +82,7 @@ type Resume struct {
 	Args         []string
 	SessionKind  string
 	SessionValue string
+	Replaces     AgentRef // Set when apply must preserve this live invocation's conversation.
 }
 
 // PaneEnv is the environment the pane is made with: the profile's (with

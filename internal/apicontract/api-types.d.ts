@@ -1353,10 +1353,10 @@ export interface components {
             /** @description エージェントの状態。動いていないメンバーは absent */
             state: string;
             /**
-             * @description 反映の仕方。送り直す（resend）、起動する（start）、起動し直す（restart）、反映できない（cannot）
+             * @description 反映の仕方。送り直し（resend）、起動（start）、新しい会話での起動し直し（restart）、システム指示ファイルの書き換え（rewrite_instructions）、同じ会話での起動し直しと指示の再送（resume_with_instructions）、反映できない（cannot）
              * @enum {string}
              */
-            how: "resend" | "start" | "restart" | "cannot";
+            how: "resend" | "start" | "restart" | "rewrite_instructions" | "resume_with_instructions" | "cannot";
             /** @description 変わったこと */
             changes: components["schemas"]["ApplyChange"][];
             /** @description 今このメンバーを反映できるか */
@@ -1365,6 +1365,8 @@ export interface components {
             why_not?: string;
             /** @description 反映すると会話が消えるか */
             conversation_lost: boolean;
+            /** @description システム指示の変更を反映しても現在の会話が続くときに true */
+            conversation_preserved?: boolean;
         };
         /** @description メンバーの初期プロンプトで変わった 1 項目 */
         ApplyChange: {

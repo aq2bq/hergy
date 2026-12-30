@@ -69,7 +69,7 @@ func TestApplyPlanKeepsMissingRemovedAndReplacementMembers(t *testing.T) {
 		"demo-worker":  staffing.MemberStopped,
 	}, func(r RunningInstance) map[string]staffing.ApplyComparison {
 		return compareDelivery(r, nil)
-	})
+	}, nil)
 	if len(plan.Members) != 3 || plan.Apply.Count != 3 || len(plan.Apply.Instances) != 1 {
 		t.Fatalf("apply team = %+v", plan)
 	}

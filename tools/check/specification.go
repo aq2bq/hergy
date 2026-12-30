@@ -84,7 +84,12 @@ func writeInstructionDelivery(doc *strings.Builder) {
 	doc.WriteString("For a member started with system instructions, its receipt also keeps the exact system text delivered. " +
 		"An unconfirmed bootstrap chat leaves a separate record of the installed system text until a resend confirms the receipt. " +
 		"If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. " +
-		"The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.\n")
+		"The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.\n\n")
+	doc.WriteString("`hergy apply --dry` and the serve Apply sheet show how the change reaches the member and whether its conversation stays. " +
+		"For next-turn instruction delivery, apply replaces the private file and sends no chat message. " +
+		"For restart-based delivery, apply verifies that the current conversation exists, restarts it with the new instructions, and sends the full body in chat. " +
+		"Without a verifiable conversation, apply explains the refusal and shows `hergy refresh` as a fresh start. " +
+		"A chat-delivered or legacy receipt still uses reprompt, and startup argument or environment edits follow the existing process replacement rules.\n")
 }
 
 func writeLayerArchitecture(doc *strings.Builder, layers []archspec.Layer) {

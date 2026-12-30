@@ -125,7 +125,7 @@ func TestRexApplyReportsWorkerProfileDriftWithoutRestartingTheMember(t *testing.
 	}
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	path := filepath.Join(f.proj, ".hergy", "teams", "demo", "team.yaml")
 	body := readFile(t, path)
 	writeFile(t, path, strings.Replace(body, "purpose: 調査\n    profile: seeker", "purpose: 調査\n    profile: developer", 1))

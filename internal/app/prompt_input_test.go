@@ -351,7 +351,7 @@ func TestRexRepromptKeepsTheEarlierConfirmationAfterARefusal(t *testing.T) {
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	before := teamState(t, "demo").ReceiptsByName()
 	agreement := filepath.Join(f.proj, ".hergy", "teams", "demo", "agreement.md")
 	writeFile(t, agreement, readFile(t, agreement)+"\n- Read the revised outline.\n")

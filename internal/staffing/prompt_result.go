@@ -16,6 +16,7 @@ type PromptOperation uint8
 const (
 	PromptInitial PromptOperation = iota + 1
 	PromptResend
+	PromptFileUpdate
 )
 
 // PromptInput holds the original text and the facts used to build it.
@@ -80,7 +81,7 @@ func (l *Launch) BootstrapRetries() []string {
 // RecordPromptResult accepts a completed report for the addressed invocation
 // and reports whether the registration changed.
 func (l *Launch) RecordPromptResult(input PromptInput, result ReceiptResult, at time.Time) (bool, error) {
-	if input.Operation != PromptInitial && input.Operation != PromptResend {
+	if input.Operation != PromptInitial && input.Operation != PromptResend && input.Operation != PromptFileUpdate {
 		return false, fmt.Errorf("unknown member prompt operation %d", input.Operation)
 	}
 	switch result {

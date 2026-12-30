@@ -82,6 +82,10 @@ func applyHowWord(how staffing.Action) string {
 		return i18n.T("apply.how_start")
 	case staffing.Refresh:
 		return i18n.T("apply.how_restart")
+	case staffing.RewriteInstructions:
+		return i18n.T("apply.how_rewrite_instructions")
+	case staffing.ResumeWithInstructions:
+		return i18n.T("apply.how_resume_instructions")
 	case staffing.Cannot:
 		return i18n.T("apply.how_cannot")
 	default:
@@ -98,6 +102,10 @@ func applyPlanWord(how staffing.Action) string {
 		return i18n.T("apply.plan_start")
 	case staffing.Refresh:
 		return i18n.T("apply.plan_restart")
+	case staffing.RewriteInstructions:
+		return i18n.T("apply.plan_rewrite_instructions")
+	case staffing.ResumeWithInstructions:
+		return i18n.T("apply.plan_resume_instructions")
 	case staffing.Cannot:
 		return i18n.T("apply.plan_cannot")
 	default:
@@ -145,7 +153,8 @@ func printApplyPlan(stdout io.Writer, plan deliveryPlan, selected []plannedMembe
 				Name: member.Start.Name.String(), Short: member.Start.Short.String(), Role: member.Start.Role,
 				State: member.State, How: display.ApplyHow(member.Plan.Action()), Changes: display.ApplyChanges(member.Changes),
 				CanApply: member.CanApply(), WhyNot: member.WhyNot,
-				ConversationLost: member.Plan.ConversationLost(),
+				ConversationLost:      member.Plan.ConversationLost(),
+				ConversationPreserved: member.Plan.ConversationPreserved(),
 			}
 			list.Instances[index].Members = append(list.Instances[index].Members, shown)
 		}

@@ -15,7 +15,7 @@ func ApplyDTO(in app.ApplyList) ApplyList {
 			if changes == nil {
 				changes = []display.ApplyChange{}
 			}
-			row.Members = append(row.Members, ApplyMember{Name: member.Name, Short: member.Short, Role: member.Role, State: member.State, How: display.ApplyHow(member.How), Changes: changes, CanApply: member.CanApply, WhyNot: member.WhyNot, ConversationLost: member.ConversationLost})
+			row.Members = append(row.Members, ApplyMember{Name: member.Name, Short: member.Short, Role: member.Role, State: member.State, How: display.ApplyHow(member.How), Changes: changes, CanApply: member.CanApply, WhyNot: member.WhyNot, ConversationLost: member.ConversationLost, ConversationPreserved: member.ConversationPreserved})
 		}
 		out.Instances = append(out.Instances, row)
 	}

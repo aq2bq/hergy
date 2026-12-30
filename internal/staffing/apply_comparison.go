@@ -1,10 +1,15 @@
 package staffing
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/aq2bq/hergy/internal/domain/instructions"
+)
 
 // ApplySettings identifies a defined member and its current process fingerprints.
 type ApplySettings struct {
-	Name, Start, Env string
+	Name, Start, Env   string
+	InstructionRefresh instructions.Refresh
 }
 
 // RebuiltPrompt is the current prompt and its source documents, rebuilt in the
@@ -20,6 +25,7 @@ type ApplyComparison struct {
 	defined, oldRecord        bool
 	promptChanged, start, env bool
 	changes                   []DeliveryChange
+	instructionRefresh        instructions.Refresh
 }
 
 // CompareApply compares a defined member with its last receipt. Rebuild is
@@ -33,6 +39,9 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 		return out
 	}
 	out.oldRecord = !receipt.KnowsStart()
+	if receipt.Input.Delivery.Value() != instructions.Message {
+		out.instructionRefresh = current.InstructionRefresh
+	}
 	prompt, err := rebuild(receipt.Input.Executable, receipt.Input.Lang)
 	switch {
 	case err != nil:
@@ -57,7 +66,7 @@ func (l *Launch) CompareApply(current ApplySettings, rebuild func(executable, la
 // recorded a receipt for it.
 func (l *Launch) PlanApply(name string, current ApplyComparison, live bool, readiness MemberReadiness) Plan {
 	s := applySituation{
-		defined: current.defined, live: live, readiness: readiness,
+		defined: current.defined, live: live, readiness: readiness, instructionRefresh: current.instructionRefresh,
 	}
 	if !current.defined && live {
 		_, s.hasReceipt = l.applyReceipt(name)
@@ -72,10 +81,10 @@ func (l *Launch) PlanApply(name string, current ApplyComparison, live bool, read
 	return plan
 }
 
-// CompareReceivedPrompt compares the prompt about to be sent with the last
-// confirmed prompt. This comparison supplies the resend preamble.
-func (l *Launch) CompareReceivedPrompt(current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
-	receipt, ok := l.applyReceipt(current.Name.String())
+// CompareLastPrompt supplies the resend preamble using the last installed or
+// confirmed prompt.
+func (l *Launch) CompareLastPrompt(current MemberStart, docs []PromptDocument, readLegacy ReadLegacyRule) []DeliveryChange {
+	receipt, ok := l.instructionReceipt(current.Name.String())
 	if !ok {
 		return nil
 	}
@@ -108,6 +117,18 @@ func (l *Launch) applyReceipt(name string) (Receipt, bool) {
 type ApplyRosterPlan struct {
 	Members map[string]Plan
 	Broken  bool
+}
+
+// InstructionUpdates selects the template members whose planned system
+// instruction updates still need their input or conversation checked.
+func (p ApplyRosterPlan) InstructionUpdates(starts []MemberStart) []MemberStart {
+	var updates []MemberStart
+	for _, start := range starts {
+		if p.Members[start.Name.String()].ConversationPreserved() {
+			updates = append(updates, start)
+		}
+	}
+	return updates
 }
 
 // PlanApplyRoster compares defined members with the observed live roster and

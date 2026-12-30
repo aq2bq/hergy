@@ -221,6 +221,21 @@ func (s Store) ReplacementClosed(teamInstance name.InstanceName, gen staffing.La
 	return result, nil
 }
 
+// UpdateInstructionFile verifies the invocation and updates its private input and receipt
+// while the registration is locked. An interrupted save can repeat the same file write.
+func (s Store) UpdateInstructionFile(teamInstance name.InstanceName, input staffing.PromptInput, at time.Time, write func() error) error {
+	return s.mutateRex(teamInstance, input.Agent.Member.Launch, func(l *staffing.Launch) error {
+		changed, err := l.RecordPromptResult(input, staffing.ReceiptConfirmed, at)
+		if err != nil {
+			return err
+		}
+		if !changed {
+			return ErrRunChanged
+		}
+		return write()
+	})
+}
+
 // RecordPromptResult saves the prompt history and confirmed receipt together.
 func (s Store) RecordPromptResult(teamInstance name.InstanceName, input staffing.PromptInput, result staffing.ReceiptResult, at time.Time) error {
 	return s.locked(teamInstance, func() error {

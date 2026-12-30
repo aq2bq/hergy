@@ -114,6 +114,10 @@ func ApplyBlockRule(block staffing.ApplyBlock) words.RuleID {
 		return "apply.env-changed"
 	case staffing.ApplyMemberRemoved:
 		return "apply.removed"
+	case staffing.ApplyConversationUnavailable:
+		return "apply.conversation-unavailable"
+	case staffing.ApplyInstructionsUnavailable:
+		return "apply.instructions-unavailable"
 	default:
 		return "apply.state"
 	}

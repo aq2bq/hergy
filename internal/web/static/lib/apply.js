@@ -47,7 +47,13 @@ var STATE = {
   blocked: { word: memberStateWord.blocked, why: `ペインで許可を求めています。答えると、${term("apply")}できます。` },
   absent: { word: memberStateWord.absent, why: "" }
 };
-var HOW = { resend: term("reprompt"), start: term("start"), restart: term("refresh") };
+var HOW = {
+  resend: term("reprompt"),
+  start: term("start"),
+  restart: term("refresh"),
+  rewrite_instructions: `${term("system-instructions")}ファイルの書き換え`,
+  resume_with_instructions: "同じ会話での起動し直しと指示の再送"
+};
 var COST = { resend: "（会話は残る）", start: "（新しいペインで始める）", restart: "（会話が消える）" };
 var INTRO = `${term("team-template")}の${term("description")}だけを変えたときは、ずれが出ないので、ここには出ません。`;
 var press = (fn) => (e) => {
@@ -229,6 +235,7 @@ function Member({ m, group }) {
   const can = !!m.can_apply;
   const st = STATE[m.state] || { word: m.state, why: "" };
   const how = HOW[m.how] || "";
+  const cost = m.conversation_preserved ? "（会話は残る）" : COST[m.how];
   const pick = /* @__PURE__ */ u("span", {
     class: "apl-pick",
     children: [
@@ -239,9 +246,9 @@ function Member({ m, group }) {
         class: "apl-how " + m.how,
         children: [
           how,
-          COST[m.how] ? /* @__PURE__ */ u("span", {
-            class: "apl-cost" + (m.how === "restart" ? " lost" : ""),
-            children: COST[m.how]
+          cost ? /* @__PURE__ */ u("span", {
+            class: "apl-cost" + (m.conversation_lost ? " lost" : ""),
+            children: cost
           }) : null
         ]
       }) : /* @__PURE__ */ u("span", {

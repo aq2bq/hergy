@@ -46,7 +46,7 @@ func TestRexApplyPlansNewMembersInTheExistingTab(t *testing.T) {
 		basePause(d)
 	})
 	f.WithoutNextHint()
-	if err := f.ApplyPlacements(members, ""); err != nil {
+	if err := f.ApplyPlacements(members, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(waits, []time.Duration{200 * time.Millisecond, time.Second}) ||
@@ -76,7 +76,7 @@ func TestRexApplyWithoutTeamTabNamesUp(t *testing.T) {
 		f.remove(t, f.paneOf(member.Name.String()).String())
 	}
 	added := f.member("newcomer")
-	err := f.ApplyPlacements([]staffing.MemberStart{added}, "")
+	err := f.ApplyPlacements([]staffing.MemberStart{added}, "", nil)
 	if err == nil || !strings.Contains(err.Error(), "hergy up") ||
 		strings.TrimSpace(f.trace(t)) != "" {
 		t.Fatalf("refresh without a team tab = %v, trace = %s", err, f.trace(t))

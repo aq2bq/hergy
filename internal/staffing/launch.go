@@ -166,13 +166,19 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 			installed.Input.Command = receipt.Input.Command
 			installed.Input.Operation = operation
 			receipt.Input = installed.Input
-		} else if operation == PromptResend {
-			var previous Receipt
-			if index >= 0 {
+		} else if operation != PromptInitial {
+			previous := installed
+			if !unconfirmed && index >= 0 {
 				previous = l.registration.Received[index]
 			}
+			if operation == PromptResend && previous.Input.SystemBody != "" {
+				// A chat resend leaves the installed rules and their baseline intact.
+				continue
+			}
 			receipt.Input.Start, receipt.Input.Env = previous.Input.Start, previous.Input.Env
-			receipt.Input.Delivery, receipt.Input.SystemBody = previous.Input.Delivery, previous.Input.SystemBody
+			if operation == PromptResend {
+				receipt.Input.Delivery = previous.Input.Delivery
+			}
 		}
 		delete(l.registration.UnconfirmedSystem, label)
 		receipt = receipt.clone()

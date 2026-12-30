@@ -46,7 +46,7 @@ func prepareApplyWithNewMember(t *testing.T) (environment.Env, string) {
 
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	writeFile(t, teamYAML, strings.Replace(original, "role: builder\n    profile: claude-default", "role: builder\n    profile: added", 1))
 	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
 	writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n  added:\n    kind: claude\n    env: {MODE: new-pane}\n")

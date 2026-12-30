@@ -38,6 +38,7 @@ type ApplyMember struct {
 	WhyNot                   string
 	Rule                     words.RuleID
 	ConversationLost         bool
+	ConversationPreserved    bool
 }
 
 // Change is one difference in the prompt a member would read.

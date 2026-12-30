@@ -152,8 +152,8 @@ func resolveApplyName(candidates map[string]ApplyCandidate, name, teamInstance s
 // ApplyBatch groups the selected member indexes for one team instance. Placements are
 // executed before resends, while Members retains the original reporting order.
 type ApplyBatch struct {
-	Instance                     string
-	Members, Placements, Resends []int
+	Instance                               string
+	Members, Placements, Rewrites, Resends []int
 }
 
 // ApplyBatches processes team instances in first-selected order, preserving selection
@@ -170,18 +170,31 @@ func ApplyBatches(selected []ApplyCandidate) []ApplyBatch {
 		}
 		batch := &batches[index]
 		batch.Members = append(batch.Members, i)
-		if member.Plan.Action() == Reprompt {
+		switch member.Plan.Action() {
+		case Reprompt:
 			batch.Resends = append(batch.Resends, i)
-		} else {
+		case RewriteInstructions:
+			batch.Rewrites = append(batch.Rewrites, i)
+		default:
 			batch.Placements = append(batch.Placements, i)
 		}
 	}
 	return batches
 }
 
-// ApplyPhase identifies a batch of member placements or prompt resends.
+// ApplyPhaseKind identifies the effect used for all members in one phase.
+type ApplyPhaseKind uint8
+
+// Apply phase kinds group work that shares an execution path.
+const (
+	ApplyPlace ApplyPhaseKind = iota
+	ApplyRewrite
+	ApplyResend
+)
+
+// ApplyPhase identifies the effect and the members it acts on.
 type ApplyPhase struct {
-	Resend  bool
+	Kind    ApplyPhaseKind
 	Members []int
 }
 
@@ -191,8 +204,11 @@ func (b ApplyBatch) Phases() []ApplyPhase {
 	if len(b.Placements) != 0 {
 		phases = append(phases, ApplyPhase{Members: b.Placements})
 	}
+	if len(b.Rewrites) != 0 {
+		phases = append(phases, ApplyPhase{Kind: ApplyRewrite, Members: b.Rewrites})
+	}
 	if len(b.Resends) != 0 {
-		phases = append(phases, ApplyPhase{Resend: true, Members: b.Resends})
+		phases = append(phases, ApplyPhase{Kind: ApplyResend, Members: b.Resends})
 	}
 	return phases
 }

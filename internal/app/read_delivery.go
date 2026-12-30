@@ -15,7 +15,7 @@ func (a *Reader) Apply(ctx context.Context) ApplyList { return a.plan(ctx, a.clo
 func (a *Reader) ApplyCount(ctx context.Context) int { return a.Apply(ctx).Count }
 func (a *Reader) plan(ctx context.Context, now time.Time) DeliveryPlan {
 	checks := make(source.FileChecks)
-	return computeDelivery(deliveryInput{Views: a.projectViews(), Session: a.readActivityAt(ctx), Now: now,
+	return computeDelivery(ctx, deliveryInput{Views: a.projectViews(), Session: a.readActivityAt(ctx), Now: now,
 		build: a.buildReader(checks), compare: func(teamInstance RunningInstance) map[string]staffing.ApplyComparison {
 			return a.readDrift(teamInstance, checks)
 		}})

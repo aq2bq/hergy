@@ -77,7 +77,7 @@ var labels = map[string]Text{
 	"projects.summary":            english("List a {{project}} in config.yaml, so hergy serve shows it"),
 	"version.summary":             english("Show the version"),
 	"cheat.summary":               english("Show the {{cheatsheet}} in English"),
-	"people.steps":                english("hergy cheat\n\nCLI output, including this {{cheatsheet}} and --help, is always in English.\n--lang and lang in config.yaml set the language for text sent to agents\nand starter files from hergy new.\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy show myteam\n  hergy up myteam --dry\n  hergy up myteam\n\n"),
+	"people.steps":                english("hergy cheat\n\nCLI output, including this {{cheatsheet}} and --help, is always in English.\n--lang and lang in config.yaml set the language for text sent to agents\nand starter files from hergy new.\n\nFirst steps\n  hergy new myteam\n  edit team.yaml\n  hergy show myteam\n  hergy up myteam --dry\n  hergy up myteam\n  hergy apply --dry\n\n"),
 	"usage.intro":                 english("hergy - run a {{team-instance}} of {{agent}}s on Rex\n\nUsage: hergy <command> [options]\n\n"),
 	// The two sections under the command list. A row is "label<TAB>text"; the
 	// help lines its second column up with the command list's.
@@ -96,6 +96,8 @@ var rules = []Rule{
 	{ID: "apply.run-changed", Statement: english("{{team-instance|cap}} %[1]s changed after this plan was made; run hergy apply --team %[1]s --dry to make a new plan, then {{apply}} it again"), Slots: []TermID{"team-instance-name"}},
 	{ID: "apply.env-changed", Statement: english("%s's environment changed, so hergy cannot {{apply}} it. [[env.fixed]]"), ErrorKey: "apply.refused_env", Slots: []TermID{"member"}},
 	{ID: "apply.state", Statement: english("%s is {{working}} or {{waiting-for-permission}}, so hergy cannot {{apply}} it now"), ErrorKey: "apply.refused_state", Slots: []TermID{"member"}},
+	{ID: "apply.conversation-unavailable", Statement: english("hergy could not verify %s's current conversation, so it cannot restart to update its system instructions. Use hergy refresh to start a fresh conversation."), ErrorKey: "apply.refused_conversation", Slots: []TermID{"member"}},
+	{ID: "apply.instructions-unavailable", Statement: english("hergy cannot update %s's system instructions through their existing input. Use hergy refresh to start a fresh conversation."), ErrorKey: "apply.refused_instructions", Slots: []TermID{"member"}},
 	{ID: "apply.removed", Statement: english("%s is no longer in the {{topology}}. Stop the {{team-instance}} and {{start}} it again to {{apply}} this (hergy down, then hergy up)"), ErrorKey: "apply.refused_removed", Slots: []TermID{"member"}},
 	{ID: "up.state-unavailable", Statement: english(registrationWriteFailure + "; make the state directory writable, then run hergy up again"), Slots: []TermID{"reason"}},
 	{ID: "hire.state-unavailable", Statement: english(registrationWriteFailure), Slots: []TermID{"reason"}},

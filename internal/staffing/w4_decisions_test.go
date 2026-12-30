@@ -86,7 +86,7 @@ func TestApplyBatchesPreserveSelectionAndPrioritizePlacements(t *testing.T) {
 		t.Fatalf("batches = %+v", batches)
 	}
 	phases := batches[0].Phases()
-	if len(phases) != 2 || phases[0].Resend || !phases[1].Resend ||
+	if len(phases) != 2 || phases[0].Kind != ApplyPlace || phases[1].Kind != ApplyResend ||
 		!slices.Equal(phases[0].Members, []int{2, 3}) || !slices.Equal(phases[1].Members, []int{0, 4}) {
 		t.Fatalf("execution phases = %+v", phases)
 	}

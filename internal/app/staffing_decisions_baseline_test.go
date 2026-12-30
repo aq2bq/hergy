@@ -53,7 +53,7 @@ func TestApplyBrokenTemplateRequiresAnObservedAgent(t *testing.T) {
 			readiness = map[string]staffing.MemberReadiness{agent.String(): staffing.MemberUnobserved}
 		}
 		var plan DeliveryPlan
-		planInstance(&plan, running, judged, byAgentOf(judged), readiness, nil)
+		planInstance(&plan, running, judged, byAgentOf(judged), readiness, nil, nil)
 		if shown := len(plan.Apply.Instances) != 0; shown != live {
 			t.Errorf("observed agent %t: broken template shown %t", live, shown)
 		}

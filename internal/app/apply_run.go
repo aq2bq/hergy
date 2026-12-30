@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"time"
@@ -70,7 +71,7 @@ func Apply(ctx context.Context, in ApplyInput) (ApplyResult, error) {
 	if in.Now != nil {
 		now = in.Now
 	}
-	out.Plan = computeDelivery(deliveryInput{Views: views, Session: read, Now: now()})
+	out.Plan = computeDelivery(ctx, deliveryInput{Views: views, Session: read, Now: now()})
 	if !out.Plan.Apply.Rex.OK {
 		return out, refuse("unavailable", errors.New(out.Plan.Apply.Rex.Text))
 	}
@@ -244,10 +245,22 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, select
 			members = append(members, selection.Selected[i].Start)
 		}
 		var err error
-		if phase.Resend {
+		switch phase.Kind {
+		case staffing.ApplyResend:
 			err = l.Reprompt(members, resendPreambles(cat, env.ProjectRoot, r, members))
-		} else {
-			err = l.ApplyPlacements(members, CurrentPane())
+		case staffing.ApplyRewrite:
+			for _, i := range phase.Members {
+				planned := selection.Selected[i]
+				agent, ok := planned.Instance.state.Staffing().Agent(planned.Start.Name.String())
+				if !ok {
+					return staffing.ErrRunChanged
+				}
+				if err := l.RewriteInstructions(planned.Start, agent.Ref); err != nil {
+					return fmt.Errorf("update system instructions for %s: %w", planned.Start.Name, err)
+				}
+			}
+		case staffing.ApplyPlace:
+			err = l.ApplyPlacements(members, CurrentPane(), resendPreambles(cat, env.ProjectRoot, r, members))
 		}
 		if err == nil {
 			continue
@@ -256,7 +269,7 @@ func applyChanges(l *launcher.Launcher, r *Resolved, env environment.Env, select
 			missing = append(missing, err)
 			continue
 		}
-		if phase.Resend || errors.Is(err, launcher.ErrCancelled) {
+		if phase.Kind == staffing.ApplyResend || errors.Is(err, launcher.ErrCancelled) {
 			return err
 		}
 		f := l.Failure(display.StaffingError(err))

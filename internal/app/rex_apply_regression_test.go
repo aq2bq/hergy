@@ -71,7 +71,7 @@ func TestRexRepromptKeepsStartDriftWithoutLaunchHistory(t *testing.T) {
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	before := teamState(t, "demo")
 	log, err := launchlog.Open()
 	if err != nil {
@@ -190,7 +190,7 @@ func TestRexApplyPlansResendAndStartAndLeavesAWorkingMember(t *testing.T) {
 
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	writeFile(t, teamYAML, original)
 	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
 	writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n")
@@ -235,7 +235,7 @@ func TestRexApplyRecordsOnlyConfirmedPrompts(t *testing.T) {
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	before := teamState(t, "demo").ReceiptsByName()
 	role := filepath.Join(f.proj, ".hergy", "teams", "demo", "agreement.md")
 	writeFile(t, role, readFile(t, role)+"\n- Read the project outline first.\n")
@@ -426,7 +426,7 @@ func TestReceiptKeepsTheRulesThatBuiltTheDeliveredPrompt(t *testing.T) {
 	receiptTeam(t, f)
 	teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	resolved := readTopologyTeam(t, "demo")
 	start, err := resolved.Member("a")
 	if err != nil {
@@ -454,7 +454,7 @@ func TestRexApplyDryNamesChangedDocumentsAndOnlyAvailableMembersRun(t *testing.T
 	mustRun(t, "new", "demo")
 	root := teststate.RexLaunch(t)
 	env := serveEnv(t)
-	startRexTestTeam(t, env, "demo")
+	startRexTestTeamWithLegacyReceipts(t, env)
 	roleDir := filepath.Join(f.proj, ".hergy", "roles")
 	for _, member := range []string{"lead", "builder"} {
 		path := filepath.Join(roleDir, member+".md")

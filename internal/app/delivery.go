@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"time"
 
 	"github.com/aq2bq/hergy/internal/settings/migrate"
 
+	harness "github.com/aq2bq/hergy/internal/agentcli"
 	"github.com/aq2bq/hergy/internal/display"
 	"github.com/aq2bq/hergy/internal/domain/document"
 
@@ -64,7 +66,8 @@ func byAgentOf(judged activity.Instance) map[string]activity.Node {
 // planInstance adds one running team instance's drift to the plan: the members whose prompt,
 // start or env differs, the members the template has and no agent is live for,
 // and the members the template no longer has.
-func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.Instance, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningInstance) map[string]staffing.ApplyComparison) {
+func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.Instance, byAgent map[string]activity.Node, observed map[string]staffing.MemberReadiness, compare func(RunningInstance) map[string]staffing.ApplyComparison,
+	prepare func(staffing.MemberStart, staffing.Plan) (staffing.MemberStart, staffing.Plan)) {
 	row := ApplyInstance{
 		Instance: running.Name.String(), Template: running.Template,
 		Project: running.Project, ProjectName: running.ProjectName,
@@ -84,6 +87,13 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 		return
 	}
 	plans := roster.Members
+	prepared := map[string]staffing.MemberStart{}
+	if prepare != nil {
+		for _, start := range roster.InstructionUpdates(running.Built.Starts) {
+			label := start.Name.String()
+			prepared[label], plans[label] = prepare(start, plans[label])
+		}
+	}
 	oldRecord := false
 	noted := map[string]bool{}
 	addNote := func(text string) {
@@ -101,6 +111,9 @@ func planInstance(one *DeliveryPlan, running RunningInstance, judged activity.In
 			state = node.State.Slug()
 		}
 		choice := plans[label]
+		if checked, ok := prepared[label]; ok {
+			start = checked
+		}
 		changes := display.RenderDeliveryChanges(choice.Changes(), false)
 		planned := plannedMember(running, start, state, start.Short.String(), changes, choice)
 		one.Members[label] = planned
@@ -147,6 +160,9 @@ func plannedMember(teamInstance RunningInstance, start staffing.MemberStart, sta
 	if !member.CanApply() {
 		member.Rule = display.ApplyBlockRule(choice.ApplyBlock())
 		member.WhyNot = words.Errorf(member.Rule, i18n.English, short).Error()
+		if choice.ApplyBlock() == staffing.ApplyInstructionsUnavailable && start.Instructions != nil && start.Instructions.ReasonDetail != "" {
+			member.WhyNot += " " + start.Instructions.ReasonDetail
+		}
 	}
 	return member
 }
@@ -160,7 +176,8 @@ func applyMemberReading(planned PlannedMember, label, short string) ApplyMember 
 		Name: label, Short: short, Role: planned.Start.Role,
 		State: planned.State, How: planned.Plan.Action(), Changes: changes,
 		CanApply: planned.CanApply(), ConversationLost: planned.Plan.ConversationLost(),
-		Rule: planned.Rule, WhyNot: planned.WhyNot,
+		ConversationPreserved: planned.Plan.ConversationPreserved(),
+		Rule:                  planned.Rule, WhyNot: planned.WhyNot,
 	}
 }
 
@@ -170,9 +187,10 @@ func compareDelivery(running RunningInstance, cat *catalog.Catalog) map[string]s
 	out := make(map[string]staffing.ApplyComparison, len(running.Built.Starts))
 	for _, start := range running.Built.Starts {
 		label := start.Name.String()
+		_, refresh, _ := harness.Lookup(start.Kind).InstructionMethod()
 		out[label] = launch.CompareApply(staffing.ApplySettings{
 			Name: label, Start: staffingfile.StartFingerprint(start.Kind.String(), start.Args),
-			Env: staffingfile.EnvFingerprint(start.Env),
+			Env: staffingfile.EnvFingerprint(start.Env), InstructionRefresh: refresh,
 		}, func(command, language string) (*staffing.RebuiltPrompt, error) {
 			return rebuildDeliveryPrompt(cat, running, start, command, language)
 		}, readLegacyPromptRule)
@@ -228,7 +246,7 @@ type deliveryInput struct {
 }
 
 // computeDelivery calculates drift without depending on a web DTO.
-func computeDelivery(in deliveryInput) DeliveryPlan {
+func computeDelivery(ctx context.Context, in deliveryInput) DeliveryPlan {
 	one := DeliveryPlan{Apply: ApplyList{Instances: []ApplyInstance{}, Rex: ReadNote{OK: true}}, Members: map[string]PlannedMember{}}
 	if in.Session.Err != nil {
 		one.Apply.Rex = ReadNote{Text: in.Session.Err.Error()}
@@ -251,7 +269,10 @@ func computeDelivery(in deliveryInput) DeliveryPlan {
 		for _, agent := range agentsOf(read, running.Name) {
 			readiness[agent.Agent.String()] = rexadapter.MemberReadiness(rexclient.ParseStatus(agent.Status))
 		}
-		planInstance(&one, running, judged.Instance, byAgentOf(judged.Instance), readiness, compare)
+		planInstance(&one, running, judged.Instance, byAgentOf(judged.Instance), readiness, compare,
+			func(start staffing.MemberStart, plan staffing.Plan) (staffing.MemberStart, staffing.Plan) {
+				return prepareInstructionApply(ctx, running, read, start, plan)
+			})
 	}
 	return one
 }
