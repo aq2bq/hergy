@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/agentkind"
 	"github.com/aq2bq/hergy/internal/domain/instructions"
 )
 
@@ -158,10 +159,60 @@ func TestInstalledInstructionsSurviveAnUnconfirmedBootstrap(t *testing.T) {
 	if changed, err := launch.RecordPromptResult(resend, ReceiptConfirmed, at.Add(time.Second)); err != nil || !changed {
 		t.Fatalf("confirmed reprompt changed=%t, err=%v", changed, err)
 	}
+	if len(launch.Registration().UnconfirmedSystem) != 0 {
+		t.Fatal("the unconfirmed record remained after the resend was confirmed")
+	}
 	got := launch.ReceivedPrompts()[0].Input
 	if got.Agent != lead.Ref || got.Command != "reprompt" || got.Body != initial.Body ||
 		got.SystemBody != initial.SystemBody || got.Delivery != initial.Delivery ||
 		got.Start != initial.Start || got.Env != initial.Env || !slices.Equal(got.TurnDestinations, initial.TurnDestinations) {
 		t.Fatalf("reprompt did not retain the installed instruction baseline: %+v", got)
+	}
+}
+
+func TestReplacementSettlesUnconfirmedInstructionsByInvocation(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		replay bool
+	}{
+		{"ordinary restart", false},
+		{"watcher reinstalls the saved body", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			kind := agentkind.FromProfile("claude")
+			launch := Restore(Registration{Ref: "run", Invocations: map[string]Invocation{
+				"lead": {ID: "old", Pane: "old-pane", Kind: kind},
+			}})
+			old, _ := launch.Agent("lead")
+			input := PromptInput{Agent: old.Ref, Operation: PromptInitial, Body: "original", SystemBody: "saved rules", Delivery: instructions.File}
+			if _, err := launch.RecordPromptResult(input, ReceiptUnconfirmed, time.Unix(10, 0)); err != nil {
+				t.Fatal(err)
+			}
+			request, err := launch.RequestReplacement(old.Ref, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			start, err := launch.BeginReplacement(request, "new", kind)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := launch.Place(start, "window", "new-pane", ""); err != nil {
+				t.Fatal(err)
+			}
+			next, _ := launch.Agent("lead")
+			if tc.replay {
+				launch.CarryRecoveredInstructions(next.Ref)
+			}
+			if _, err := launch.ReplacementClosed(next.Ref, Closed); err != nil {
+				t.Fatal(err)
+			}
+			saved, ok := launch.Registration().UnconfirmedSystem["lead"]
+			if ok != tc.replay || ok && (saved.Input.Agent != next.Ref || saved.Input.SystemBody != input.SystemBody) {
+				t.Fatalf("replacement retained the wrong installation: %+v, exists=%t", saved, ok)
+			}
+			if len(launch.ReceivedPrompts()) != 0 {
+				t.Fatal("replacement fabricated a chat receipt")
+			}
+		})
 	}
 }

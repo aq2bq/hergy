@@ -93,3 +93,26 @@ func (l *Launch) RecordPromptResult(input PromptInput, result ReceiptResult, at 
 	l.Receive([]Receipt{receipt}, input.Operation)
 	return true, nil
 }
+
+func (l *Launch) unconfirmedSystem(member string) (Receipt, bool) {
+	saved, ok := l.registration.UnconfirmedSystem[member]
+	return saved, ok && saved.Input.Agent.ID == l.registration.Invocations[member].ID
+}
+
+func (l *Launch) discardPreviousUnconfirmedSystem(member string, current InvocationID) {
+	if saved, ok := l.registration.UnconfirmedSystem[member]; ok && saved.Input.Agent.ID != current {
+		delete(l.registration.UnconfirmedSystem, member)
+	}
+}
+
+// CarryRecoveredInstructions reattaches an unconfirmed system snapshot
+// after recovery has installed it for the replacement invocation.
+func (l *Launch) CarryRecoveredInstructions(ref AgentRef) {
+	label := ref.Member.Name
+	saved, ok := l.registration.UnconfirmedSystem[label]
+	replacement := l.registration.Replacements[label]
+	if ok && replacement.Request == ref.ID && replacement.Previous.ID == saved.Input.Agent.ID {
+		saved.Input.Agent = ref
+		l.registration.UnconfirmedSystem[label] = saved
+	}
+}

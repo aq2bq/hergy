@@ -94,15 +94,16 @@ type Topology struct {
 
 // RexAttempt is an invocation staged before Rex starts its process.
 type RexAttempt struct {
-	ID          string           `json:"id"`
-	Label       string           `json:"label"`
-	Kind        agentkind.Kind   `json:"kind"`
-	BlockID     string           `json:"block_id,omitempty"`
-	WindowID    string           `json:"window_id,omitempty"`
-	SeenBlockID string           `json:"seen_block_id,omitempty"`
-	SessionID   string           `json:"session_id,omitempty"`
-	InitialHire staffing.HireRef `json:"-"`
-	Watcher     bool             `json:"-"`
+	ID                   string           `json:"id"`
+	Label                string           `json:"label"`
+	Kind                 agentkind.Kind   `json:"kind"`
+	BlockID              string           `json:"block_id,omitempty"`
+	WindowID             string           `json:"window_id,omitempty"`
+	SeenBlockID          string           `json:"seen_block_id,omitempty"`
+	SessionID            string           `json:"session_id,omitempty"`
+	InitialHire          staffing.HireRef `json:"-"`
+	Watcher              bool             `json:"-"`
+	ReplayedInstructions bool             `json:"-"`
 }
 
 // File writes the public projection alongside the authoritative Staffing facts.
@@ -127,6 +128,8 @@ type Facts struct {
 type unconfirmedInstruction struct {
 	Receipt
 	Destinations []string `json:"turn_destinations"`
+	Invocation   string   `json:"invocation"`
+	Pane         string   `json:"pane"`
 }
 
 // Replacement encodes both sides of an exchange that still owns its old pane.
@@ -195,6 +198,9 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 		for member, saved := range facts.UnconfirmedSystem {
 			receipt := ToReceipt(saved.Receipt)
 			receipt.Input.TurnDestinations = saved.Destinations
+			receipt.Input.Agent.Member.Launch = current.Ref
+			receipt.Input.Agent.ID = staffing.InvocationID(saved.Invocation)
+			receipt.Input.Agent.Pane = staffing.PaneRef(saved.Pane)
 			current.UnconfirmedSystem[member] = receipt
 		}
 	}
@@ -268,6 +274,7 @@ func FromLaunch(l *staffing.Launch) File {
 		for member, receipt := range reg.UnconfirmedSystem {
 			fields.UnconfirmedSystem[member] = unconfirmedInstruction{
 				Receipt: FromReceipt(receipt), Destinations: receipt.Input.TurnDestinations,
+				Invocation: string(receipt.Input.Agent.ID), Pane: string(receipt.Input.Agent.Pane),
 			}
 		}
 	}

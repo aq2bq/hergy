@@ -208,6 +208,9 @@ func (s Store) ReplacementClosed(teamInstance name.InstanceName, gen staffing.La
 	var result staffing.ReplacementResult
 	err := s.mutateRex(teamInstance, gen, func(l *staffing.Launch) error {
 		ref := staffing.AgentRef{Member: l.Member(r.Label), ID: staffing.InvocationID(r.ID), Pane: staffing.PaneRef(r.BlockID)}
+		if r.ReplayedInstructions {
+			l.CarryRecoveredInstructions(ref)
+		}
 		var err error
 		result, err = l.ReplacementClosed(ref, oldClose)
 		return err

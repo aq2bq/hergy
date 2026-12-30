@@ -160,7 +160,7 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 		index := slices.IndexFunc(l.registration.Received, func(member Receipt) bool {
 			return member.Input.Agent.Member.Name == label
 		})
-		installed, unconfirmed := l.registration.UnconfirmedSystem[label]
+		installed, unconfirmed := l.unconfirmedSystem(label)
 		if operation == PromptResend && unconfirmed {
 			installed.Input.Agent = receipt.Input.Agent
 			installed.Input.Command = receipt.Input.Command
@@ -535,8 +535,14 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resume
 		current.Conversation.ResumeHint = resumeHint
 	}
 	l.registration.Invocations[label] = current
-	if exchange := l.registration.Replacements[label]; pane != "" && exchange.Request == request.ID && exchange.Stage == Replaced {
-		delete(l.registration.Replacements, label)
+	if pane != "" {
+		exchange := l.registration.Replacements[label]
+		if exchange.Stage != ReplacingPane {
+			l.discardPreviousUnconfirmedSystem(label, request.ID)
+		}
+		if exchange.Request == request.ID && exchange.Stage == Replaced {
+			delete(l.registration.Replacements, label)
+		}
 	}
 	return nil
 }
@@ -610,6 +616,7 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClose PaneCloseResult) (Repl
 	if exchange.Request != ref.ID {
 		return ReplacementResult{}, ErrRunChanged
 	}
+	l.discardPreviousUnconfirmedSystem(label, ref.ID)
 	if oldClose == Closed {
 		exchange.Stage = Replaced
 		delete(l.registration.Replacements, label)

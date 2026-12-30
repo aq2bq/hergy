@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexid"
@@ -89,5 +90,8 @@ func (r *Rex) ReplaceApprovedPane(pane, caller name.PaneID, member *staffing.Mem
 		return "", staffing.ReplacementResult{}, errors.Join(err, r.store.CancelRexAttempt(r.team, r.generation, attempt, old))
 	}
 	attempt.SessionID = member.Resume.SessionValue
+	if delivery := member.Instructions; delivery != nil && delivery.Method != instructions.Message {
+		attempt.ReplayedInstructions = true
+	}
 	return r.placeReplacement(old, member, attempt, focus, program, env)
 }

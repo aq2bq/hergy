@@ -86,7 +86,7 @@ func (l *Launch) CompareReceivedPrompt(current MemberStart, docs []PromptDocumen
 // started, even while confirmation of the startup chat is outstanding.
 func (l *Launch) instructionReceipt(name string) (Receipt, bool) {
 	if l != nil {
-		if receipt, ok := l.registration.UnconfirmedSystem[name]; ok {
+		if receipt, ok := l.unconfirmedSystem(name); ok {
 			return receipt, true
 		}
 	}
