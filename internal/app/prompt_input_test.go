@@ -64,23 +64,33 @@ func TestRexStartCancellationAfterFirstConfirmationKeepsItsResult(t *testing.T) 
 	}
 }
 
-func TestRexApplyKeepsOnlyConfirmedReplacementPromptsAfterRefusal(t *testing.T) {
+func TestRexApplyAfterReplacementPromptRefusal(t *testing.T) {
 	for _, tc := range []struct {
+		name    string
 		refused string
+		viaChat bool
 		pending []string
 	}{
-		{"demo-builder", []string{"demo-builder"}},
-		{"demo-lead", []string{"demo-lead", "demo-builder"}},
+		{name: "system/builder", refused: "demo-builder"},
+		{name: "system/lead", refused: "demo-lead", pending: []string{"demo-builder"}},
+		{name: "message/builder", refused: "demo-builder", viaChat: true, pending: []string{"demo-builder"}},
+		{name: "message/lead", refused: "demo-lead", viaChat: true, pending: []string{"demo-lead", "demo-builder"}},
 	} {
-		t.Run(tc.refused, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			mustRun(t, "new", "demo")
 			root := teststate.RexLaunch(t)
 			env := serveEnv(t)
+			profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+			extraArgs := ""
+			if tc.viaChat {
+				extraArgs = ", --append-system-prompt, custom"
+				writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, initial"+extraArgs+"]\n")
+			}
 			startRexTestTeam(t, env, "demo")
 			before := teamState(t, "demo")
-			writeFile(t, filepath.Join(f.proj, ".hergy", "profiles.yaml"),
-				"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed]\n")
+			writeFile(t, profile,
+				"version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--model, changed"+extraArgs+"]\n")
 			writeFile(t, filepath.Join(root, "fail-prompt-"+tc.refused), "")
 			in := ApplyInput{Env: env, Now: fixedOpsTime, Timeout: 2000,
 				Selection: staffing.ApplySelectionInput{Policy: staffing.ContinueAvailable}}
@@ -115,6 +125,19 @@ func TestRexApplyKeepsOnlyConfirmedReplacementPromptsAfterRefusal(t *testing.T) 
 			}
 			if records, err := log.Read(); err != nil || len(records) != 1 || records[0].Command != launchlog.CommandUp {
 				t.Fatalf("refused apply changed launch history: %+v, %v", records, err)
+			}
+			retry := "hergy reprompt " + tc.refused + " --team demo"
+			if got := mustRun(t, "status", "demo"); !strings.Contains(got, retry) {
+				t.Fatalf("status missing %q:\n%s", retry, got)
+			}
+			if err := os.Remove(filepath.Join(root, "fail-prompt-"+tc.refused)); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("REX_BLOCK", teststate.LaunchCaller)
+
+			mustRun(t, "reprompt", tc.refused, "--team", "demo")
+			if got := mustRun(t, "status", "demo"); strings.Contains(got, retry) {
+				t.Fatalf("status still suggests %q after confirmation:\n%s", retry, got)
 			}
 		})
 	}

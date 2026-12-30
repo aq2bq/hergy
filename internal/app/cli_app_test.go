@@ -489,7 +489,13 @@ func TestShowShape(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "show", "demo")
-	wantLines(t, got,
+	var fields strings.Builder
+	for line := range strings.SplitSeq(got, "\n") {
+		if line != "" && !strings.HasPrefix(line, "    ") {
+			fields.WriteString(line + "\n")
+		}
+	}
+	wantLines(t, fields.String(),
 		"description: which case this team template is meant for, in one line",
 		"team template: demo",
 		"version: 1",
@@ -505,6 +511,10 @@ func TestShowShape(t *testing.T) {
 		"  turns: builder, human",
 		"  role document: .hergy/roles/lead.md",
 		"  reads: .hergy/teams/demo/agreement.md",
+		"  instruction delivery: system instructions via file (--append-system-prompt-file)",
+		"  instructions take effect: on restart",
+		"  full instructions: |",
+		"  bootstrap prompt: |",
 		"member: demo-builder",
 		"  role: builder",
 		"  kind: claude",
@@ -514,7 +524,16 @@ func TestShowShape(t *testing.T) {
 		"  turns: lead",
 		"  role document: .hergy/roles/builder.md",
 		"  reads: .hergy/teams/demo/agreement.md",
+		"  instruction delivery: system instructions via file (--append-system-prompt-file)",
+		"  instructions take effect: on restart",
+		"  full instructions: |",
+		"  bootstrap prompt: |",
 	)
+	for _, text := range []string{"You are demo-lead", "You are demo-builder", "Read the system instructions and wait for the next message."} {
+		if !strings.Contains(got, text) {
+			t.Fatalf("show is missing %q", text)
+		}
+	}
 }
 func TestShowLabelsStayEnglish(t *testing.T) {
 	newFixture(t)
@@ -541,6 +560,7 @@ func TestUpDryShapePrintsThePromptUnescaped(t *testing.T) {
 		"  role: lead",
 		"  role document: .hergy/roles/lead.md",
 		"  reads: .hergy/teams/demo/agreement.md",
+		"  full instructions: |",
 		"  bootstrap prompt: |",
 		"    You are demo-lead (lead) on team instance demo.",
 		"    - Hand over a task the receiver can start without reading your conversation.",

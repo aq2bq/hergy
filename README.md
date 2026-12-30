@@ -57,6 +57,15 @@ hergy up myteam --dry
 hergy up myteam
 ```
 
+Template members receive their role, team rules, and handoff instructions as
+system instructions when the CLI supports it. Hergy starts the turn with a
+short message that asks the member to read them and wait. It sends the full
+instructions in chat when system delivery is unavailable or when Claude Code
+or Codex resumes a conversation. Use `hergy show myteam` or
+`hergy up myteam --dry` to see the full instructions, the startup message,
+when updates take effect, and any fallback reason. Both commands accept
+`--json` for these details.
+
 Stop a team instance with `hergy down myteam`. Run the printed `next:` command or use
 `hergy up myteam --resume` to resume the members' last recorded conversations in
 this project. For an instance started with `--as <team>`, use the same name again.

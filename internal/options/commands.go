@@ -143,6 +143,7 @@ func (*Ls) command() {}
 type Show struct {
 	projectOption
 	Template target.Input
+	JSON     bool
 }
 
 func (*Show) command() {}

@@ -10,6 +10,7 @@ import (
 	"github.com/aq2bq/hergy/internal/settings"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 )
 
@@ -37,6 +38,9 @@ type MemberStart struct {
 	Env     map[string]string
 	Cwd     string
 	Prompt  string
+	// Instructions is the rendered body and its delivery for this invocation.
+	// Prompt remains the template body used to compare receipts.
+	Instructions *instructions.Delivery
 	// RoleDoc is the role document the prompt read, with HasRole saying whether
 	// there was one.
 	RoleDoc document.Doc
@@ -104,6 +108,9 @@ func (s MemberStart) ToPlan() map[string]any {
 		"cwd":      s.Cwd,
 		"prompt":   s.Prompt,
 		"segments": orSegments(s.Segments),
+	}
+	if s.Instructions != nil {
+		out["instructions"] = s.Instructions
 	}
 	if s.Profile != "" {
 		out["profile"] = s.Profile

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	domainplace "github.com/aq2bq/hergy/internal/domain/place"
 	"github.com/aq2bq/hergy/internal/staffing"
@@ -40,17 +41,19 @@ type Doc struct {
 // Executable and Lang belong to that receipt: later operations may use other
 // prompt-building inputs than the operation that began the team instance.
 type Receipt struct {
-	Name             string    `json:"name"`
-	Short            string    `json:"short"`
-	Prompt           string    `json:"prompt"`
-	Command          string    `json:"command"`
-	Time             time.Time `json:"time"`
-	Docs             []Doc     `json:"docs"`
-	Start            string    `json:"start"`
-	Env              string    `json:"env"`
-	Executable       string    `json:"executable"`
-	Lang             string    `json:"lang"`
-	TurnDestinations []string  `json:"-"`
+	Name             string              `json:"name"`
+	Short            string              `json:"short"`
+	Prompt           string              `json:"prompt"`
+	Delivery         instructions.Method `json:"delivery,omitempty"`
+	SystemBody       string              `json:"system_instructions,omitempty"`
+	Command          string              `json:"command"`
+	Time             time.Time           `json:"time"`
+	Docs             []Doc               `json:"docs"`
+	Start            string              `json:"start"`
+	Env              string              `json:"env"`
+	Executable       string              `json:"executable"`
+	Lang             string              `json:"lang"`
+	TurnDestinations []string            `json:"-"`
 }
 
 // Worker is a worker hired during this run, independently of prompt receipt.
@@ -91,15 +94,16 @@ type Topology struct {
 
 // RexAttempt is an invocation staged before Rex starts its process.
 type RexAttempt struct {
-	ID          string           `json:"id"`
-	Label       string           `json:"label"`
-	Kind        agentkind.Kind   `json:"kind"`
-	BlockID     string           `json:"block_id,omitempty"`
-	WindowID    string           `json:"window_id,omitempty"`
-	SeenBlockID string           `json:"seen_block_id,omitempty"`
-	SessionID   string           `json:"session_id,omitempty"`
-	InitialHire staffing.HireRef `json:"-"`
-	Watcher     bool             `json:"-"`
+	ID                   string           `json:"id"`
+	Label                string           `json:"label"`
+	Kind                 agentkind.Kind   `json:"kind"`
+	BlockID              string           `json:"block_id,omitempty"`
+	WindowID             string           `json:"window_id,omitempty"`
+	SeenBlockID          string           `json:"seen_block_id,omitempty"`
+	SessionID            string           `json:"session_id,omitempty"`
+	InitialHire          staffing.HireRef `json:"-"`
+	Watcher              bool             `json:"-"`
+	ReplayedInstructions bool             `json:"-"`
 }
 
 // File writes the public projection alongside the authoritative Staffing facts.
@@ -113,11 +117,20 @@ type File struct {
 // for old processes, never a second source of facts.
 type Facts struct {
 	LegacyRegistration
-	Selected                map[string]string            `json:"selected_conversations,omitempty"`
-	Replacements            map[string]Replacement       `json:"replacements,omitempty"`
-	Startup                 string                       `json:"startup,omitempty"`
-	Bootstrap               []PromptOutcome              `json:"bootstrap,omitempty"`
-	ReceiptTurnDestinations map[string][]turnDestination `json:"receipt_turn_destinations,omitempty"`
+	Selected                map[string]string                 `json:"selected_conversations,omitempty"`
+	Replacements            map[string]Replacement            `json:"replacements,omitempty"`
+	Startup                 string                            `json:"startup,omitempty"`
+	Bootstrap               []PromptOutcome                   `json:"bootstrap,omitempty"`
+	ReceiptInvocations      map[string]string                 `json:"receipt_invocations,omitempty"`
+	ReceiptTurnDestinations map[string][]turnDestination      `json:"receipt_turn_destinations,omitempty"`
+	UnconfirmedSystem       map[string]unconfirmedInstruction `json:"unconfirmed_system_instructions,omitempty"`
+}
+
+type unconfirmedInstruction struct {
+	Receipt
+	Destinations []string `json:"turn_destinations"`
+	Invocation   string   `json:"invocation"`
+	Pane         string   `json:"pane"`
 }
 
 // Replacement encodes both sides of an exchange that still owns its old pane.
@@ -180,6 +193,21 @@ func Read(raw []byte) (*staffing.Launch, bool, error) {
 	current := fromFields(facts.LegacyRegistration)
 	if err := readReceiptTurnDestinations(current.Received, facts.ReceiptTurnDestinations); err != nil {
 		return nil, false, err
+	}
+	for i := range current.Received {
+		ref := &current.Received[i].Input.Agent
+		ref.ID = staffing.InvocationID(facts.ReceiptInvocations[ref.Member.Name])
+	}
+	if len(facts.UnconfirmedSystem) != 0 {
+		current.UnconfirmedSystem = make(map[string]staffing.Receipt, len(facts.UnconfirmedSystem))
+		for member, saved := range facts.UnconfirmedSystem {
+			receipt := ToReceipt(saved.Receipt)
+			receipt.Input.TurnDestinations = saved.Destinations
+			receipt.Input.Agent.Member.Launch = current.Ref
+			receipt.Input.Agent.ID = staffing.InvocationID(saved.Invocation)
+			receipt.Input.Agent.Pane = staffing.PaneRef(saved.Pane)
+			current.UnconfirmedSystem[member] = receipt
+		}
 	}
 	current.Startup = readStartupResult(facts.Startup)
 	current.Bootstrap = convert(facts.Bootstrap, func(o PromptOutcome) staffing.PromptOutcome { return o.restore(current.Ref) })
@@ -246,6 +274,24 @@ func FromLaunch(l *staffing.Launch) File {
 	old := Project(reg)
 	fields := &Facts{LegacyRegistration: old, Startup: saveStartupResult(reg.Startup), Bootstrap: convert(reg.Bootstrap, projectPromptOutcome),
 		ReceiptTurnDestinations: projectReceiptTurnDestinations(reg.Received)}
+	for _, receipt := range reg.Received {
+		ref := receipt.Input.Agent
+		if ref.ID != "" {
+			if fields.ReceiptInvocations == nil {
+				fields.ReceiptInvocations = make(map[string]string)
+			}
+			fields.ReceiptInvocations[ref.Member.Name] = string(ref.ID)
+		}
+	}
+	if len(reg.UnconfirmedSystem) != 0 {
+		fields.UnconfirmedSystem = make(map[string]unconfirmedInstruction, len(reg.UnconfirmedSystem))
+		for member, receipt := range reg.UnconfirmedSystem {
+			fields.UnconfirmedSystem[member] = unconfirmedInstruction{
+				Receipt: FromReceipt(receipt), Destinations: receipt.Input.TurnDestinations,
+				Invocation: string(receipt.Input.Agent.ID), Pane: string(receipt.Input.Agent.Pane),
+			}
+		}
+	}
 	for label, attempt := range reg.Invocations {
 		if attempt.Conversation.Selected.Ref != "" && (attempt.Conversation.ResumeHint != attempt.Conversation.Selected.Ref || attempt.Conversation.SeenPane != "") {
 			if fields.Selected == nil {
@@ -334,7 +380,7 @@ func FromReceipt(r staffing.Receipt) Receipt {
 	return Receipt{
 		Name: input.Agent.Member.Name, Short: input.Short, Prompt: input.Body, Command: input.Command, Time: r.Time,
 		Docs: convert(input.Docs, func(d staffing.RuleText) Doc { return Doc(d) }), Start: input.Start, Env: input.Env,
-		Executable: input.Executable, Lang: input.Lang,
+		Executable: input.Executable, Lang: input.Lang, Delivery: input.Delivery, SystemBody: input.SystemBody,
 	}
 }
 
@@ -344,7 +390,7 @@ func ToReceipt(r Receipt) staffing.Receipt {
 		Agent: staffing.AgentRef{Member: staffing.MemberRef{Name: r.Name}},
 		Short: r.Short, Body: r.Prompt, Command: r.Command,
 		Docs: convert(r.Docs, func(d Doc) staffing.RuleText { return staffing.RuleText(d) }), Start: r.Start, Env: r.Env,
-		Executable: r.Executable, Lang: r.Lang, TurnDestinations: r.TurnDestinations,
+		Executable: r.Executable, Lang: r.Lang, Delivery: r.Delivery, SystemBody: r.SystemBody, TurnDestinations: r.TurnDestinations,
 	}}
 }
 

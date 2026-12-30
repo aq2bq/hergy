@@ -1,6 +1,9 @@
 package staffing
 
-import "github.com/aq2bq/hergy/internal/domain/name"
+import (
+	"github.com/aq2bq/hergy/internal/domain/instructions"
+	"github.com/aq2bq/hergy/internal/domain/name"
+)
 
 // RecoveryStart identifies the template or saved hire that can be rebuilt.
 type RecoveryStart struct {
@@ -30,4 +33,14 @@ func (l *Launch) RecoveryStart(teamInstance name.InstanceName, starts []MemberSt
 // MatchesRecoveryStart reports whether a prepared start can restore this agent.
 func (a Agent) MatchesRecoveryStart(start MemberStart, found bool) bool {
 	return found && start.Kind == a.Kind
+}
+
+// RecoveryInstructions is the exact system text last installed for the member.
+// A chat receipt and receipts from older launches have no system text.
+func (l *Launch) RecoveryInstructions(member string) (body, lang string) {
+	receipt, ok := l.instructionReceipt(member)
+	if !ok || receipt.Input.Delivery.Value() == instructions.Message {
+		return "", ""
+	}
+	return receipt.Input.SystemBody, receipt.Input.Lang
 }

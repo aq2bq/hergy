@@ -105,11 +105,13 @@ type Registration struct {
 	WorkerProfilesAtLaunch []WorkerProfileAtLaunch
 	Hires                  []Hire
 	Received               []Receipt
-	Watcher                WatcherPlacement
-	Invocations            map[string]Invocation
-	Replacements           map[string]Replacement
-	Startup                StartupResult
-	Bootstrap              []PromptOutcome
+	// UnconfirmedSystem keeps installed system instructions apart from confirmed chat.
+	UnconfirmedSystem map[string]Receipt
+	Watcher           WatcherPlacement
+	Invocations       map[string]Invocation
+	Replacements      map[string]Replacement
+	Startup           StartupResult
+	Bootstrap         []PromptOutcome
 }
 
 // Launch owns the team instance's registration for one up-to-down lifetime.
@@ -130,6 +132,10 @@ func (r Registration) clone() Registration {
 	r.Received = slices.Clone(r.Received)
 	for i := range r.Received {
 		r.Received[i] = r.Received[i].clone()
+	}
+	r.UnconfirmedSystem = maps.Clone(r.UnconfirmedSystem)
+	for member, receipt := range r.UnconfirmedSystem {
+		r.UnconfirmedSystem[member] = receipt.clone()
 	}
 	r.Invocations = maps.Clone(r.Invocations)
 	r.Replacements = maps.Clone(r.Replacements)
@@ -154,13 +160,21 @@ func (l *Launch) Receive(receipts []Receipt, operation PromptOperation) {
 		index := slices.IndexFunc(l.registration.Received, func(member Receipt) bool {
 			return member.Input.Agent.Member.Name == label
 		})
-		if operation == PromptResend {
+		installed, unconfirmed := l.unconfirmedSystem(label)
+		if operation == PromptResend && unconfirmed {
+			installed.Input.Agent = receipt.Input.Agent
+			installed.Input.Command = receipt.Input.Command
+			installed.Input.Operation = operation
+			receipt.Input = installed.Input
+		} else if operation == PromptResend {
 			var previous Receipt
 			if index >= 0 {
 				previous = l.registration.Received[index]
 			}
 			receipt.Input.Start, receipt.Input.Env = previous.Input.Start, previous.Input.Env
+			receipt.Input.Delivery, receipt.Input.SystemBody = previous.Input.Delivery, previous.Input.SystemBody
 		}
+		delete(l.registration.UnconfirmedSystem, label)
 		receipt = receipt.clone()
 		if index >= 0 {
 			l.registration.Received[index] = receipt
@@ -521,8 +535,14 @@ func (l *Launch) Place(request StartRequest, window string, pane PaneRef, resume
 		current.Conversation.ResumeHint = resumeHint
 	}
 	l.registration.Invocations[label] = current
-	if exchange := l.registration.Replacements[label]; pane != "" && exchange.Request == request.ID && exchange.Stage == Replaced {
-		delete(l.registration.Replacements, label)
+	if pane != "" {
+		exchange := l.registration.Replacements[label]
+		if exchange.Stage != ReplacingPane {
+			l.discardPreviousUnconfirmedSystem(label, request.ID)
+		}
+		if exchange.Request == request.ID && exchange.Stage == Replaced {
+			delete(l.registration.Replacements, label)
+		}
 	}
 	return nil
 }
@@ -596,6 +616,7 @@ func (l *Launch) ReplacementClosed(ref AgentRef, oldClose PaneCloseResult) (Repl
 	if exchange.Request != ref.ID {
 		return ReplacementResult{}, ErrRunChanged
 	}
+	l.discardPreviousUnconfirmedSystem(label, ref.ID)
 	if oldClose == Closed {
 		exchange.Stage = Replaced
 		delete(l.registration.Replacements, label)

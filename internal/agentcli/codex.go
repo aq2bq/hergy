@@ -3,6 +3,7 @@ package agentcli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -14,13 +15,16 @@ import (
 	"time"
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
+	"github.com/pelletier/go-toml/v2"
 )
 
 const codexResumeOption = "resume"
 
 var codexDriver = Driver{
+	instructions:      codexInstructions,
 	profile:           codexProfile,
 	checkConversation: codexConversationExists,
 	rexResume:         nativeRexResume("codex", codexResumeOption, RexCodexLauncher, codexRexRule, codexRexCommand),
@@ -257,7 +261,17 @@ func runRexCodex(_ string, stateDir, attempt string, args []string) (int, error)
 
 func codexResumeFlags(args []string) []string {
 	if len(args) >= 2 && args[0] == "resume" {
-		return args[2:]
+		args = args[2:]
+	}
+	// Rex validates a short report and reconstructs the full command from the
+	// process's actual argv. The body can exceed its report size limit.
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "--" {
+			break
+		}
+		if args[i] == "-c" && strings.HasPrefix(args[i+1], codexInstructionKey+"=") {
+			return slices.Concat(args[:i], args[i+2:])
+		}
 	}
 	return args
 }
@@ -268,4 +282,120 @@ func reportRexCodexResume(stateDir, attempt, id string, pid int, at time.Time, s
 
 func codexRexCommand(here Here, in Invocation) []string {
 	return RexCodexProgram(here.Bin, here.StateDir, in.Generation, in.Attempt, in.Member)
+}
+
+const codexInstructionKey = "developer_instructions"
+
+var codexInstructions = systemInstructions{
+	via:         "-c " + codexInstructionKey,
+	refresh:     instructions.Restart,
+	unavailable: codexInstructionConflict,
+	arguments: func(body string) []string {
+		return []string{"-c", codexInstructionKey + "=" + strings.ReplaceAll(jsonText(body), "\x7f", "\\u007f")}
+	},
+}
+
+func codexInstructionConflict(start LaunchInput, _ string) string {
+	args := start.Args
+	var profile, cd string
+	for i, arg := range args {
+		if arg == "--" {
+			break
+		}
+		key, _, ok := strings.Cut(codexConfigArg(args, i), "=")
+		if ok && strings.Trim(strings.TrimSpace(key), `"'`) == codexInstructionKey {
+			return "argument_conflict"
+		}
+		if value, ok := codexLaunchOption(args, i, "-p", "--profile"); ok {
+			profile = value
+		}
+		if value, ok := codexLaunchOption(args, i, "-C", "--cd"); ok {
+			cd = value
+		}
+	}
+	home := codexInstructionHome(start)
+	if home == "" {
+		return "codex_config_unreadable"
+	}
+	if reason := codexInstructionFile(filepath.Join(home, "config.toml"), "codex_config_conflict"); reason != "" {
+		return reason
+	}
+	if profile != "" && filepath.IsLocal(profile) {
+		if reason := codexInstructionFile(filepath.Join(home, profile+".config.toml"), "codex_profile_conflict"); reason != "" {
+			return reason
+		}
+	}
+	if !filepath.IsAbs(cd) {
+		cd = filepath.Join(start.Cwd, cd)
+	}
+	return codexProjectInstructionConflict(cd)
+}
+
+func codexLaunchOption(args []string, i int, short, long string) (string, bool) {
+	arg := args[i]
+	if arg == short || arg == long {
+		if i+1 < len(args) {
+			return args[i+1], true
+		}
+		return "", false
+	}
+	if value, ok := strings.CutPrefix(arg, long+"="); ok {
+		return value, true
+	}
+	if value, ok := strings.CutPrefix(arg, short); ok {
+		return strings.TrimPrefix(value, "="), true
+	}
+	return "", false
+}
+
+func codexInstructionHome(start LaunchInput) string {
+	home, set := start.Env["CODEX_HOME"]
+	if home == "" {
+		if !set {
+			home = os.Getenv("CODEX_HOME")
+		}
+		if home == "" {
+			user := start.Env["HOME"]
+			if user == "" {
+				user, _ = os.UserHomeDir()
+			}
+			if user == "" {
+				return ""
+			}
+			home = filepath.Join(user, ".codex")
+		}
+	}
+	if !filepath.IsAbs(home) {
+		home = filepath.Join(start.Cwd, home)
+	}
+	return home
+}
+
+func codexInstructionFile(path, conflict string) string {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	var config map[string]any
+	if err != nil || toml.Unmarshal(data, &config) != nil {
+		return "codex_config_unreadable"
+	}
+	if _, exists := config[codexInstructionKey]; exists {
+		return conflict
+	}
+	return ""
+}
+
+// Codex can load project settings as soon as the user trusts the workspace.
+// Check the files up to the repository root even before trust is confirmed.
+func codexProjectInstructionConflict(cwd string) string {
+	for dir := cwd; filepath.IsAbs(dir); dir = filepath.Dir(dir) {
+		if reason := codexInstructionFile(filepath.Join(dir, ".codex", "config.toml"), "codex_project_conflict"); reason != "" {
+			return reason
+		}
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil || dir == filepath.Dir(dir) {
+			break
+		}
+	}
+	return ""
 }

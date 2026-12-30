@@ -286,6 +286,18 @@ func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
+	members := app.PreviewInstructions(r.Starts, domainname.InstanceName{})
+	if opts.JSON {
+		plans := make([]map[string]any, len(members))
+		for i, member := range members {
+			plans[i] = member.ToPlan()
+		}
+		return writeJSON(stdout, map[string]any{
+			"template":    opts.Template.TemplateName().String(),
+			"description": r.DescriptionLine(),
+			"members":     plans,
+		})
+	}
 	// show is where a person reads a template, so it prints the description
 	// the team list and the start sheet read (d-5f55).
 	if description := r.DescriptionLine(); description != "" {
@@ -299,8 +311,8 @@ func runShow(env environment.Env, opts *options.Show, stdout io.Writer) error {
 	for _, doc := range docs {
 		field(stdout, label("document"), env.Display(doc.Path))
 	}
-	for i := range r.Starts {
-		printMember(stdout, r, &r.Starts[i], env, false)
+	for i := range members {
+		printMember(stdout, r, &members[i], env)
 	}
 	return nil
 }
@@ -953,7 +965,7 @@ func runStatus(env environment.Env, opts *options.Status, stdout, stderr io.Writ
 		one := rows[0]
 		r := one.Instance.Built
 		if opts.JSON {
-			return writeStatusJSON(stdout, statusJSONOf(one))
+			return writeJSON(stdout, statusJSONOf(one))
 		}
 		printHeader(stdout, r, env, true)
 		for _, row := range one.Rows {
@@ -967,6 +979,9 @@ func runStatus(env environment.Env, opts *options.Status, stdout, stderr io.Writ
 		}
 		fmt.Fprint(stdout, one.NoWatcher)
 		printUndelivered(stdout, one.Undelivered, "")
+		for _, retry := range one.PromptRetries {
+			fmt.Fprintln(stdout, retry)
+		}
 		if one.MoveHint != "" {
 			fmt.Fprintln(stdout, one.MoveHint)
 		}
@@ -1001,6 +1016,9 @@ func printStatusInstances(stdout io.Writer, rows []app.InstanceStatus, asJSON bo
 			indentField(stdout, 1, relation.Kind, relation.Run.Instance)
 		}
 		printUndelivered(stdout, one.Undelivered, "  ")
+		for _, retry := range one.PromptRetries {
+			fmt.Fprintln(stdout, "  "+retry)
+		}
 		if entry.Built == nil {
 			if entry.Elsewhere {
 				fmt.Fprintf(stdout, "  %s\n", i18n.T("status.template_elsewhere"))
@@ -1103,10 +1121,10 @@ func printStatusJSONList(w io.Writer, teams []statusJSONInstance) error {
 	if teams == nil {
 		teams = []statusJSONInstance{}
 	}
-	return writeStatusJSON(w, statusJSONList{Instances: teams})
+	return writeJSON(w, statusJSONList{Instances: teams})
 }
 
-func writeStatusJSON(w io.Writer, value any) error {
+func writeJSON(w io.Writer, value any) error {
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
@@ -1172,7 +1190,7 @@ func dryPlan(stdout io.Writer, env environment.Env, plan *app.Plan, json bool, t
 	printResumePlan(stdout, plan.Resume)
 	printRexResumeWarnings(stdout, plan.RexResumeWarnings)
 	for i := range plan.Members {
-		printMember(stdout, plan.Resolved, &plan.Members[i], env, true)
+		printMember(stdout, plan.Resolved, &plan.Members[i], env)
 	}
 	if plan.Next != "" {
 		printNext(stdout, plan.Next)
@@ -1237,7 +1255,7 @@ func startedFrom(team, template string) string {
 // printMember is one member: what it runs, where it runs, and the files its
 // prompt was built from. With prompt, the expanded prompt is printed verbatim
 // after the fields, so up --dry shows exactly what the agent would receive.
-func printMember(w io.Writer, r *app.Resolved, member *staffing.MemberStart, env environment.Env, prompt bool) {
+func printMember(w io.Writer, r *app.Resolved, member *staffing.MemberStart, env environment.Env) {
 	field(w, label("member"), member.Name.String())
 	indentField(w, 1, label("role"), member.Role)
 	indentField(w, 1, label("kind"), member.Kind.String())
@@ -1272,15 +1290,31 @@ func printMember(w io.Writer, r *app.Resolved, member *staffing.MemberStart, env
 	} else {
 		indentField(w, 1, label("reads"), i18n.T("value.none"))
 	}
-	if prompt {
-		printPrompt(w, member.Prompt)
+	if delivery := member.Instructions; delivery != nil {
+		method := i18n.T("instructions.method." + string(delivery.Method))
+		if delivery.Via != "" {
+			method += " (" + delivery.Via + ")"
+		}
+		indentField(w, 1, label("instruction_delivery"), method)
+		if delivery.Reason != "" {
+			indentField(w, 1, label("instruction_reason"), delivery.ReasonDetail)
+		}
+		indentField(w, 1, label("instruction_refresh"), i18n.T("instructions.refresh."+string(delivery.Refresh)))
+		printPrompt(w, label("prompt"), delivery.Body)
+		if delivery.Startup == delivery.Body {
+			indentField(w, 1, label("bootstrap_prompt"), i18n.T("instructions.full_body"))
+		} else {
+			printPrompt(w, label("bootstrap_prompt"), delivery.Startup)
+		}
+	} else {
+		printPrompt(w, label("bootstrap_prompt"), member.Prompt)
 	}
 }
 
 // printPrompt prints the expanded prompt unescaped, as a block under the
 // prompt field, indented one level past the member.
-func printPrompt(w io.Writer, prompt string) {
-	indentField(w, 1, label("prompt"), "|")
+func printPrompt(w io.Writer, label, prompt string) {
+	indentField(w, 1, label, "|")
 	for line := range strings.SplitSeq(strings.TrimRight(prompt, "\n"), "\n") {
 		if line == "" {
 			fmt.Fprint(w, "\n")
@@ -1318,10 +1352,7 @@ func printPlanJSON(w io.Writer, dry *app.Plan, timeout int) error {
 		}
 		plan["turns"] = turns
 	}
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	return enc.Encode(plan)
+	return writeJSON(w, plan)
 }
 
 // printNext names the command that moves on from what was just shown. The

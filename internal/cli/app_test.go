@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 
 	"github.com/aq2bq/hergy/internal/app"
 
@@ -607,7 +608,13 @@ func TestShowShape(t *testing.T) {
 	newFixture(t)
 	mustRun(t, "new", "demo")
 	got := mustRun(t, "show", "demo")
-	wantLines(t, got,
+	var fields strings.Builder
+	for line := range strings.SplitSeq(got, "\n") {
+		if line != "" && !strings.HasPrefix(line, "    ") {
+			fields.WriteString(line + "\n")
+		}
+	}
+	wantLines(t, fields.String(),
 		"description: which case this team template is meant for, in one line",
 		"team template: demo",
 		"version: 1",
@@ -623,6 +630,10 @@ func TestShowShape(t *testing.T) {
 		"  turns: builder, human",
 		"  role document: .hergy/roles/lead.md",
 		"  reads: .hergy/teams/demo/agreement.md",
+		"  instruction delivery: system instructions via file (--append-system-prompt-file)",
+		"  instructions take effect: on restart",
+		"  full instructions: |",
+		"  bootstrap prompt: |",
 		"member: demo-builder",
 		"  role: builder",
 		"  kind: claude",
@@ -632,7 +643,16 @@ func TestShowShape(t *testing.T) {
 		"  turns: lead",
 		"  role document: .hergy/roles/builder.md",
 		"  reads: .hergy/teams/demo/agreement.md",
+		"  instruction delivery: system instructions via file (--append-system-prompt-file)",
+		"  instructions take effect: on restart",
+		"  full instructions: |",
+		"  bootstrap prompt: |",
 	)
+	for _, text := range []string{"You are demo-lead", "You are demo-builder", "Read the system instructions and wait for the next message."} {
+		if !strings.Contains(got, text) {
+			t.Fatalf("show is missing %q", text)
+		}
+	}
 }
 func TestShowLabelsStayEnglish(t *testing.T) {
 	newFixture(t)
@@ -659,6 +679,7 @@ func TestUpDryShapePrintsThePromptUnescaped(t *testing.T) {
 		"  role: lead",
 		"  role document: .hergy/roles/lead.md",
 		"  reads: .hergy/teams/demo/agreement.md",
+		"  full instructions: |",
 		"  bootstrap prompt: |",
 		"    You are demo-lead (lead) on team instance demo.",
 		"    - Hand over a task the receiver can start without reading your conversation.",
@@ -691,6 +712,32 @@ func TestUpDryJSONIsTheSameJSON(t *testing.T) {
 	}
 	if strings.Contains(got, "next:") {
 		t.Fatalf("--json output must be the JSON alone:\n%s", got)
+	}
+}
+
+func TestInstructionPreviewsKeepFullPromptAndShowStartup(t *testing.T) {
+	f := newFixture(t)
+	mustRun(t, "new", "demo")
+	profile := filepath.Join(f.proj, ".hergy", "profiles.yaml")
+	writeFile(t, profile, "version: 1\nprofiles:\n  claude-default:\n    kind: claude\n    args: [--append-system-prompt=keep]\n")
+	for _, args := range [][]string{{"show", "demo", "--json"}, {"up", "demo", "--dry", "--json"}} {
+		var output struct {
+			Members []struct {
+				Prompt       string                `json:"prompt"`
+				Instructions instructions.Delivery `json:"instructions"`
+			} `json:"members"`
+		}
+		if err := json.Unmarshal([]byte(mustRun(t, args...)), &output); err != nil || len(output.Members) != 2 {
+			t.Fatalf("%v: missing member previews: %v", args, err)
+		}
+		for _, member := range output.Members {
+			delivery := member.Instructions
+			if !strings.Contains(member.Prompt, "Team template agreement") || delivery.Body != member.Prompt ||
+				delivery.Startup != member.Prompt || delivery.Method != "message" ||
+				delivery.Reason != "argument_conflict" || !strings.Contains(delivery.ReasonDetail, "profile already sets") {
+				t.Fatalf("%v: incomplete fallback preview: method %s, reason %s", args, delivery.Method, delivery.Reason)
+			}
+		}
 	}
 }
 

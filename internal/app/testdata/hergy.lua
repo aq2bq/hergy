@@ -16,6 +16,7 @@ rex.set("resume.trust.agy", {
     ["--settings"] = { "keep", values = 1 },
   },
 })
+rex.set("resume.trust.claude.flags.--append-system-prompt-file", { "keep", values = 1 })
 rex.set("resume.trust.codex.detect", true)
 rex.set("resume.trust.codex.flags.--add-dir", { "keep", values = 1 })
 rex.set("resume.trust.codex.flags.--approve-for-me", "keep")

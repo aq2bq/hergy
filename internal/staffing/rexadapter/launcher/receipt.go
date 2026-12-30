@@ -5,9 +5,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	domainname "github.com/aq2bq/hergy/internal/domain/name"
 	"github.com/aq2bq/hergy/internal/i18n"
 	"github.com/aq2bq/hergy/internal/staffing"
+	"github.com/aq2bq/hergy/internal/staffing/rexadapter"
 	staffingfile "github.com/aq2bq/hergy/internal/staffing/statefile"
 	"github.com/aq2bq/hergy/internal/words"
 )
@@ -46,12 +48,29 @@ type PromptRecording struct {
 	Render                    func(*staffing.MemberStart) i18n.AgentText
 }
 
+func (r PromptRecording) render(member *staffing.MemberStart) i18n.AgentText {
+	if r.Render != nil {
+		return r.Render(member)
+	}
+	return i18n.AgentText(member.Prompt)
+}
+
+func (l *Launcher) prepareInstructions(member *staffing.MemberStart) {
+	rexadapter.PrepareInstructions(member, string(l.prompt.render(member)), l.prompt.Lang)
+}
+
 func (r PromptRecording) inputOf(member *staffing.MemberStart, operation staffing.PromptOperation) staffing.PromptInput {
 	input := staffing.PromptInput{
 		Short: member.Short.String(), Body: member.Prompt, TurnDestinations: append([]string{}, member.Turns...),
 		Command: r.Command, Executable: r.Executable, Lang: r.Lang, Operation: operation,
 	}
 	if operation == staffing.PromptInitial {
+		if delivery := member.Instructions; delivery != nil {
+			input.Delivery = delivery.Method
+			if delivery.Method != instructions.Message {
+				input.SystemBody = delivery.Body
+			}
+		}
 		input.Start = staffingfile.StartFingerprint(member.Kind.String(), member.Args)
 		input.Env = staffingfile.EnvFingerprint(member.Env)
 	}

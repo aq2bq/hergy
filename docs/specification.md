@@ -4,6 +4,7 @@
 - [Operations](#operations)
 - [Bounded contexts and layer architecture](#bounded-contexts-and-layer-architecture)
 - [Concepts and vocabulary](#concepts-and-vocabulary)
+- [Member instructions](#member-instructions)
 - [Key states and constraints](#key-states-and-constraints)
 
 ## Operations
@@ -19,7 +20,7 @@ Use `hergy <command> --help` for arguments and options.
 | `hergy unlink <team> <other-team>` | Remove the relation between two running team instances |
 | `hergy transcript <team> [--run <number>] [--json]` | Read a team instance's member and worker session records |
 | `hergy refresh <member>\|--all [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]` | Restart a member |
-| `hergy reprompt <member>\|--all [--team <team>] [--dry] [--json] [-C <dir>]` | Send the bootstrap prompt again; the conversation stays |
+| `hergy reprompt <member>\|--all [--team <team>] [--dry] [--json] [-C <dir>]` | Send full instructions in chat and keep the conversation |
 | `hergy apply [member]... [--team <team>] [--dry] [--json] [--timeout <ms>] [-C <dir>]` | Apply changes to a running team instance |
 | `hergy focus <member> [--team <team>] [-C <dir>]` | Move the focus to a member's pane |
 | `hergy nudge <member> [text] [--team <team>] [--dry] [-C <dir>]` | Push an idle member to carry on |
@@ -30,7 +31,7 @@ Use `hergy <command> --help` for arguments and options.
 | `hergy turn-done <team> <member> [payload]` | Tell hergy a member's turn ended (the harness calls this) |
 | `hergy install [rex] [--dry]` | List or install integration settings |
 | `hergy ls [-C <dir>]` | List the team templates |
-| `hergy show <template> [-C <dir>]` | Show the final team template and where each value came from |
+| `hergy show <template> [-C <dir>] [--json]` | Show a team template, its sources, and member instructions |
 | `hergy new <template> [-C <dir>]` | Write a starter team template |
 | `hergy migrate [--dry] [--global] [-C <dir>]` | Migrate legacy YAML rule documents to Markdown |
 | `hergy validate [-C <dir>]` | Check the settings files |
@@ -122,14 +123,15 @@ Owns turns, handoffs, message delivery, and activity decisions within and betwee
 | `node` | node | ノード | A point in the Settings graph. It represents the human, a member named in the template, or a worker slot for a future hire. |
 | `edge` | edge | エッジ | In Settings, a directed connection in the team template graph, either written under turns or derived from a worker slot. In Turn-taking, a DefinedEdge comes from the template and a HireEdge connects the hirer to one actual worker participation. Edges from or to the human also select the entry member or enable choices for a parent or pair. |
 | `purpose` | purpose | 目的 | what a worker is hired for; workers: pairs each purpose with a member and a profile |
-| `bootstrap-prompt` | bootstrap prompt | 初期プロンプト | the first prompt hergy hands a member or a worker |
+| `system-instructions` | system instructions | システム指示 | The full role, rules and coordination text hergy passes to a template member through its CLI's system instruction mechanism when available. |
+| `bootstrap-prompt` | bootstrap prompt | 起動時のメッセージ | The first chat message hergy sends at startup. It asks a member to read its system instructions and wait, carries the full instructions for fallback or a resume of a CLI that reads updated instructions on restart, or carries a worker's task. |
 | `apply` | apply | 反映 | put a saved template's drift into the team instances running from it: hergy apply, the screens' 反映, POST /api/apply. hergy decides the way for each member: 送り直し (reprompt), 起動 (start), 起動し直し (refresh), or 反映できない (cannot), where the reason and down・up are named |
 | `tell` | tell | 伝える | Send one member a message with hergy tell. Members can also send to a related team instance by naming its entry member or an explicit member in an @ address. |
 | `start` | start | 起動 | Begin a team instance with hergy up, or create a placement for a template member with hergy apply. When applying changes to an existing placement requires a replacement, the action is refresh. |
 | `down` | down | 終了する | End a team instance or one hired worker's participation with hergy down and close the panes owned by that target. |
 | `stop` | stop | 止める | end one member's current turn with hergy stop; use this for a member's turn, not a team instance |
 | `refresh` | refresh | 起動し直し | Replace a member's agent with a fresh invocation in a new pane at the same position, then close the old pane. The new agent starts with an empty conversation. |
-| `reprompt` | reprompt | 送り直し | send the bootstrap prompt to a member again, keeping its conversation, with a preamble saying what changed when the template changed |
+| `reprompt` | reprompt | 送り直し | send a member the full role, rules and coordination text in chat, keeping its conversation, with a preamble saying what changed when the template changed |
 | `status` | status | 状態 | The hergy status view of the team instance. It presents live observations for template members and workers, then shows whether the team instance is waiting on the human or another team instance. |
 | `waiting-for-permission` | waiting for permission | 許可待ち | The display label for Rex blocked. Staffing handles questions during startup. Turn-taking accounts for the permission wait while the agent is working on a turn. |
 | `handed` | waiting for a reply | 人間の返事待ち | The display state when the human holds the turn and the team instance is waiting for a reply. |
@@ -222,6 +224,23 @@ additional constraints.
 | `codex` | `model`, `effort`, `fast` | Fast availability depends on the model. A `fast` key conflicts with `service_tier` in `args`. `fast: true` also conflicts with `features.fast_mode` in `args` or `--disable fast_mode`. |
 | `opencode` | `model`, `effort` | Effort requires a model. Use `provider/model` for `model`. Using `effort` rules out a `#variant` suffix. Any `OPENCODE_CONFIG_CONTENT` must be JSON that can merge with these keys. |
 | `agy` | `model`, `effort` | The `effort` value must match any recognized effort suffix in the model name. |
+
+## Member instructions
+
+The full role, rules, identity and coordination text is delivered to each template member. A system-enabled launch sends a short bootstrap prompt asking the member to read its instructions and wait. A resume of a CLI that picks up instruction changes on restart also sends the full body in chat because the resumed conversation can retain its previous instructions until compaction.
+
+| Agent kind | System instruction input | Changed text takes effect |
+| --- | --- | --- |
+| `claude` | `--append-system-prompt-file` | on restart |
+| `codex` | `-c developer_instructions` | on restart |
+| `opencode` | `OPENCODE_CONFIG_CONTENT.instructions` | on the next turn |
+| `agy` | `AGENTS.md (--add-dir)` | on the next turn |
+
+Hergy sends the full body in the bootstrap prompt when system delivery is unavailable. This includes a profile that sets the same Claude or Codex option, developer_instructions in the user, selected profile, or project Codex config, agy instructions over 24,000 bytes, OpenCode without --standalone, and other agent kinds. OpenCode preserves the profile's existing inline config and instruction paths.
+
+`hergy show` and `hergy up --dry` display the full body, bootstrap prompt, delivery method, when changes take effect, and any fallback reason. Their `--json` output keeps the full `prompt` and includes the delivery details in `instructions`. Receipts retain the full template body for change detection. A receipt without a delivery method represents message delivery.
+
+For a member started with system instructions, its receipt also keeps the exact system text delivered. An unconfirmed bootstrap chat leaves a separate record of the installed system text until a resend confirms the receipt. If the watcher must restart the member after a Rex disruption, it installs that saved text, including the original parent or pair instructions. The recovery does not send a bootstrap prompt. When the CLI cannot accept the saved text, the watcher logs the reason and continues recovery.
 
 ### Staffing
 
@@ -349,6 +368,7 @@ The first matching state takes priority.
 | `team.selection` | The team instance to act on, by team instance name. |
 | `hire.team-selection` | The team instance, by team instance name or team template name. |
 | `env.fixed` | env is fixed when a pane is made. After editing env, run hergy down then hergy up. |
+| `status.bootstrap-retry` | When a live member has a refused or unconfirmed bootstrap prompt, the status text suggests hergy reprompt until a resend is confirmed for the same invocation. |
 | `status.undelivered` | hergy status groups undelivered messages by recipient. It counts messages in the box plus inbox messages that the watcher has yet to record in the checkpoint. The reason for the oldest message uses the watcher's saved checkpoint. JSON includes undelivered entries with member, count, oldest_at and reason when any messages are waiting. |
 | `prompt.missing-receipt` | Refusal: not received: &lt;member&gt; (pane &lt;place&gt;): &lt;reason&gt; retry: &lt;reprompt&gt; |
 | `control.nudge-state` | Refusal: &lt;member&gt;: status "&lt;status&gt;"; a nudge is sent only when the agent is idle or done. Run it again then |

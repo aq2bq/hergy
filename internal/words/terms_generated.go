@@ -37,6 +37,7 @@ const (
 	TermNode                  TermID = "node"
 	TermEdge                  TermID = "edge"
 	TermPurpose               TermID = "purpose"
+	TermSystemInstructions    TermID = "system-instructions"
 	TermBootstrapPrompt       TermID = "bootstrap-prompt"
 	TermApply                 TermID = "apply"
 	TermTell                  TermID = "tell"

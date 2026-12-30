@@ -10,6 +10,7 @@ import (
 
 	"github.com/aq2bq/hergy/internal/agentcli/transcript"
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 	"github.com/aq2bq/hergy/internal/rexclient"
 	"github.com/aq2bq/hergy/internal/rexclient/rexrules"
 	"github.com/aq2bq/hergy/internal/statefile"
@@ -18,10 +19,11 @@ import (
 const claudeResumeOption = "--resume"
 
 var claudeDriver = Driver{
-	profile:   claudeProfile,
-	rexResume: nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
-	app:       agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
-	noForget:   true,
+	instructions: claudeInstructions,
+	profile:      claudeProfile,
+	rexResume:    nativeRexResume("claude", claudeResumeOption, "", claudeRexRule, claudeRexCommand),
+	app:          agentkind.DeclareRexName("claude-code"), ready: claudeReady, plan: planClaude,
+	forget:     forgetClaude,
 	recovery:   LiveRecovery{process: "claude", screen: claudeObserveScreen, history: claudeHistory},
 	hook:       Hook{wire: claude, match: matchClaudeHook, decode: decodeClaudeHook},
 	transcript: readClaudeTranscript, resume: nativeResume{claudeResumeOption, findClaudeSessions},
@@ -29,7 +31,8 @@ var claudeDriver = Driver{
 
 func claudeRexRule(Here) rexrules.Rule {
 	return rexrules.Rule{
-		Name: "claude", BuiltIn: true,
+		Name: "claude", BuiltIn: true, Extend: true,
+		Flags:   rexrules.Keep(claudeAppendInstructionFile, ""),
 		Command: []rexrules.Word{rexrules.Literal("claude"), rexrules.Literal(claudeResumeOption), rexrules.UUID()},
 	}
 }
@@ -152,9 +155,54 @@ func rexClaudeArgs(start LaunchInput, stateDir, generation, attempt string) []st
 
 func planClaude(in Invocation) (Program, error) {
 	dir, _ := statefile.DefaultDir()
-	return Program{Command: claudeRexCommand(Here{StateDir: dir}, in)}, nil
+	program := Program{Command: claudeRexCommand(Here{StateDir: dir}, in)}
+	if in.Member.Instructions != nil && in.Member.Instructions.Method == instructions.File {
+		if err := makeRexAttemptDir(claudeAttemptDir(dir, in.Attempt)); err != nil {
+			return Program{}, err
+		}
+		program.Discard = func() error { return forgetClaude(dir, in.Attempt) }
+	}
+	return program, nil
+}
+
+func claudeAttemptDir(dir, attempt string) string {
+	return filepath.Join(dir, "rex-claude", strings.TrimSuffix(credentialName(attempt), ".json"))
+}
+
+func forgetClaude(dir, attempt string) error {
+	if attempt == "" {
+		return nil
+	}
+	return forgetRexAttemptDir(claudeAttemptDir(dir, attempt))
 }
 
 func claudeRexCommand(here Here, in Invocation) []string {
 	return append([]string{in.Member.Kind.String()}, rexClaudeArgs(in.Member, here.StateDir, in.Generation, in.Attempt)...)
+}
+
+const claudeAppendInstructions = "--append-system-prompt"
+const claudeAppendInstructionFile = "--append-system-prompt-file"
+
+var claudeInstructions = systemInstructions{
+	via:     claudeAppendInstructionFile,
+	refresh: instructions.Restart,
+	target: func(dir, attempt string) instructionFile {
+		return instructionFile{dir: claudeAttemptDir(dir, attempt), path: "instructions.md"}
+	},
+	useFile: func(in *Invocation, path string) {
+		in.Member.Args = slices.Concat([]string{claudeAppendInstructionFile, path}, in.Member.Args)
+	},
+	unavailable: func(start LaunchInput, _ string) string {
+		for _, arg := range start.Args {
+			if arg == "--" {
+				break
+			}
+			flag, _, _ := strings.Cut(arg, "=")
+			switch flag {
+			case claudeAppendInstructions, claudeAppendInstructionFile:
+				return "argument_conflict"
+			}
+		}
+		return ""
+	},
 }

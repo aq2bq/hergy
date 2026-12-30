@@ -273,6 +273,7 @@ var specs = []Spec{
 		return nil
 	},
 		word(flagDir, descDir, func(o *Show) *string { return &o.Dir }),
+		toggle(flagJSON, words.Sentences("flag.json.show"), func(o *Show) *bool { return &o.JSON }),
 	),
 	commandSpec[New](Spec{
 		Name:    "new",

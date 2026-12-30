@@ -6,18 +6,20 @@ import (
 	"slices"
 
 	"github.com/aq2bq/hergy/internal/domain/agentkind"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 )
 
 // LaunchInput is the agent configuration the driver uses to wire a hook and
 // build its command. Args and Env belong to the profile, and Signal contains
 // the driver additions.
 type LaunchInput struct {
-	Kind       agentkind.Kind
-	Short, Cwd string
-	Args       []string
-	Env        map[string]string
-	ResumeArgs []string
-	Signal     Signal
+	Kind         agentkind.Kind
+	Short, Cwd   string
+	Args         []string
+	Env          map[string]string
+	ResumeArgs   []string
+	Signal       Signal
+	Instructions *instructions.Delivery
 }
 
 func (s LaunchInput) startArgs() []string {
@@ -44,7 +46,7 @@ type Program struct {
 // Plan prepares this invocation and returns its command.
 func (d Driver) Plan(in Invocation) (Program, error) {
 	if d.plan != nil {
-		return d.plan(in)
+		return d.planWithInstructions(in)
 	}
 	return directProgram(in), nil
 }
