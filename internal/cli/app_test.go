@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/aq2bq/hergy/internal/agentcli"
+	"github.com/aq2bq/hergy/internal/domain/instructions"
 
 	"github.com/aq2bq/hergy/internal/app"
 
@@ -722,14 +723,8 @@ func TestInstructionPreviewsKeepFullPromptAndShowStartup(t *testing.T) {
 	for _, args := range [][]string{{"show", "demo", "--json"}, {"up", "demo", "--dry", "--json"}} {
 		var output struct {
 			Members []struct {
-				Prompt       string `json:"prompt"`
-				Instructions struct {
-					Method       string `json:"method"`
-					Body         string `json:"body"`
-					Reason       string `json:"reason"`
-					Startup      string `json:"startup_message"`
-					ReasonDetail string `json:"reason_detail"`
-				}
+				Prompt       string                `json:"prompt"`
+				Instructions instructions.Delivery `json:"instructions"`
 			}
 		}
 		if err := json.Unmarshal([]byte(mustRun(t, args...)), &output); err != nil || len(output.Members) != 2 {
